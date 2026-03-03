@@ -41,6 +41,8 @@ class Settings(BaseSettings):
     auth_rate_limit_attempts: int = 5
     auth_rate_limit_window_seconds: int = 60
     csrf_header_name: str = "x-csrf-token"
+    terms_version: str = "2026-03-03.1"
+    privacy_policy_version: str = "2026-03-03.1"
 
     model_config = {"env_file": ".env", "extra": "ignore"}
 

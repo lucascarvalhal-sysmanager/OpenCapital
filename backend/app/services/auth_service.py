@@ -22,6 +22,7 @@ from app.core.security import (
 )
 from app.core.webhook_utils import canonical_payload
 from app.models.refresh_token import RefreshToken
+from app.models.terms_acceptance import TermsAcceptance
 from app.models.user import User
 from app.models.webhook_event import WebhookEvent
 from app.services.email_service import EmailDeliveryError, send_credentials_email
@@ -405,6 +406,48 @@ def _persist_refresh_token(session: Session, user_id: int, refresh_token: str) -
     )
 
 
+def _is_terms_acceptance_required(session: Session, user_id: int) -> bool:
+    acceptance = session.exec(select(TermsAcceptance).where(TermsAcceptance.user_id == user_id)).first()
+    if acceptance is None:
+        return True
+    return not (
+        acceptance.accepted_terms
+        and acceptance.accepted_privacy
+        and acceptance.terms_version == settings.terms_version
+        and acceptance.privacy_version == settings.privacy_policy_version
+    )
+
+
+def is_terms_acceptance_required_for_user(session: Session, user: User) -> bool:
+    return _is_terms_acceptance_required(session, user.id)
+
+
+def _get_user_from_refresh_token(session: Session, refresh_token: str, request_id: str) -> tuple[dict | None, User | None]:
+    now = datetime.now(timezone.utc)
+    token_hash = hash_refresh_token(refresh_token)
+    token = session.exec(select(RefreshToken).where(RefreshToken.token_id_hash == token_hash)).first()
+    if token is None:
+        logger.warning("refresh_token_lookup_failed", request_id=request_id, reason="invalid_refresh_token")
+        return {"error_code": "UNAUTHORIZED"}, None
+
+    expires_at = token.expires_at
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    if token.revoked_at is not None or expires_at <= now:
+        logger.warning("refresh_token_lookup_failed", request_id=request_id, reason="expired_or_revoked")
+        return {"error_code": "UNAUTHORIZED"}, None
+
+    user = session.exec(select(User).where(User.id == token.user_id)).first()
+    if user is None:
+        logger.warning("refresh_token_lookup_failed", request_id=request_id, reason="user_not_found")
+        return {"error_code": "UNAUTHORIZED"}, None
+    if not user.is_active:
+        logger.warning("refresh_token_lookup_failed", request_id=request_id, reason="access_revoked")
+        return {"error_code": "ACCESS_REVOKED"}, None
+
+    return {"token": token}, user
+
+
 def authenticate_user(
     session: Session,
     email: str,
@@ -453,6 +496,7 @@ def authenticate_user(
     return {
         "user_id": user.id,
         "role": user.role,
+        "requires_terms_acceptance": _is_terms_acceptance_required(session, user.id),
         "access_token": access_token,
         "refresh_token": refresh_token,
         "csrf_token": csrf_token,
@@ -460,28 +504,13 @@ def authenticate_user(
 
 
 def rotate_refresh_token(session: Session, refresh_token: str, request_id: str) -> dict:
-    now = datetime.now(timezone.utc)
-    token_hash = hash_refresh_token(refresh_token)
-    existing = session.exec(select(RefreshToken).where(RefreshToken.token_id_hash == token_hash)).first()
-    if existing is None:
-        logger.warning("refresh_failed", request_id=request_id, reason="invalid_refresh_token")
-        return {"error_code": "UNAUTHORIZED"}
-    expires_at = existing.expires_at
-    if expires_at.tzinfo is None:
-        expires_at = expires_at.replace(tzinfo=timezone.utc)
-    if existing.revoked_at is not None or expires_at <= now:
-        logger.warning("refresh_failed", request_id=request_id, reason="invalid_refresh_token")
-        return {"error_code": "UNAUTHORIZED"}
-
-    user = session.exec(select(User).where(User.id == existing.user_id)).first()
+    lookup, user = _get_user_from_refresh_token(session, refresh_token, request_id)
     if user is None:
-        logger.warning("refresh_failed", request_id=request_id, reason="user_not_active")
-        return {"error_code": "UNAUTHORIZED"}
-    if not user.is_active:
-        logger.warning("refresh_failed", request_id=request_id, reason="access_revoked")
-        return {"error_code": "ACCESS_REVOKED"}
+        return lookup or {"error_code": "UNAUTHORIZED"}
 
-    existing.revoked_at = now
+    now = datetime.now(timezone.utc)
+    token = lookup["token"]
+    token.revoked_at = now
     access_token = create_access_token(
         subject=str(user.id),
         role=user.role,
@@ -493,6 +522,9 @@ def rotate_refresh_token(session: Session, refresh_token: str, request_id: str) 
     session.commit()
     logger.info("refresh_success", request_id=request_id, user_id=user.id)
     return {
+        "user_id": user.id,
+        "role": user.role,
+        "requires_terms_acceptance": _is_terms_acceptance_required(session, user.id),
         "access_token": access_token,
         "refresh_token": new_refresh_token,
         "csrf_token": csrf_token,
@@ -513,26 +545,62 @@ def revoke_refresh_token(session: Session, refresh_token: str, request_id: str) 
 
 
 def get_session_status(session: Session, refresh_token: str, request_id: str) -> dict:
-    now = datetime.now(timezone.utc)
-    token_hash = hash_refresh_token(refresh_token)
-    token = session.exec(select(RefreshToken).where(RefreshToken.token_id_hash == token_hash)).first()
-    if token is None:
-        logger.warning("session_status_failed", request_id=request_id, reason="invalid_refresh_token")
-        return {"error_code": "UNAUTHORIZED"}
-
-    expires_at = token.expires_at
-    if expires_at.tzinfo is None:
-        expires_at = expires_at.replace(tzinfo=timezone.utc)
-    if token.revoked_at is not None or expires_at <= now:
-        logger.warning("session_status_failed", request_id=request_id, reason="expired_or_revoked")
-        return {"error_code": "UNAUTHORIZED"}
-
-    user = session.exec(select(User).where(User.id == token.user_id)).first()
+    lookup, user = _get_user_from_refresh_token(session, refresh_token, request_id)
     if user is None:
-        logger.warning("session_status_failed", request_id=request_id, reason="user_not_found")
-        return {"error_code": "UNAUTHORIZED"}
-    if not user.is_active:
-        logger.warning("session_status_failed", request_id=request_id, reason="access_revoked")
-        return {"error_code": "ACCESS_REVOKED"}
+        return lookup or {"error_code": "UNAUTHORIZED"}
 
-    return {"user_id": user.id, "role": user.role}
+    return {
+        "user_id": user.id,
+        "role": user.role,
+        "requires_terms_acceptance": _is_terms_acceptance_required(session, user.id),
+    }
+
+
+def accept_terms(
+    session: Session,
+    refresh_token: str,
+    accepted_terms: bool,
+    accepted_privacy: bool,
+    request_id: str,
+) -> dict:
+    if not accepted_terms or not accepted_privacy:
+        return {"error_code": "TERMS_VALIDATION_ERROR"}
+
+    lookup, user = _get_user_from_refresh_token(session, refresh_token, request_id)
+    if user is None:
+        return lookup or {"error_code": "UNAUTHORIZED"}
+
+    now = datetime.now(timezone.utc)
+    acceptance = session.exec(select(TermsAcceptance).where(TermsAcceptance.user_id == user.id)).first()
+    if acceptance is None:
+        acceptance = TermsAcceptance(
+            user_id=user.id,
+            terms_version=settings.terms_version,
+            privacy_version=settings.privacy_policy_version,
+            accepted_terms=True,
+            accepted_privacy=True,
+            accepted_at=now,
+            created_at=now,
+            updated_at=now,
+        )
+        session.add(acceptance)
+        session.commit()
+        return {"status": "accepted", "requires_terms_acceptance": False}
+
+    same_version = (
+        acceptance.terms_version == settings.terms_version
+        and acceptance.privacy_version == settings.privacy_policy_version
+        and acceptance.accepted_terms
+        and acceptance.accepted_privacy
+    )
+    if same_version:
+        return {"status": "duplicate", "requires_terms_acceptance": False}
+
+    acceptance.terms_version = settings.terms_version
+    acceptance.privacy_version = settings.privacy_policy_version
+    acceptance.accepted_terms = True
+    acceptance.accepted_privacy = True
+    acceptance.accepted_at = now
+    acceptance.updated_at = now
+    session.commit()
+    return {"status": "accepted", "requires_terms_acceptance": False}

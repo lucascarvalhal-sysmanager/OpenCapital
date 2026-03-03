@@ -1,9 +1,11 @@
 from sqlmodel import SQLModel, Session, delete, select
 
+from app.core.config import settings
 from app.core.database import engine
 from app.core.redis import get_redis
 from app.core.security import hash_password
 from app.models.refresh_token import RefreshToken
+from app.models.terms_acceptance import TermsAcceptance
 from app.models.user import User
 
 
@@ -11,6 +13,7 @@ def _reset_state() -> None:
     SQLModel.metadata.drop_all(engine)
     SQLModel.metadata.create_all(engine)
     with Session(engine) as session:
+        session.exec(delete(TermsAcceptance))
         session.exec(delete(RefreshToken))
         session.exec(delete(User))
         session.commit()
@@ -22,13 +25,23 @@ def _reset_state() -> None:
 
 def _create_user(email: str, role: str) -> None:
     with Session(engine) as session:
+        user = User(
+            email=email,
+            full_name=role,
+            role=role,
+            password_hash=hash_password("StrongPass123!"),
+            is_active=True,
+        )
+        session.add(user)
+        session.commit()
+        session.refresh(user)
         session.add(
-            User(
-                email=email,
-                full_name=role,
-                role=role,
-                password_hash=hash_password("StrongPass123!"),
-                is_active=True,
+            TermsAcceptance(
+                user_id=user.id,
+                terms_version=settings.terms_version,
+                privacy_version=settings.privacy_policy_version,
+                accepted_terms=True,
+                accepted_privacy=True,
             )
         )
         session.commit()
@@ -91,3 +104,27 @@ def test_old_access_token_is_invalid_after_auth_version_change(client):
     response = client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {token}"})
     assert response.status_code == 403
     assert response.json()["error"]["code"] == "ACCESS_REVOKED"
+
+
+def test_pending_terms_blocks_product_route(client):
+    _reset_state()
+    with Session(engine) as session:
+        session.add(
+            User(
+                email="pending-terms@example.com",
+                full_name="pending",
+                role="trader",
+                password_hash=hash_password("StrongPass123!"),
+                is_active=True,
+            )
+        )
+        session.commit()
+
+    login = client.post(
+        "/api/v1/auth/login",
+        json={"email": "pending-terms@example.com", "password": "StrongPass123!"},
+    )
+    token = login.json()["data"]["accessToken"]
+    response = client.get("/api/v1/trader/portfolio", headers={"Authorization": f"Bearer {token}"})
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "TERMS_ACCEPTANCE_REQUIRED"

@@ -6,6 +6,7 @@ from app.api.v1.deps import (
     get_current_user,
     get_request_id,
     require_roles,
+    require_terms_accepted,
     validate_csrf,
 )
 from app.core.database import get_session
@@ -13,6 +14,7 @@ from app.core.exceptions import AppException, UnauthorizedException
 from app.core.response import success_response
 from app.models.user import User
 from app.services.auth_service import (
+    accept_terms,
     authenticate_user,
     get_session_status,
     revoke_refresh_token,
@@ -25,6 +27,11 @@ router = APIRouter()
 class LoginRequest(BaseModel):
     email: EmailStr
     password: str = Field(min_length=8, max_length=256)
+
+
+class AcceptTermsRequest(BaseModel):
+    accepted_terms: bool = Field(alias="acceptedTerms")
+    accepted_privacy: bool = Field(alias="acceptedPrivacy")
 
 
 def _set_auth_cookies(response: Response, refresh_token: str, csrf_token: str) -> None:
@@ -83,6 +90,7 @@ def login(
             "accessToken": result["access_token"],
             "role": result["role"],
             "userId": result["user_id"],
+            "requiresTermsAcceptance": result["requires_terms_acceptance"],
         },
         request_id=request_id,
     )
@@ -114,7 +122,15 @@ def refresh(
         refresh_token=result["refresh_token"],
         csrf_token=result["csrf_token"],
     )
-    return success_response(data={"accessToken": result["access_token"]}, request_id=request_id)
+    return success_response(
+        data={
+            "accessToken": result["access_token"],
+            "requiresTermsAcceptance": result["requires_terms_acceptance"],
+            "role": result["role"],
+            "userId": result["user_id"],
+        },
+        request_id=request_id,
+    )
 
 
 @router.post("/auth/logout")
@@ -155,7 +171,53 @@ def session_status(
             status_code=403,
         )
     return success_response(
-        data={"userId": result["user_id"], "role": result["role"]},
+        data={
+            "userId": result["user_id"],
+            "role": result["role"],
+            "requiresTermsAcceptance": result["requires_terms_acceptance"],
+        },
+        request_id=request_id,
+    )
+
+
+@router.post("/auth/terms/accept")
+def accept_terms_consent(
+    payload: AcceptTermsRequest,
+    request: Request,
+    request_id: str = Depends(get_request_id),
+    session: Session = Depends(get_session),
+):
+    validate_csrf(request)
+    refresh_token = request.cookies.get("refresh_token")
+    if not refresh_token:
+        raise UnauthorizedException("Refresh token required")
+
+    result = accept_terms(
+        session=session,
+        refresh_token=refresh_token,
+        accepted_terms=payload.accepted_terms,
+        accepted_privacy=payload.accepted_privacy,
+        request_id=request_id,
+    )
+    if result.get("error_code") == "UNAUTHORIZED":
+        raise UnauthorizedException("Invalid refresh token")
+    if result.get("error_code") == "ACCESS_REVOKED":
+        raise AppException(
+            code="ACCESS_REVOKED",
+            detail="Access revoked due to inactive subscription",
+            status_code=403,
+        )
+    if result.get("error_code") == "TERMS_VALIDATION_ERROR":
+        raise AppException(
+            code="TERMS_VALIDATION_ERROR",
+            detail="Both terms and privacy consent must be accepted",
+            status_code=400,
+        )
+    return success_response(
+        data={
+            "status": result["status"],
+            "requiresTermsAcceptance": result["requires_terms_acceptance"],
+        },
         request_id=request_id,
     )
 
@@ -171,6 +233,7 @@ def me(current_user: User = Depends(get_current_user), request_id: str = Depends
 @router.get("/admin/ping")
 def admin_ping(
     _user: User = Depends(require_roles("admin")),
+    _terms_ok: None = Depends(require_terms_accepted),
     request_id: str = Depends(get_request_id),
 ):
     return success_response(data={"status": "ok", "area": "admin"}, request_id=request_id)
@@ -179,6 +242,7 @@ def admin_ping(
 @router.get("/operator/ping")
 def operator_ping(
     _user: User = Depends(require_roles("operador")),
+    _terms_ok: None = Depends(require_terms_accepted),
     request_id: str = Depends(get_request_id),
 ):
     return success_response(data={"status": "ok", "area": "operator"}, request_id=request_id)
@@ -187,6 +251,7 @@ def operator_ping(
 @router.get("/support/ping")
 def support_ping(
     _user: User = Depends(require_roles("suporte")),
+    _terms_ok: None = Depends(require_terms_accepted),
     request_id: str = Depends(get_request_id),
 ):
     return success_response(data={"status": "ok", "area": "support"}, request_id=request_id)
@@ -195,6 +260,7 @@ def support_ping(
 @router.get("/trader/portfolio")
 def trader_portfolio(
     current_user: User = Depends(require_roles("trader")),
+    _terms_ok: None = Depends(require_terms_accepted),
     request_id: str = Depends(get_request_id),
 ):
     # Simulação de dados financeiros já filtrados por user_id (AC8).

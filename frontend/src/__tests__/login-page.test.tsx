@@ -1,12 +1,19 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 import LoginPage from "@/app/login/page";
 
+const pushMock = vi.fn();
+const loginMock = vi.fn();
+
 vi.mock("next/navigation", () => ({
   useRouter: () => ({
-    push: vi.fn(),
+    push: pushMock,
   }),
+}));
+
+vi.mock("@/lib/auth", () => ({
+  login: (...args: unknown[]) => loginMock(...args),
 }));
 
 describe("login page", () => {
@@ -15,5 +22,22 @@ describe("login page", () => {
     expect(screen.getByLabelText("Email")).toBeInTheDocument();
     expect(screen.getByLabelText("Senha")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Entrar" })).toBeInTheDocument();
+  });
+
+  it("redirects to terms page when terms acceptance is required", async () => {
+    loginMock.mockResolvedValueOnce({ requiresTermsAcceptance: true });
+    render(<LoginPage />);
+
+    fireEvent.change(screen.getByLabelText("Email"), {
+      target: { value: "trader@example.com" },
+    });
+    fireEvent.change(screen.getByLabelText("Senha"), {
+      target: { value: "StrongPass123!" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Entrar" }));
+
+    await waitFor(() => {
+      expect(pushMock).toHaveBeenCalledWith("/terms");
+    });
   });
 });

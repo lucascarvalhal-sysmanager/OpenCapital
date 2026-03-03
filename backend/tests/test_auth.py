@@ -7,6 +7,7 @@ from app.core.database import engine
 from app.core.redis import get_redis
 from app.core.security import hash_password, hash_refresh_token
 from app.models.refresh_token import RefreshToken
+from app.models.terms_acceptance import TermsAcceptance
 from app.models.user import User
 
 
@@ -14,6 +15,7 @@ def _reset_state() -> None:
     SQLModel.metadata.drop_all(engine)
     SQLModel.metadata.create_all(engine)
     with Session(engine) as session:
+        session.exec(delete(TermsAcceptance))
         session.exec(delete(RefreshToken))
         session.exec(delete(User))
         session.commit()
@@ -51,6 +53,7 @@ def test_login_success_returns_access_and_cookie(client):
     assert body["error"] is None
     assert body["data"]["accessToken"]
     assert body["data"]["role"] == "trader"
+    assert body["data"]["requiresTermsAcceptance"] is True
     assert "meta" in body
     assert "refresh_token=" in response.headers.get("set-cookie", "")
 
@@ -182,6 +185,7 @@ def test_session_status_returns_active_session(client):
     assert body["error"] is None
     assert body["data"]["role"] == "trader"
     assert body["data"]["userId"] > 0
+    assert body["data"]["requiresTermsAcceptance"] is True
 
 
 def test_session_status_returns_access_revoked_for_inactive_user(client):
@@ -198,3 +202,66 @@ def test_session_status_returns_access_revoked_for_inactive_user(client):
     response = client.get("/api/v1/auth/session-status")
     assert response.status_code == 403
     assert response.json()["error"]["code"] == "ACCESS_REVOKED"
+
+
+def test_accept_terms_requires_both_consents(client):
+    _reset_state()
+    _create_user()
+    login = client.post("/api/v1/auth/login", json={"email": "trader@example.com", "password": "StrongPass123!"})
+    csrf = login.cookies.get("csrf_token")
+
+    response = client.post(
+        "/api/v1/auth/terms/accept",
+        json={"acceptedTerms": True, "acceptedPrivacy": False},
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "TERMS_VALIDATION_ERROR"
+
+
+def test_accept_terms_persists_versions_and_removes_requirement(client):
+    _reset_state()
+    _create_user()
+    login = client.post("/api/v1/auth/login", json={"email": "trader@example.com", "password": "StrongPass123!"})
+    csrf = login.cookies.get("csrf_token")
+
+    accepted = client.post(
+        "/api/v1/auth/terms/accept",
+        json={"acceptedTerms": True, "acceptedPrivacy": True},
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert accepted.status_code == 200
+    body = accepted.json()
+    assert body["data"]["status"] == "accepted"
+    assert body["data"]["requiresTermsAcceptance"] is False
+
+    with Session(engine) as session:
+        user = session.exec(select(User).where(User.email == "trader@example.com")).one()
+        record = session.exec(select(TermsAcceptance).where(TermsAcceptance.user_id == user.id)).one()
+        assert record.terms_version == settings.terms_version
+        assert record.privacy_version == settings.privacy_policy_version
+
+    status = client.get("/api/v1/auth/session-status")
+    assert status.status_code == 200
+    assert status.json()["data"]["requiresTermsAcceptance"] is False
+
+
+def test_accept_terms_is_idempotent_for_same_version(client):
+    _reset_state()
+    _create_user()
+    login = client.post("/api/v1/auth/login", json={"email": "trader@example.com", "password": "StrongPass123!"})
+    csrf = login.cookies.get("csrf_token")
+
+    first = client.post(
+        "/api/v1/auth/terms/accept",
+        json={"acceptedTerms": True, "acceptedPrivacy": True},
+        headers={"X-CSRF-Token": csrf},
+    )
+    second = client.post(
+        "/api/v1/auth/terms/accept",
+        json={"acceptedTerms": True, "acceptedPrivacy": True},
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert first.status_code == 200
+    assert second.status_code == 200
+    assert second.json()["data"]["status"] == "duplicate"

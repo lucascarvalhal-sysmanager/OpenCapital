@@ -8,6 +8,7 @@ from sqlmodel import SQLModel, Session, delete, select
 from app.core.database import engine
 from app.core.security import hash_refresh_token
 from app.models.refresh_token import RefreshToken
+from app.models.terms_acceptance import TermsAcceptance
 from app.models.user import User
 from app.models.webhook_event import WebhookEvent
 from app.services.auth_service import process_hotmart_subscription_revoked
@@ -37,6 +38,7 @@ def _truncate_tables() -> None:
     SQLModel.metadata.create_all(engine)
     with Session(engine) as session:
         session.exec(delete(WebhookEvent))
+        session.exec(delete(TermsAcceptance))
         session.exec(delete(User))
         session.commit()
 

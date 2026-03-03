@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 from sqlmodel import SQLModel
 
 from app.models.refresh_token import RefreshToken
+from app.models.terms_acceptance import TermsAcceptance
 from app.models.user import User
 
 
@@ -35,3 +36,20 @@ def test_refresh_token_model_defaults():
 
 def test_refresh_token_is_registered_in_metadata():
     assert "refresh_tokens" in SQLModel.metadata.tables
+
+
+def test_terms_acceptance_model_defaults():
+    acceptance = TermsAcceptance(
+        user_id=1,
+        terms_version="v1",
+        privacy_version="v1",
+        accepted_terms=True,
+        accepted_privacy=True,
+    )
+    assert acceptance.accepted_at is not None
+    assert acceptance.created_at is not None
+    assert acceptance.updated_at is not None
+
+
+def test_terms_acceptance_is_registered_in_metadata():
+    assert "terms_acceptances" in SQLModel.metadata.tables

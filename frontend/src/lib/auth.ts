@@ -8,6 +8,7 @@ type LoginResponse = {
     accessToken: string;
     role: string;
     userId: number;
+    requiresTermsAcceptance: boolean;
   };
   error?: { code: string; detail: string } | null;
   meta: { timestamp: string; requestId: string };
@@ -16,6 +17,9 @@ type LoginResponse = {
 type RefreshResponse = {
   data: {
     accessToken: string;
+    role: string;
+    userId: number;
+    requiresTermsAcceptance: boolean;
   };
   error?: { code: string; detail: string } | null;
   meta: { timestamp: string; requestId: string };
@@ -39,7 +43,20 @@ function setAccessRevokedCookie(active: boolean): void {
   }
 }
 
-export async function login(email: string, password: string): Promise<void> {
+type LoginResult = {
+  requiresTermsAcceptance: boolean;
+};
+
+function readCookie(name: string): string | null {
+  if (typeof document === "undefined") return null;
+  const value = document.cookie
+    .split("; ")
+    .find((entry) => entry.startsWith(`${name}=`))
+    ?.split("=")[1];
+  return value ? decodeURIComponent(value) : null;
+}
+
+export async function login(email: string, password: string): Promise<LoginResult> {
   const response = await apiClient<LoginResponse>("/api/v1/auth/login", {
     method: "POST",
     body: JSON.stringify({ email, password }),
@@ -48,9 +65,11 @@ export async function login(email: string, password: string): Promise<void> {
     accessToken: response.data.accessToken,
     role: response.data.role,
     userId: response.data.userId,
+    requiresTermsAcceptance: response.data.requiresTermsAcceptance,
   });
   persistRoleCookie(response.data.role);
   setAccessRevokedCookie(false);
+  return { requiresTermsAcceptance: response.data.requiresTermsAcceptance };
 }
 
 export async function refreshSession(csrfToken: string): Promise<string> {
@@ -58,14 +77,12 @@ export async function refreshSession(csrfToken: string): Promise<string> {
     method: "POST",
     headers: { "X-CSRF-Token": csrfToken },
   });
-  const current = useAuthStore.getState();
-  if (current.role && current.userId) {
-    current.setSession({
-      accessToken: response.data.accessToken,
-      role: current.role,
-      userId: current.userId,
-    });
-  }
+  useAuthStore.getState().setSession({
+    accessToken: response.data.accessToken,
+    role: response.data.role,
+    userId: response.data.userId,
+    requiresTermsAcceptance: response.data.requiresTermsAcceptance,
+  });
   return response.data.accessToken;
 }
 
@@ -81,4 +98,21 @@ export async function logout(csrfToken: string): Promise<void> {
 
 export function getAccessToken(): string | null {
   return useAuthStore.getState().accessToken;
+}
+
+export async function acceptTerms(): Promise<void> {
+  const csrfToken = readCookie("csrf_token");
+  if (!csrfToken) {
+    throw new Error("CSRF token not found");
+  }
+  const response = await apiClient<{
+    data: { status: string; requiresTermsAcceptance: boolean };
+    error?: { code: string; detail: string } | null;
+    meta: { timestamp: string; requestId: string };
+  }>("/api/v1/auth/terms/accept", {
+    method: "POST",
+    headers: { "X-CSRF-Token": csrfToken },
+    body: JSON.stringify({ acceptedTerms: true, acceptedPrivacy: true }),
+  });
+  useAuthStore.getState().setRequiresTermsAcceptance(response.data.requiresTermsAcceptance);
 }

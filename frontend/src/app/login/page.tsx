@@ -18,8 +18,8 @@ export default function LoginPage() {
     setSubmitting(true);
     setError(null);
     try {
-      await login(email, password);
-      router.push("/");
+      const result = await login(email, password);
+      router.push(result.requiresTermsAcceptance ? "/terms" : "/");
     } catch (err) {
       const message = err instanceof Error ? err.message : "Falha no login";
       setError(message);

@@ -10,6 +10,7 @@ describe("auth guards", () => {
     expect(isProtectedPath("/support/history")).toBe(true);
     expect(isProtectedPath("/login")).toBe(false);
     expect(isProtectedPath("/access-revoked")).toBe(false);
+    expect(isProtectedPath("/terms")).toBe(false);
   });
 
   it("enforces role access per route", () => {

@@ -8,6 +8,7 @@ async function getSessionStatus(request: NextRequest): Promise<{
   ok: boolean;
   role: string | null;
   accessRevoked: boolean;
+  requiresTermsAcceptance: boolean;
 }> {
   try {
     const response = await fetch(`${API_BASE_URL}/api/v1/auth/session-status`, {
@@ -19,18 +20,23 @@ async function getSessionStatus(request: NextRequest): Promise<{
     });
     if (response.ok) {
       const body = await response.json();
-      return { ok: true, role: body?.data?.role ?? null, accessRevoked: false };
+      return {
+        ok: true,
+        role: body?.data?.role ?? null,
+        accessRevoked: false,
+        requiresTermsAcceptance: Boolean(body?.data?.requiresTermsAcceptance),
+      };
     }
     if (response.status === 403) {
       const body = await response.json().catch(() => null);
       const code = body?.error?.code;
       if (code === "ACCESS_REVOKED") {
-        return { ok: false, role: null, accessRevoked: true };
+        return { ok: false, role: null, accessRevoked: true, requiresTermsAcceptance: false };
       }
     }
-    return { ok: false, role: null, accessRevoked: false };
+    return { ok: false, role: null, accessRevoked: false, requiresTermsAcceptance: false };
   } catch {
-    return { ok: false, role: null, accessRevoked: false };
+    return { ok: false, role: null, accessRevoked: false, requiresTermsAcceptance: false };
   }
 }
 
@@ -63,6 +69,9 @@ export async function proxy(request: NextRequest) {
   }
   if (!sessionStatus.ok) {
     return NextResponse.redirect(new URL("/login", request.url));
+  }
+  if (sessionStatus.requiresTermsAcceptance) {
+    return NextResponse.redirect(new URL("/terms", request.url));
   }
 
   const role = sessionStatus.role ?? request.cookies.get("user_role")?.value ?? null;

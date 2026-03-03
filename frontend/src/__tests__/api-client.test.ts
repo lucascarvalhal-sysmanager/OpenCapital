@@ -13,6 +13,7 @@ describe("API Client - Case Conversion", () => {
       accessToken: "token123",
       role: "trader",
       userId: 42,
+      requiresTermsAcceptance: false,
     });
     document.cookie = "user_role=trader; Path=/; SameSite=Lax";
     document.cookie = "access_revoked=; Path=/; Max-Age=0; SameSite=Lax";
