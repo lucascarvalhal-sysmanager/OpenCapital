@@ -29,8 +29,14 @@ def get_current_user(
     if not user_id:
         raise UnauthorizedException("Invalid access token")
     user = session.exec(select(User).where(User.id == int(user_id))).first()
-    if user is None or not user.is_active:
-        raise UnauthorizedException("User not found or inactive")
+    if user is None:
+        raise UnauthorizedException("User not found")
+    if not user.is_active:
+        raise AppException(
+            code="ACCESS_REVOKED",
+            detail="Access revoked due to inactive subscription",
+            status_code=403,
+        )
     return user
 
 

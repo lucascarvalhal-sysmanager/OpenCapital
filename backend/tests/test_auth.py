@@ -68,6 +68,28 @@ def test_login_invalid_credentials_returns_401(client):
     assert "meta" in body
 
 
+def test_login_inactive_user_returns_access_revoked(client):
+    _reset_state()
+    with Session(engine) as session:
+        session.add(
+            User(
+                email="inactive@example.com",
+                full_name="Inactive Trader",
+                role="trader",
+                password_hash=hash_password("StrongPass123!"),
+                is_active=False,
+            )
+        )
+        session.commit()
+
+    response = client.post(
+        "/api/v1/auth/login",
+        json={"email": "inactive@example.com", "password": "StrongPass123!"},
+    )
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "ACCESS_REVOKED"
+
+
 def test_auth_rate_limit_blocks_repeated_failures(client):
     _reset_state()
     _create_user()
@@ -128,3 +150,21 @@ def test_refresh_rejects_revoked_or_expired_token(client):
     client.cookies.set("csrf_token", "x")
     response = client.post("/api/v1/auth/refresh", headers={"X-CSRF-Token": "x"})
     assert response.status_code in {401, 403}
+
+
+def test_refresh_inactive_user_returns_access_revoked(client):
+    _reset_state()
+    _create_user()
+    login = client.post("/api/v1/auth/login", json={"email": "trader@example.com", "password": "StrongPass123!"})
+    assert login.status_code == 200
+    csrf = login.cookies.get("csrf_token")
+    assert csrf
+
+    with Session(engine) as session:
+        user = session.exec(select(User).where(User.email == "trader@example.com")).one()
+        user.is_active = False
+        session.commit()
+
+    response = client.post("/api/v1/auth/refresh", headers={"X-CSRF-Token": csrf})
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "ACCESS_REVOKED"

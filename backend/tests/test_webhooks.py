@@ -5,6 +5,8 @@ import json
 from sqlmodel import SQLModel, Session, delete, select
 
 from app.core.database import engine
+from app.core.security import hash_refresh_token
+from app.models.refresh_token import RefreshToken
 from app.models.user import User
 from app.models.webhook_event import WebhookEvent
 from app.services.email_service import EmailDeliveryError, set_email_sender
@@ -202,3 +204,92 @@ def test_hotmart_webhook_metrics_endpoint_blocked_in_production(client):
         assert response.status_code == 403
     finally:
         settings.debug = original_debug
+
+
+def test_hotmart_webhook_purchase_canceled_revokes_access_and_tokens(client):
+    _truncate_tables()
+    with Session(engine) as session:
+        user = User(
+            email="trader1@example.com",
+            full_name="Trader One",
+            role="trader",
+            password_hash="pbkdf2_sha256$210000$salt$hash",
+            is_active=True,
+        )
+        session.add(user)
+        session.commit()
+        session.refresh(user)
+        session.add(
+            RefreshToken(
+                user_id=user.id,
+                token_id_hash=hash_refresh_token("refresh-token"),
+                expires_at=user.created_at,
+            )
+        )
+        session.commit()
+
+    payload = _payload()
+    payload["id"] = "evt-canceled-1"
+    payload["event"] = "purchase.canceled"
+    signature = _sign("test-webhook-secret", payload)
+
+    response = client.post(
+        "/api/v1/webhooks/hotmart",
+        json=payload,
+        headers={"X-Hotmart-Signature": signature},
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["error"] is None
+    assert body["data"]["status"] == "accepted"
+    assert body["data"]["access_revoked"] is True
+    assert body["meta"]["request_id"]
+    assert body["meta"]["timestamp"]
+
+    with Session(engine) as session:
+        user = session.exec(select(User).where(User.email == "trader1@example.com")).one()
+        assert user.is_active is False
+        token = session.exec(select(RefreshToken).where(RefreshToken.user_id == user.id)).one()
+        assert token.revoked_at is not None
+
+
+def test_hotmart_webhook_subscription_expired_is_idempotent(client):
+    _truncate_tables()
+    with Session(engine) as session:
+        session.add(
+            User(
+                email="trader1@example.com",
+                full_name="Trader One",
+                role="trader",
+                password_hash="pbkdf2_sha256$210000$salt$hash",
+                is_active=True,
+            )
+        )
+        session.commit()
+
+    payload = _payload()
+    payload["id"] = "evt-expired-1"
+    payload["event"] = "subscription.expired"
+    signature = _sign("test-webhook-secret", payload)
+
+    first = client.post(
+        "/api/v1/webhooks/hotmart",
+        json=payload,
+        headers={"X-Hotmart-Signature": signature},
+    )
+    second = client.post(
+        "/api/v1/webhooks/hotmart",
+        json=payload,
+        headers={"X-Hotmart-Signature": signature},
+    )
+
+    assert first.status_code == 200
+    assert second.status_code == 200
+    assert second.json()["data"]["status"] == "duplicate"
+
+    with Session(engine) as session:
+        events = session.exec(
+            select(WebhookEvent).where(WebhookEvent.event_id == "evt-expired-1")
+        ).all()
+        assert len(events) == 1

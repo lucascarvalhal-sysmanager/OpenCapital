@@ -27,6 +27,7 @@ describe("auth client", () => {
     expect(getAccessToken()).toBe("token123");
     expect(useAuthStore.getState().role).toBe("trader");
     expect(useAuthStore.getState().userId).toBe(42);
+    expect(document.cookie).not.toContain("access_revoked=1");
   });
 
   it("clears session on logout", async () => {
@@ -46,5 +47,6 @@ describe("auth client", () => {
     await logout("csrf");
     expect(getAccessToken()).toBeNull();
     expect(useAuthStore.getState().role).toBeNull();
+    expect(document.cookie).not.toContain("access_revoked=1");
   });
 });

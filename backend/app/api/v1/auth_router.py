@@ -65,6 +65,12 @@ def login(
         raise AppException("RATE_LIMITED", "Too many login attempts", status_code=429)
     if result.get("error_code") == "UNAUTHORIZED":
         raise UnauthorizedException("Invalid credentials")
+    if result.get("error_code") == "ACCESS_REVOKED":
+        raise AppException(
+            code="ACCESS_REVOKED",
+            detail="Access revoked due to inactive subscription",
+            status_code=403,
+        )
 
     _set_auth_cookies(
         response=response,
@@ -96,6 +102,12 @@ def refresh(
     result = rotate_refresh_token(session, refresh_token=refresh_token, request_id=request_id)
     if result.get("error_code") == "UNAUTHORIZED":
         raise UnauthorizedException("Invalid refresh token")
+    if result.get("error_code") == "ACCESS_REVOKED":
+        raise AppException(
+            code="ACCESS_REVOKED",
+            detail="Access revoked due to inactive subscription",
+            status_code=403,
+        )
     _set_auth_cookies(
         response=response,
         refresh_token=result["refresh_token"],

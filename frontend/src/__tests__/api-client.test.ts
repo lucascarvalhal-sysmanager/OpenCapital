@@ -1,7 +1,23 @@
-import { describe, it, expect } from "vitest";
-import { toSnakeCase, toCamelCase } from "@/lib/api-client";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { apiClient, ApiClientError, toSnakeCase, toCamelCase } from "@/lib/api-client";
+import { useAuthStore } from "@/stores/auth-store";
+
+const fetchMock = vi.fn();
+vi.stubGlobal("fetch", fetchMock);
 
 describe("API Client - Case Conversion", () => {
+  beforeEach(() => {
+    fetchMock.mockReset();
+    useAuthStore.getState().clearSession();
+    useAuthStore.getState().setSession({
+      accessToken: "token123",
+      role: "trader",
+      userId: 42,
+    });
+    document.cookie = "user_role=trader; Path=/; SameSite=Lax";
+    document.cookie = "access_revoked=; Path=/; Max-Age=0; SameSite=Lax";
+  });
+
   describe("toSnakeCase", () => {
     it("converts camelCase keys to snake_case", () => {
       const input = { userName: "alex", userId: 1 };
@@ -68,6 +84,50 @@ describe("API Client - Case Conversion", () => {
       const snake = toSnakeCase(original);
       const back = toCamelCase(snake);
       expect(back).toEqual(original);
+    });
+  });
+
+  describe("error handling", () => {
+    it("throws structured ApiClientError", async () => {
+      fetchMock.mockResolvedValueOnce({
+        ok: false,
+        status: 401,
+        statusText: "Unauthorized",
+        json: async () => ({
+          data: null,
+          error: { code: "UNAUTHORIZED", detail: "Invalid token" },
+          meta: { timestamp: "2026-03-03T00:00:00Z", request_id: "r1" },
+        }),
+      });
+
+      await expect(apiClient("/api/v1/auth/me")).rejects.toBeInstanceOf(ApiClientError);
+    });
+
+    it("clears local session and redirects on ACCESS_REVOKED", async () => {
+      const assignSpy = vi.fn();
+      Object.defineProperty(window, "location", {
+        value: { assign: assignSpy },
+        configurable: true,
+      });
+
+      fetchMock.mockResolvedValueOnce({
+        ok: false,
+        status: 403,
+        statusText: "Forbidden",
+        json: async () => ({
+          data: null,
+          error: {
+            code: "ACCESS_REVOKED",
+            detail: "Access revoked due to inactive subscription",
+          },
+          meta: { timestamp: "2026-03-03T00:00:00Z", request_id: "r1" },
+        }),
+      });
+
+      await expect(apiClient("/api/v1/trader/portfolio")).rejects.toBeInstanceOf(ApiClientError);
+      expect(useAuthStore.getState().accessToken).toBeNull();
+      expect(document.cookie).toContain("access_revoked=1");
+      expect(assignSpy).toHaveBeenCalledWith("/access-revoked");
     });
   });
 });

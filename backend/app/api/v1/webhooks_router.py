@@ -16,6 +16,7 @@ from app.services.auth_service import (
     PayloadValidationError,
     TransientProcessingError,
     process_hotmart_purchase_approved,
+    process_hotmart_subscription_revoked,
 )
 
 logger = structlog.get_logger()
@@ -58,11 +59,21 @@ async def hotmart_webhook(
         )
 
     try:
-        result = process_hotmart_purchase_approved(
-            session=session,
-            payload=payload,
-            request_id=request_id,
-        )
+        event_type = payload.get("event")
+        if event_type == "purchase.approved":
+            result = process_hotmart_purchase_approved(
+                session=session,
+                payload=payload,
+                request_id=request_id,
+            )
+        elif event_type in {"purchase.canceled", "subscription.expired"}:
+            result = process_hotmart_subscription_revoked(
+                session=session,
+                payload=payload,
+                request_id=request_id,
+            )
+        else:
+            raise PayloadValidationError("Unsupported event type")
     except PayloadValidationError as exc:
         raise AppException(
             code="WEBHOOK_INVALID_PAYLOAD",

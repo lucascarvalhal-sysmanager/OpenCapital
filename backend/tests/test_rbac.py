@@ -1,4 +1,4 @@
-from sqlmodel import SQLModel, Session, delete
+from sqlmodel import SQLModel, Session, delete, select
 
 from app.core.database import engine
 from app.core.redis import get_redis
@@ -65,3 +65,16 @@ def test_financial_data_is_scoped_by_user_id(client):
     assert portfolio.status_code == 200
     for item in portfolio.json()["data"]["positions"]:
         assert item["userId"] == user_id
+
+
+def test_revoked_user_token_returns_access_revoked(client):
+    _reset_state()
+    token = _access_token(client, "revoked@example.com", "trader")
+    with Session(engine) as session:
+        user = session.exec(select(User).where(User.email == "revoked@example.com")).one()
+        user.is_active = False
+        session.commit()
+
+    response = client.get("/api/v1/trader/portfolio", headers={"Authorization": f"Bearer {token}"})
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "ACCESS_REVOKED"

@@ -30,6 +30,15 @@ function persistRoleCookie(role: string | null): void {
   }
 }
 
+function setAccessRevokedCookie(active: boolean): void {
+  if (typeof document === "undefined") return;
+  if (active) {
+    document.cookie = "access_revoked=1; Path=/; SameSite=Lax";
+  } else {
+    document.cookie = "access_revoked=; Path=/; Max-Age=0; SameSite=Lax";
+  }
+}
+
 export async function login(email: string, password: string): Promise<void> {
   const response = await apiClient<LoginResponse>("/api/v1/auth/login", {
     method: "POST",
@@ -41,6 +50,7 @@ export async function login(email: string, password: string): Promise<void> {
     userId: response.data.userId,
   });
   persistRoleCookie(response.data.role);
+  setAccessRevokedCookie(false);
 }
 
 export async function refreshSession(csrfToken: string): Promise<string> {
@@ -66,6 +76,7 @@ export async function logout(csrfToken: string): Promise<void> {
   });
   useAuthStore.getState().clearSession();
   persistRoleCookie(null);
+  setAccessRevokedCookie(false);
 }
 
 export function getAccessToken(): string | null {

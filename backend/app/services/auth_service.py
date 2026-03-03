@@ -62,6 +62,44 @@ def _extract_buyer(payload: dict) -> tuple[str, str]:
     return normalized.lower(), full_name
 
 
+def _extract_email_for_revocation(payload: dict) -> str:
+    data = payload.get("data", {})
+    if not isinstance(data, dict):
+        raise PayloadValidationError("Missing data payload")
+
+    candidate_paths = (
+        ("buyer", "email"),
+        ("subscriber", "email"),
+        ("user", "email"),
+    )
+    email: str | None = None
+    for parent_key, child_key in candidate_paths:
+        parent = data.get(parent_key)
+        if isinstance(parent, dict):
+            candidate = parent.get(child_key)
+            if isinstance(candidate, str) and candidate.strip():
+                email = candidate
+                break
+
+    if email is None:
+        purchase = data.get("purchase")
+        if isinstance(purchase, dict):
+            buyer = purchase.get("buyer")
+            if isinstance(buyer, dict):
+                candidate = buyer.get("email")
+                if isinstance(candidate, str) and candidate.strip():
+                    email = candidate
+
+    if email is None:
+        raise PayloadValidationError("Missing buyer email")
+
+    try:
+        normalized = validate_email(email.strip(), check_deliverability=False).normalized
+    except EmailNotValidError as exc:
+        raise PayloadValidationError("Invalid buyer email format") from exc
+    return normalized.lower()
+
+
 def _build_event_id(payload: dict, canonical: str) -> str:
     candidate = payload.get("id") or payload.get("event_id")
     if isinstance(candidate, str) and candidate:
@@ -233,6 +271,106 @@ def process_hotmart_purchase_approved(
     return {"status": "accepted", "event_id": event_id}
 
 
+def process_hotmart_subscription_revoked(
+    session: Session,
+    payload: dict,
+    request_id: str,
+) -> dict:
+    started_at = datetime.now(timezone.utc)
+    canonical = canonical_payload(payload)
+    payload_hash = hashlib.sha256(canonical.encode()).hexdigest()
+    event_type = _extract_event_type(payload)
+    if event_type not in {"purchase.canceled", "subscription.expired"}:
+        raise PayloadValidationError("Unsupported event type")
+
+    event_id = _build_event_id(payload, canonical)
+    existing_event = session.exec(
+        select(WebhookEvent).where(
+            WebhookEvent.provider == "hotmart",
+            WebhookEvent.event_id == event_id,
+        )
+    ).first()
+    if existing_event:
+        logger.info(
+            "webhook_duplicate_ignored",
+            request_id=request_id,
+            provider="hotmart",
+            event_id=event_id,
+            event_type=event_type,
+        )
+        return {"status": "duplicate", "event_id": event_id}
+
+    email = _extract_email_for_revocation(payload)
+    user = session.exec(select(User).where(User.email == email)).first()
+    now = datetime.now(timezone.utc)
+    revoked_tokens = 0
+
+    if user is not None:
+        if user.is_active:
+            user.is_active = False
+            user.updated_at = now
+        active_tokens = session.exec(
+            select(RefreshToken).where(
+                RefreshToken.user_id == user.id,
+                RefreshToken.revoked_at.is_(None),
+            )
+        ).all()
+        for token in active_tokens:
+            token.revoked_at = now
+        revoked_tokens = len(active_tokens)
+
+    event = WebhookEvent(
+        provider="hotmart",
+        event_id=event_id,
+        event_type=event_type,
+        payload_hash=payload_hash,
+        encrypted_financial_data=_encrypt_financial_data(payload),
+    )
+    session.add(event)
+
+    try:
+        session.commit()
+    except IntegrityError:
+        session.rollback()
+        logger.info(
+            "webhook_duplicate_race_resolved",
+            request_id=request_id,
+            provider="hotmart",
+            event_id=event_id,
+            event_type=event_type,
+        )
+        return {"status": "duplicate", "event_id": event_id}
+    except Exception:
+        session.rollback()
+        logger.exception(
+            "webhook_processing_failed",
+            request_id=request_id,
+            event_id=event_id,
+            event_type=event_type,
+        )
+        raise
+
+    duration_ms = (datetime.now(timezone.utc) - started_at).total_seconds() * 1000
+    logger.info(
+        "webhook_access_revoked",
+        request_id=request_id,
+        provider="hotmart",
+        event_id=event_id,
+        event_type=event_type,
+        email=email,
+        user_id=user.id if user else None,
+        user_found=user is not None,
+        revoked_tokens=revoked_tokens,
+        duration_ms=round(duration_ms, 2),
+    )
+    inc_metric("hotmart_webhook_processed")
+    return {
+        "status": "accepted",
+        "event_id": event_id,
+        "access_revoked": user is not None,
+    }
+
+
 def _auth_rate_limit_key(email: str, ip_address: str) -> str:
     return f"auth:login:{email}:{ip_address}"
 
@@ -293,7 +431,7 @@ def authenticate_user(
             email=normalized_email,
             reason="inactive_user",
         )
-        return {"error_code": "UNAUTHORIZED"}
+        return {"error_code": "ACCESS_REVOKED"}
 
     access_token = create_access_token(subject=str(user.id), role=user.role)
     refresh_token, _ = build_refresh_token()
@@ -325,9 +463,12 @@ def rotate_refresh_token(session: Session, refresh_token: str, request_id: str) 
         return {"error_code": "UNAUTHORIZED"}
 
     user = session.exec(select(User).where(User.id == existing.user_id)).first()
-    if user is None or not user.is_active:
+    if user is None:
         logger.warning("refresh_failed", request_id=request_id, reason="user_not_active")
         return {"error_code": "UNAUTHORIZED"}
+    if not user.is_active:
+        logger.warning("refresh_failed", request_id=request_id, reason="access_revoked")
+        return {"error_code": "ACCESS_REVOKED"}
 
     existing.revoked_at = now
     access_token = create_access_token(subject=str(user.id), role=user.role)

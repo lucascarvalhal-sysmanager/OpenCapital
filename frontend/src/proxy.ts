@@ -4,8 +4,16 @@ import { isProtectedPath, isRoleAllowed } from "@/lib/auth-guards";
 
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  if (pathname === "/access-revoked") {
+    return NextResponse.next();
+  }
   if (!isProtectedPath(pathname)) {
     return NextResponse.next();
+  }
+
+  const accessRevoked = request.cookies.get("access_revoked")?.value === "1";
+  if (accessRevoked) {
+    return NextResponse.redirect(new URL("/access-revoked", request.url));
   }
 
   const refreshToken = request.cookies.get("refresh_token")?.value;
