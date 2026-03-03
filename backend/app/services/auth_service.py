@@ -297,6 +297,8 @@ def process_hotmart_subscription_revoked(
             provider="hotmart",
             event_id=event_id,
             event_type=event_type,
+            status="duplicate",
+            reason="duplicate_event",
         )
         return {"status": "duplicate", "event_id": event_id}
 
@@ -309,6 +311,7 @@ def process_hotmart_subscription_revoked(
         if user.is_active:
             user.is_active = False
             user.updated_at = now
+        user.auth_version += 1
         active_tokens = session.exec(
             select(RefreshToken).where(
                 RefreshToken.user_id == user.id,
@@ -338,6 +341,8 @@ def process_hotmart_subscription_revoked(
             provider="hotmart",
             event_id=event_id,
             event_type=event_type,
+            status="duplicate",
+            reason="race_condition_duplicate",
         )
         return {"status": "duplicate", "event_id": event_id}
     except Exception:
@@ -361,6 +366,8 @@ def process_hotmart_subscription_revoked(
         user_id=user.id if user else None,
         user_found=user is not None,
         revoked_tokens=revoked_tokens,
+        status="accepted",
+        reason="subscription_revoked",
         duration_ms=round(duration_ms, 2),
     )
     inc_metric("hotmart_webhook_processed")
@@ -433,7 +440,11 @@ def authenticate_user(
         )
         return {"error_code": "ACCESS_REVOKED"}
 
-    access_token = create_access_token(subject=str(user.id), role=user.role)
+    access_token = create_access_token(
+        subject=str(user.id),
+        role=user.role,
+        auth_version=user.auth_version,
+    )
     refresh_token, _ = build_refresh_token()
     csrf_token = secrets.token_urlsafe(24)
     _persist_refresh_token(session, user.id, refresh_token)
@@ -471,7 +482,11 @@ def rotate_refresh_token(session: Session, refresh_token: str, request_id: str) 
         return {"error_code": "ACCESS_REVOKED"}
 
     existing.revoked_at = now
-    access_token = create_access_token(subject=str(user.id), role=user.role)
+    access_token = create_access_token(
+        subject=str(user.id),
+        role=user.role,
+        auth_version=user.auth_version,
+    )
     new_refresh_token, _ = build_refresh_token()
     csrf_token = secrets.token_urlsafe(24)
     _persist_refresh_token(session, user.id, new_refresh_token)
@@ -495,3 +510,29 @@ def revoke_refresh_token(session: Session, refresh_token: str, request_id: str) 
         session.commit()
     logger.info("logout_success", request_id=request_id, user_id=token.user_id)
     return True
+
+
+def get_session_status(session: Session, refresh_token: str, request_id: str) -> dict:
+    now = datetime.now(timezone.utc)
+    token_hash = hash_refresh_token(refresh_token)
+    token = session.exec(select(RefreshToken).where(RefreshToken.token_id_hash == token_hash)).first()
+    if token is None:
+        logger.warning("session_status_failed", request_id=request_id, reason="invalid_refresh_token")
+        return {"error_code": "UNAUTHORIZED"}
+
+    expires_at = token.expires_at
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    if token.revoked_at is not None or expires_at <= now:
+        logger.warning("session_status_failed", request_id=request_id, reason="expired_or_revoked")
+        return {"error_code": "UNAUTHORIZED"}
+
+    user = session.exec(select(User).where(User.id == token.user_id)).first()
+    if user is None:
+        logger.warning("session_status_failed", request_id=request_id, reason="user_not_found")
+        return {"error_code": "UNAUTHORIZED"}
+    if not user.is_active:
+        logger.warning("session_status_failed", request_id=request_id, reason="access_revoked")
+        return {"error_code": "ACCESS_REVOKED"}
+
+    return {"user_id": user.id, "role": user.role}

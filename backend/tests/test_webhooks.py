@@ -1,6 +1,7 @@
 import hashlib
 import hmac
 import json
+from concurrent.futures import ThreadPoolExecutor
 
 from sqlmodel import SQLModel, Session, delete, select
 
@@ -9,6 +10,7 @@ from app.core.security import hash_refresh_token
 from app.models.refresh_token import RefreshToken
 from app.models.user import User
 from app.models.webhook_event import WebhookEvent
+from app.services.auth_service import process_hotmart_subscription_revoked
 from app.services.email_service import EmailDeliveryError, set_email_sender
 
 
@@ -223,7 +225,7 @@ def test_hotmart_webhook_purchase_canceled_revokes_access_and_tokens(client):
             RefreshToken(
                 user_id=user.id,
                 token_id_hash=hash_refresh_token("refresh-token"),
-                expires_at=user.created_at,
+                expires_at=user.created_at.replace(year=user.created_at.year + 1),
             )
         )
         session.commit()
@@ -291,5 +293,43 @@ def test_hotmart_webhook_subscription_expired_is_idempotent(client):
     with Session(engine) as session:
         events = session.exec(
             select(WebhookEvent).where(WebhookEvent.event_id == "evt-expired-1")
+        ).all()
+        assert len(events) == 1
+
+
+def test_hotmart_webhook_revocation_handles_concurrent_duplicate_event():
+    _truncate_tables()
+    with Session(engine) as session:
+        session.add(
+            User(
+                email="trader1@example.com",
+                full_name="Trader One",
+                role="trader",
+                password_hash="pbkdf2_sha256$210000$salt$hash",
+                is_active=True,
+            )
+        )
+        session.commit()
+
+    payload = _payload()
+    payload["id"] = "evt-concurrent-1"
+    payload["event"] = "subscription.expired"
+
+    def _worker(request_id: str) -> str:
+        with Session(engine) as session:
+            result = process_hotmart_subscription_revoked(
+                session=session,
+                payload=payload,
+                request_id=request_id,
+            )
+            return result["status"]
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        outcomes = list(executor.map(_worker, ["req-1", "req-2"]))
+
+    assert sorted(outcomes) == ["accepted", "duplicate"]
+    with Session(engine) as session:
+        events = session.exec(
+            select(WebhookEvent).where(WebhookEvent.event_id == "evt-concurrent-1")
         ).all()
         assert len(events) == 1

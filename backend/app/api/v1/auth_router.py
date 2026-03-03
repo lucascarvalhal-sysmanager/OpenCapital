@@ -14,6 +14,7 @@ from app.core.response import success_response
 from app.models.user import User
 from app.services.auth_service import (
     authenticate_user,
+    get_session_status,
     revoke_refresh_token,
     rotate_refresh_token,
 )
@@ -132,6 +133,31 @@ def logout(
     response.delete_cookie("refresh_token")
     response.delete_cookie("csrf_token")
     return success_response(data={"status": "logged_out"}, request_id=request_id)
+
+
+@router.get("/auth/session-status")
+def session_status(
+    request: Request,
+    request_id: str = Depends(get_request_id),
+    session: Session = Depends(get_session),
+):
+    refresh_token = request.cookies.get("refresh_token")
+    if not refresh_token:
+        raise UnauthorizedException("Refresh token required")
+
+    result = get_session_status(session, refresh_token=refresh_token, request_id=request_id)
+    if result.get("error_code") == "UNAUTHORIZED":
+        raise UnauthorizedException("Invalid refresh token")
+    if result.get("error_code") == "ACCESS_REVOKED":
+        raise AppException(
+            code="ACCESS_REVOKED",
+            detail="Access revoked due to inactive subscription",
+            status_code=403,
+        )
+    return success_response(
+        data={"userId": result["user_id"], "role": result["role"]},
+        request_id=request_id,
+    )
 
 
 @router.get("/auth/me")

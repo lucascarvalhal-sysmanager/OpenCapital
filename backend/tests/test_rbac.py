@@ -78,3 +78,16 @@ def test_revoked_user_token_returns_access_revoked(client):
     response = client.get("/api/v1/trader/portfolio", headers={"Authorization": f"Bearer {token}"})
     assert response.status_code == 403
     assert response.json()["error"]["code"] == "ACCESS_REVOKED"
+
+
+def test_old_access_token_is_invalid_after_auth_version_change(client):
+    _reset_state()
+    token = _access_token(client, "token-version@example.com", "trader")
+    with Session(engine) as session:
+        user = session.exec(select(User).where(User.email == "token-version@example.com")).one()
+        user.auth_version += 1
+        session.commit()
+
+    response = client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {token}"})
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "ACCESS_REVOKED"

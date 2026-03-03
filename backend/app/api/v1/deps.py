@@ -28,9 +28,18 @@ def get_current_user(
     user_id = payload.get("sub")
     if not user_id:
         raise UnauthorizedException("Invalid access token")
+    token_version = payload.get("ver")
+    if not isinstance(token_version, int):
+        raise UnauthorizedException("Invalid access token")
     user = session.exec(select(User).where(User.id == int(user_id))).first()
     if user is None:
         raise UnauthorizedException("User not found")
+    if token_version != user.auth_version:
+        raise AppException(
+            code="ACCESS_REVOKED",
+            detail="Access revoked due to inactive subscription",
+            status_code=403,
+        )
     if not user.is_active:
         raise AppException(
             code="ACCESS_REVOKED",

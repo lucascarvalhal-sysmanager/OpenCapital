@@ -1,6 +1,6 @@
 # Story 1.4: Revogacao de Acesso via Webhook Hotmart
 
-Status: review
+Status: done
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -140,6 +140,7 @@ GPT-5 Codex
 ### Debug Log References
 
 - Backend: `cd backend && .venv/bin/python -m pytest -q` -> `43 passed`.
+- Backend (pos-review fixes): `cd backend && .venv/bin/python -m pytest -q` -> `47 passed`.
 - Frontend: `cd frontend && npm test -- --run` -> `21 passed`.
 - Frontend lint: `cd frontend && npm run lint` -> sem erros (2 warnings preexistentes em `schema-validation.test.ts`).
 
@@ -150,7 +151,10 @@ GPT-5 Codex
 - Requests autenticadas agora retornam `403 ACCESS_REVOKED` para usuarios inativos (inclui login, refresh e deps de RBAC).
 - Frontend redireciona automaticamente para `/access-revoked` ao detectar `403 ACCESS_REVOKED`, limpando sessao local.
 - Cobertura de testes adicionada para revogacao no backend e frontend.
-- Status atualizado para `review`.
+- Pos-code-review: invalidacao formal de access token implementada por `auth_version` (claim `ver` + verificacao em `deps`).
+- Pos-code-review: `proxy.ts` passou a validar sessao no backend via `GET /api/v1/auth/session-status` para redirecionamento deterministico.
+- Pos-code-review: auditoria de webhook de revogacao completada com campos `status` e `reason`.
+- Status atualizado para `done`.
 
 ### File List
 
@@ -159,7 +163,10 @@ GPT-5 Codex
 - backend/app/api/v1/auth_router.py (modified)
 - backend/app/api/v1/deps.py (modified)
 - backend/app/api/v1/webhooks_router.py (modified)
+- backend/app/core/security.py (modified)
+- backend/app/models/user.py (modified)
 - backend/app/services/auth_service.py (modified)
+- backend/alembic/versions/20260303_235000_add_auth_version_to_users.py (new)
 - backend/tests/test_auth.py (modified)
 - backend/tests/test_rbac.py (modified)
 - backend/tests/test_webhooks.py (modified)

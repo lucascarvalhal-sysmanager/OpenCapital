@@ -168,3 +168,33 @@ def test_refresh_inactive_user_returns_access_revoked(client):
     response = client.post("/api/v1/auth/refresh", headers={"X-CSRF-Token": csrf})
     assert response.status_code == 403
     assert response.json()["error"]["code"] == "ACCESS_REVOKED"
+
+
+def test_session_status_returns_active_session(client):
+    _reset_state()
+    _create_user()
+    login = client.post("/api/v1/auth/login", json={"email": "trader@example.com", "password": "StrongPass123!"})
+    assert login.status_code == 200
+
+    response = client.get("/api/v1/auth/session-status")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["error"] is None
+    assert body["data"]["role"] == "trader"
+    assert body["data"]["userId"] > 0
+
+
+def test_session_status_returns_access_revoked_for_inactive_user(client):
+    _reset_state()
+    _create_user()
+    login = client.post("/api/v1/auth/login", json={"email": "trader@example.com", "password": "StrongPass123!"})
+    assert login.status_code == 200
+
+    with Session(engine) as session:
+        user = session.exec(select(User).where(User.email == "trader@example.com")).one()
+        user.is_active = False
+        session.commit()
+
+    response = client.get("/api/v1/auth/session-status")
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "ACCESS_REVOKED"

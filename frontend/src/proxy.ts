@@ -2,7 +2,39 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { isProtectedPath, isRoleAllowed } from "@/lib/auth-guards";
 
-export function proxy(request: NextRequest) {
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+
+async function getSessionStatus(request: NextRequest): Promise<{
+  ok: boolean;
+  role: string | null;
+  accessRevoked: boolean;
+}> {
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/v1/auth/session-status`, {
+      method: "GET",
+      headers: {
+        cookie: request.headers.get("cookie") ?? "",
+      },
+      cache: "no-store",
+    });
+    if (response.ok) {
+      const body = await response.json();
+      return { ok: true, role: body?.data?.role ?? null, accessRevoked: false };
+    }
+    if (response.status === 403) {
+      const body = await response.json().catch(() => null);
+      const code = body?.error?.code;
+      if (code === "ACCESS_REVOKED") {
+        return { ok: false, role: null, accessRevoked: true };
+      }
+    }
+    return { ok: false, role: null, accessRevoked: false };
+  } catch {
+    return { ok: false, role: null, accessRevoked: false };
+  }
+}
+
+export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   if (pathname === "/access-revoked") {
     return NextResponse.next();
@@ -22,7 +54,18 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  const role = request.cookies.get("user_role")?.value ?? null;
+  const sessionStatus = await getSessionStatus(request);
+  if (sessionStatus.accessRevoked) {
+    const response = NextResponse.redirect(new URL("/access-revoked", request.url));
+    response.cookies.set("access_revoked", "1", { path: "/", sameSite: "lax" });
+    response.cookies.delete("user_role");
+    return response;
+  }
+  if (!sessionStatus.ok) {
+    return NextResponse.redirect(new URL("/login", request.url));
+  }
+
+  const role = sessionStatus.role ?? request.cookies.get("user_role")?.value ?? null;
   if (!isRoleAllowed(pathname, role)) {
     return NextResponse.redirect(new URL("/", request.url));
   }

@@ -22,6 +22,7 @@ class User(SQLModel, table=True):
     role: str = Field(default="trader", max_length=50)
     password_hash: str = Field(max_length=255)
     is_active: bool = Field(default=True)
+    auth_version: int = Field(default=0, ge=0)
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(
         default_factory=lambda: datetime.now(timezone.utc),
