@@ -32,10 +32,13 @@ class Settings(BaseSettings):
     model_config = {"env_file": ".env", "extra": "ignore"}
 
     @model_validator(mode="after")
-    def _resolve_secret_key(self) -> "Settings":
-        if not self.secret_key:
-            if self.environment == "production":
+    def _validate_production_config(self) -> "Settings":
+        if self.environment == "production":
+            if not self.secret_key:
                 raise ValueError("SECRET_KEY must be set in production")
+            if self.database_url.startswith("sqlite"):
+                raise ValueError("SQLite not allowed in production")
+        elif not self.secret_key:
             self.secret_key = _DEV_SECRET_KEY
         return self
 

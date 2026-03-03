@@ -40,12 +40,15 @@ async def health_check(request_id: str = Depends(get_request_id)):
     )
     overall = "healthy" if all_ok else "degraded"
 
-    return success_response(
-        data={
+    # Em produção, expor apenas status global; detalhes só em dev/staging
+    if settings.environment == "production":
+        data = {"status": overall}
+    else:
+        data = {
             "status": overall,
             "db": db_status,
             "redis": redis_status,
             "agent_engine": agent_status,
-        },
-        request_id=request_id,
-    )
+        }
+
+    return success_response(data=data, request_id=request_id)

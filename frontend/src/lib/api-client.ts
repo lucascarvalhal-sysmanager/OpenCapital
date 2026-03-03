@@ -62,13 +62,17 @@ export async function apiClient<T>(
   });
 
   if (!response.ok) {
-    let errorData;
+    let detail: string;
     try {
-      errorData = toCamelCase(await response.json() as JsonValue);
+      const errorBody = toCamelCase(await response.json() as JsonValue) as Record<string, unknown>;
+      const err = errorBody?.error as Record<string, string> | undefined;
+      detail = err?.detail ?? response.statusText;
     } catch {
-      throw new Error(`API error: ${response.status} ${response.statusText}`);
+      detail = response.statusText;
     }
-    throw errorData;
+    const error = new Error(`API error ${response.status}: ${detail}`);
+    (error as Error & { status: number }).status = response.status;
+    throw error;
   }
 
   const raw = await response.json();
