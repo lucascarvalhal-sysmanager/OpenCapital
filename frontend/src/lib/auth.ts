@@ -50,6 +50,16 @@ type LoginResult = {
   requiresAssessment: boolean;
 };
 
+export type PrivacyRequest = {
+  id: number;
+  type: "export" | "deletion";
+  status: "requested" | "processing" | "completed" | "failed";
+  requestedAt: string;
+  processedAt: string | null;
+  expiresAt: string | null;
+  downloadAvailable: boolean;
+};
+
 function readCookie(name: string): string | null {
   if (typeof document === "undefined") return null;
   const value = document.cookie
@@ -154,4 +164,76 @@ export async function submitAssessment(
   useAuthStore.getState().setRequiresAssessment(response.data.requiresAssessment);
   useAuthStore.getState().setAssessmentLevel(response.data.level);
   return { level: response.data.level };
+}
+
+export async function getPrivacyStatus(): Promise<PrivacyRequest[]> {
+  const response = await apiClient<{
+    data: { requests: PrivacyRequest[] };
+    error?: { code: string; detail: string } | null;
+    meta: { timestamp: string; requestId: string };
+  }>("/api/v1/auth/privacy/status", {
+    method: "GET",
+  });
+  return response.data.requests;
+}
+
+export async function requestPrivacyExport(): Promise<{
+  status: string;
+  request: PrivacyRequest;
+}> {
+  const csrfToken = readCookie("csrf_token");
+  if (!csrfToken) {
+    throw new Error("CSRF token not found");
+  }
+  const response = await apiClient<{
+    data: { status: string; request: PrivacyRequest };
+    error?: { code: string; detail: string } | null;
+    meta: { timestamp: string; requestId: string };
+  }>("/api/v1/auth/privacy/export", {
+    method: "POST",
+    headers: { "X-CSRF-Token": csrfToken },
+  });
+  return response.data;
+}
+
+export async function requestPrivacyDeletion(): Promise<{
+  status: string;
+  processingDeadline: string;
+  request: PrivacyRequest;
+}> {
+  const csrfToken = readCookie("csrf_token");
+  if (!csrfToken) {
+    throw new Error("CSRF token not found");
+  }
+  const response = await apiClient<{
+    data: { status: string; processingDeadline: string; request: PrivacyRequest };
+    error?: { code: string; detail: string } | null;
+    meta: { timestamp: string; requestId: string };
+  }>("/api/v1/auth/privacy/delete", {
+    method: "POST",
+    headers: { "X-CSRF-Token": csrfToken },
+  });
+  return response.data;
+}
+
+export async function getPrivacyExportDownload(
+  requestId: number
+): Promise<{ fileName: string; contentType: string; contentBase64: string }> {
+  const response = await apiClient<{
+    data: {
+      requestId: number;
+      fileName: string;
+      contentType: string;
+      contentBase64: string;
+    };
+    error?: { code: string; detail: string } | null;
+    meta: { timestamp: string; requestId: string };
+  }>(`/api/v1/auth/privacy/export/${requestId}/download`, {
+    method: "GET",
+  });
+  return {
+    fileName: response.data.fileName,
+    contentType: response.data.contentType,
+    contentBase64: response.data.contentBase64,
+  };
 }

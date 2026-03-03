@@ -2,6 +2,7 @@ from datetime import datetime, timedelta, timezone
 import base64
 import hashlib
 import json
+from pathlib import Path
 import secrets
 
 import structlog
@@ -22,12 +23,15 @@ from app.core.security import (
 )
 from app.core.webhook_utils import canonical_payload
 from app.models.refresh_token import RefreshToken
+from app.models.lgpd_request import LgpdRequest
 from app.models.terms_acceptance import TermsAcceptance
 from app.models.user import User
 from app.models.webhook_event import WebhookEvent
 from app.services.email_service import EmailDeliveryError, send_credentials_email
 
 logger = structlog.get_logger()
+_PRIVACY_EXPORT_TTL_HOURS = 24
+_PRIVACY_EXPORTS_DIR = Path("privacy_exports")
 
 
 class PayloadValidationError(Exception):
@@ -702,4 +706,267 @@ def submit_assessment(
         "mode_preference": user.assessment_mode_preference,
         "education_content_level": _resolve_education_content_level(level),
         "requires_assessment": False,
+    }
+
+
+def _as_utc(value: datetime | None) -> datetime | None:
+    if value is None:
+        return None
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
+
+
+def _serialize_dt(value: datetime | None) -> str | None:
+    normalized = _as_utc(value)
+    return normalized.isoformat() if normalized is not None else None
+
+
+def _privacy_request_to_dict(request: LgpdRequest) -> dict:
+    now = datetime.now(timezone.utc)
+    expires_at = _as_utc(request.expires_at)
+    return {
+        "id": request.id,
+        "type": request.request_type,
+        "status": request.status,
+        "requested_at": _serialize_dt(request.requested_at),
+        "processed_at": _serialize_dt(request.processed_at),
+        "expires_at": _serialize_dt(request.expires_at),
+        "download_available": (
+            request.request_type == "export"
+            and request.status == "completed"
+            and request.artifact_path is not None
+            and expires_at is not None
+            and expires_at > now
+        ),
+    }
+
+
+def get_privacy_status(session: Session, refresh_token: str, request_id: str) -> dict:
+    lookup, user = _get_user_from_refresh_token(session, refresh_token, request_id)
+    if user is None:
+        return lookup or {"error_code": "UNAUTHORIZED"}
+
+    requests = session.exec(
+        select(LgpdRequest)
+        .where(LgpdRequest.user_id == user.id)
+        .order_by(LgpdRequest.requested_at.desc())
+    ).all()
+    return {
+        "requests": [_privacy_request_to_dict(item) for item in requests],
+    }
+
+
+def _build_user_export_payload(session: Session, user: User) -> dict:
+    terms = session.exec(
+        select(TermsAcceptance).where(TermsAcceptance.user_id == user.id).order_by(TermsAcceptance.accepted_at.desc())
+    ).all()
+    return {
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "profile": {
+            "id": user.id,
+            "email": user.email,
+            "full_name": user.full_name,
+            "role": user.role,
+            "is_active": user.is_active,
+            "created_at": _serialize_dt(user.created_at),
+            "updated_at": _serialize_dt(user.updated_at),
+        },
+        "assessment": {
+            "level": user.assessment_level,
+            "mode_preference": user.assessment_mode_preference,
+            "answers_json": user.assessment_answers_json,
+            "completed_at": _serialize_dt(user.assessment_completed_at),
+        },
+        "terms_acceptance": [
+            {
+                "terms_version": item.terms_version,
+                "privacy_version": item.privacy_version,
+                "accepted_terms": item.accepted_terms,
+                "accepted_privacy": item.accepted_privacy,
+                "accepted_at": _serialize_dt(item.accepted_at),
+            }
+            for item in terms
+        ],
+        "operations": [],
+    }
+
+
+def request_data_export(session: Session, refresh_token: str, request_id: str) -> dict:
+    lookup, user = _get_user_from_refresh_token(session, refresh_token, request_id)
+    if user is None:
+        return lookup or {"error_code": "UNAUTHORIZED"}
+
+    now = datetime.now(timezone.utc)
+    active_request = session.exec(
+        select(LgpdRequest).where(
+            LgpdRequest.user_id == user.id,
+            LgpdRequest.request_type == "export",
+            LgpdRequest.status.in_(("requested", "processing")),
+        )
+    ).first()
+    if active_request is not None:
+        return {
+            "request": _privacy_request_to_dict(active_request),
+            "status": "duplicate",
+        }
+
+    request = LgpdRequest(
+        user_id=user.id,
+        request_type="export",
+        status="processing",
+        requested_at=now,
+        updated_at=now,
+    )
+    session.add(request)
+    session.flush()
+
+    _PRIVACY_EXPORTS_DIR.mkdir(parents=True, exist_ok=True)
+    payload = _build_user_export_payload(session, user)
+    file_name = f"lgpd-export-user-{user.id}-request-{request.id}.json"
+    artifact_path = _PRIVACY_EXPORTS_DIR / file_name
+    artifact_path.write_text(
+        json.dumps(payload, ensure_ascii=False, separators=(",", ":"), sort_keys=True),
+        encoding="utf-8",
+    )
+
+    request.status = "completed"
+    request.processed_at = now
+    request.expires_at = now + timedelta(hours=_PRIVACY_EXPORT_TTL_HOURS)
+    request.artifact_path = str(artifact_path)
+    request.metadata_json = json.dumps({"format": "json", "file_name": file_name})
+    request.updated_at = now
+    session.commit()
+
+    logger.info(
+        "privacy_export_requested",
+        request_id=request_id,
+        user_id=user.id,
+        lgpd_request_id=request.id,
+        expires_at=_serialize_dt(request.expires_at),
+    )
+    return {
+        "request": _privacy_request_to_dict(request),
+        "status": "accepted",
+    }
+
+
+def _anonymized_email(user_id: int, now: datetime) -> str:
+    return f"deleted-user-{user_id}-{int(now.timestamp())}@anon.local"
+
+
+def request_account_deletion(session: Session, refresh_token: str, request_id: str) -> dict:
+    lookup, user = _get_user_from_refresh_token(session, refresh_token, request_id)
+    if user is None:
+        return lookup or {"error_code": "UNAUTHORIZED"}
+
+    now = datetime.now(timezone.utc)
+    active_request = session.exec(
+        select(LgpdRequest).where(
+            LgpdRequest.user_id == user.id,
+            LgpdRequest.request_type == "deletion",
+            LgpdRequest.status.in_(("requested", "processing")),
+        )
+    ).first()
+    if active_request is not None:
+        return {
+            "request": _privacy_request_to_dict(active_request),
+            "status": "duplicate",
+            "processing_deadline": (now + timedelta(days=7)).isoformat(),
+        }
+
+    request = LgpdRequest(
+        user_id=user.id,
+        request_type="deletion",
+        status="processing",
+        requested_at=now,
+        updated_at=now,
+        metadata_json=json.dumps({"retention": "audit_logs_anonymized"}),
+    )
+    session.add(request)
+
+    user.email = _anonymized_email(user.id, now)
+    user.full_name = "Deleted User"
+    user.password_hash = _hash_password(secrets.token_urlsafe(24))
+    user.is_active = False
+    user.auth_version += 1
+    user.assessment_level = None
+    user.assessment_mode_preference = None
+    user.assessment_answers_json = None
+    user.assessment_completed_at = None
+    user.updated_at = now
+
+    active_tokens = session.exec(
+        select(RefreshToken).where(
+            RefreshToken.user_id == user.id,
+            RefreshToken.revoked_at.is_(None),
+        )
+    ).all()
+    for token in active_tokens:
+        token.revoked_at = now
+
+    request.status = "completed"
+    request.processed_at = now
+    request.updated_at = now
+    session.commit()
+
+    logger.info(
+        "privacy_deletion_requested",
+        request_id=request_id,
+        user_id=user.id,
+        lgpd_request_id=request.id,
+    )
+    return {
+        "request": _privacy_request_to_dict(request),
+        "status": "accepted",
+        "processing_deadline": (now + timedelta(days=7)).isoformat(),
+    }
+
+
+def get_privacy_export_download(
+    session: Session,
+    refresh_token: str,
+    lgpd_request_id: int,
+    request_id: str,
+) -> dict:
+    lookup, user = _get_user_from_refresh_token(session, refresh_token, request_id)
+    if user is None:
+        return lookup or {"error_code": "UNAUTHORIZED"}
+
+    export_request = session.exec(
+        select(LgpdRequest).where(
+            LgpdRequest.id == lgpd_request_id,
+            LgpdRequest.request_type == "export",
+        )
+    ).first()
+    if export_request is None:
+        return {"error_code": "NOT_FOUND"}
+    if export_request.user_id != user.id:
+        return {"error_code": "FORBIDDEN"}
+    if export_request.status != "completed":
+        return {"error_code": "EXPORT_NOT_READY"}
+    if not export_request.artifact_path:
+        return {"error_code": "NOT_FOUND"}
+
+    expires_at = _as_utc(export_request.expires_at)
+    now = datetime.now(timezone.utc)
+    if expires_at is None or expires_at <= now:
+        return {"error_code": "EXPORT_EXPIRED"}
+
+    artifact_path = Path(export_request.artifact_path)
+    if not artifact_path.exists():
+        return {"error_code": "NOT_FOUND"}
+
+    content = artifact_path.read_bytes()
+    logger.info(
+        "privacy_export_downloaded",
+        request_id=request_id,
+        user_id=user.id,
+        lgpd_request_id=export_request.id,
+    )
+    return {
+        "request_id": export_request.id,
+        "file_name": artifact_path.name,
+        "content_type": "application/json",
+        "content_base64": base64.b64encode(content).decode(),
     }

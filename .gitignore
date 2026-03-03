@@ -38,6 +38,7 @@ htmlcov/
 .pytest_cache/
 .coverage
 backend/dev.db
+backend/privacy_exports/
 
 # Docker
 *.log

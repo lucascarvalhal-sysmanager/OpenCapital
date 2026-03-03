@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Path, Request, Response
 from pydantic import BaseModel, EmailStr, Field
 from sqlmodel import Session
 
@@ -17,8 +17,12 @@ from app.models.user import User
 from app.services.auth_service import (
     accept_terms,
     authenticate_user,
+    get_privacy_export_download,
+    get_privacy_status,
     get_assessment_state,
     get_session_status,
+    request_account_deletion,
+    request_data_export,
     revoke_refresh_token,
     rotate_refresh_token,
     submit_assessment,
@@ -321,6 +325,154 @@ def assessment_submit(
             "requiresAssessment": result["requires_assessment"],
         },
         request_id=request_id,
+    )
+
+
+@router.get("/auth/privacy/status")
+def privacy_status(
+    request: Request,
+    request_id: str = Depends(get_request_id),
+    session: Session = Depends(get_session),
+):
+    refresh_token = request.cookies.get("refresh_token")
+    if not refresh_token:
+        raise UnauthorizedException("Refresh token required")
+
+    result = get_privacy_status(session, refresh_token=refresh_token, request_id=request_id)
+    if result.get("error_code") == "UNAUTHORIZED":
+        raise UnauthorizedException("Invalid refresh token")
+    if result.get("error_code") == "ACCESS_REVOKED":
+        raise AppException(
+            code="ACCESS_REVOKED",
+            detail="Access revoked due to inactive subscription",
+            status_code=403,
+        )
+
+    return success_response(
+        data={"requests": result["requests"]},
+        request_id=request_id,
+    )
+
+
+@router.post("/auth/privacy/export")
+def privacy_export(
+    request: Request,
+    request_id: str = Depends(get_request_id),
+    session: Session = Depends(get_session),
+):
+    validate_csrf(request)
+    refresh_token = request.cookies.get("refresh_token")
+    if not refresh_token:
+        raise UnauthorizedException("Refresh token required")
+
+    result = request_data_export(session, refresh_token=refresh_token, request_id=request_id)
+    if result.get("error_code") == "UNAUTHORIZED":
+        raise UnauthorizedException("Invalid refresh token")
+    if result.get("error_code") == "ACCESS_REVOKED":
+        raise AppException(
+            code="ACCESS_REVOKED",
+            detail="Access revoked due to inactive subscription",
+            status_code=403,
+        )
+
+    return success_response(
+        data={
+            "status": result["status"],
+            "request": result["request"],
+        },
+        request_id=request_id,
+    )
+
+
+@router.post("/auth/privacy/delete")
+def privacy_delete(
+    request: Request,
+    request_id: str = Depends(get_request_id),
+    session: Session = Depends(get_session),
+):
+    validate_csrf(request)
+    refresh_token = request.cookies.get("refresh_token")
+    if not refresh_token:
+        raise UnauthorizedException("Refresh token required")
+
+    result = request_account_deletion(session, refresh_token=refresh_token, request_id=request_id)
+    if result.get("error_code") == "UNAUTHORIZED":
+        raise UnauthorizedException("Invalid refresh token")
+    if result.get("error_code") == "ACCESS_REVOKED":
+        raise AppException(
+            code="ACCESS_REVOKED",
+            detail="Access revoked due to inactive subscription",
+            status_code=403,
+        )
+
+    return success_response(
+        data={
+            "status": result["status"],
+            "processingDeadline": result["processing_deadline"],
+            "request": result["request"],
+        },
+        request_id=request_id,
+    )
+
+
+@router.get("/auth/privacy/export/{request_id}/download")
+def privacy_export_download(
+    request: Request,
+    request_id: int = Path(..., ge=1),
+    req_id: str = Depends(get_request_id),
+    session: Session = Depends(get_session),
+):
+    refresh_token = request.cookies.get("refresh_token")
+    if not refresh_token:
+        raise UnauthorizedException("Refresh token required")
+
+    result = get_privacy_export_download(
+        session,
+        refresh_token=refresh_token,
+        lgpd_request_id=request_id,
+        request_id=req_id,
+    )
+    if result.get("error_code") == "UNAUTHORIZED":
+        raise UnauthorizedException("Invalid refresh token")
+    if result.get("error_code") == "ACCESS_REVOKED":
+        raise AppException(
+            code="ACCESS_REVOKED",
+            detail="Access revoked due to inactive subscription",
+            status_code=403,
+        )
+    if result.get("error_code") == "FORBIDDEN":
+        raise AppException(
+            code="FORBIDDEN",
+            detail="You are not allowed to access this export",
+            status_code=403,
+        )
+    if result.get("error_code") == "EXPORT_NOT_READY":
+        raise AppException(
+            code="EXPORT_NOT_READY",
+            detail="Export is not ready yet",
+            status_code=409,
+        )
+    if result.get("error_code") == "EXPORT_EXPIRED":
+        raise AppException(
+            code="EXPORT_EXPIRED",
+            detail="Export download window has expired",
+            status_code=410,
+        )
+    if result.get("error_code") == "NOT_FOUND":
+        raise AppException(
+            code="NOT_FOUND",
+            detail="Export not found",
+            status_code=404,
+        )
+
+    return success_response(
+        data={
+            "requestId": result["request_id"],
+            "fileName": result["file_name"],
+            "contentType": result["content_type"],
+            "contentBase64": result["content_base64"],
+        },
+        request_id=req_id,
     )
 
 

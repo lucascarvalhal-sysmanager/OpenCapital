@@ -48,7 +48,7 @@ development_status:
   1-4-revogacao-de-acesso-via-webhook-hotmart: done
   1-5-aceite-de-termos-e-consentimento-lgpd: done
   1-6-assessment-inicial-e-configuracao-de-ambiente: review
-  1-7-lgpd-exclusao-e-portabilidade-de-dados: backlog
+  1-7-lgpd-exclusao-e-portabilidade-de-dados: review
   epic-1-retrospective: optional
 
   # Epic 2: Dashboard de Performance & Histórico

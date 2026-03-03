@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 from sqlmodel import SQLModel, Session, delete, select
 
@@ -8,6 +9,7 @@ from app.core.database import engine
 from app.core.redis import get_redis
 from app.core.security import hash_password, hash_refresh_token
 from app.models.refresh_token import RefreshToken
+from app.models.lgpd_request import LgpdRequest
 from app.models.terms_acceptance import TermsAcceptance
 from app.models.user import User
 from app.services.auth_service import accept_terms
@@ -25,6 +27,11 @@ def _reset_state() -> None:
         get_redis().flushall()
     except Exception:
         pass
+    export_dir = Path("privacy_exports")
+    if export_dir.exists():
+        for path in export_dir.glob("*"):
+            if path.is_file():
+                path.unlink()
 
 
 def _create_user(email: str = "trader@example.com", role: str = "trader", password: str = "StrongPass123!") -> User:
@@ -442,3 +449,128 @@ def test_assessment_submit_requires_terms_acceptance(client):
     body = response.json()
     assert body["error"]["code"] == "TERMS_ACCEPTANCE_REQUIRED"
     assert "meta" in body
+
+
+def test_privacy_status_export_and_download_flow(client):
+    _reset_state()
+    _create_user()
+    login = client.post("/api/v1/auth/login", json={"email": "trader@example.com", "password": "StrongPass123!"})
+    csrf = login.cookies.get("csrf_token")
+    assert csrf
+
+    status_before = client.get("/api/v1/auth/privacy/status")
+    assert status_before.status_code == 200
+    status_before_body = status_before.json()
+    assert status_before_body["error"] is None
+    assert "meta" in status_before_body
+    assert status_before_body["data"]["requests"] == []
+
+    requested = client.post(
+        "/api/v1/auth/privacy/export",
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert requested.status_code == 200
+    requested_body = requested.json()
+    assert requested_body["error"] is None
+    assert "meta" in requested_body
+    assert requested_body["data"]["status"] == "accepted"
+    export_request = requested_body["data"]["request"]
+    assert export_request["type"] == "export"
+    assert export_request["download_available"] is True
+
+    listed = client.get("/api/v1/auth/privacy/status")
+    assert listed.status_code == 200
+    listed_body = listed.json()
+    assert listed_body["error"] is None
+    assert "meta" in listed_body
+    assert len(listed_body["data"]["requests"]) == 1
+
+    request_id = export_request["id"]
+    download = client.get(f"/api/v1/auth/privacy/export/{request_id}/download")
+    assert download.status_code == 200
+    download_body = download.json()
+    assert download_body["error"] is None
+    assert "meta" in download_body
+    payload = download_body["data"]
+    assert payload["requestId"] == request_id
+    assert payload["fileName"].endswith(".json")
+    assert payload["contentType"] == "application/json"
+    assert payload["contentBase64"]
+
+
+def test_privacy_export_download_expires(client):
+    _reset_state()
+    _create_user()
+    login = client.post("/api/v1/auth/login", json={"email": "trader@example.com", "password": "StrongPass123!"})
+    csrf = login.cookies.get("csrf_token")
+    assert csrf
+
+    requested = client.post("/api/v1/auth/privacy/export", headers={"X-CSRF-Token": csrf})
+    assert requested.status_code == 200
+    request_id = requested.json()["data"]["request"]["id"]
+
+    with Session(engine) as session:
+        export_request = session.exec(select(LgpdRequest).where(LgpdRequest.id == request_id)).one()
+        export_request.expires_at = datetime.now(timezone.utc) - timedelta(seconds=1)
+        session.commit()
+
+    expired = client.get(f"/api/v1/auth/privacy/export/{request_id}/download")
+    assert expired.status_code == 410
+    body = expired.json()
+    assert body["error"]["code"] == "EXPORT_EXPIRED"
+    assert "meta" in body
+
+
+def test_privacy_export_download_enforces_ownership(client):
+    _reset_state()
+    _create_user(email="owner@example.com")
+    login_owner = client.post("/api/v1/auth/login", json={"email": "owner@example.com", "password": "StrongPass123!"})
+    owner_csrf = login_owner.cookies.get("csrf_token")
+    owner_refresh = login_owner.cookies.get("refresh_token")
+    assert owner_csrf and owner_refresh
+
+    export_resp = client.post("/api/v1/auth/privacy/export", headers={"X-CSRF-Token": owner_csrf})
+    owner_request_id = export_resp.json()["data"]["request"]["id"]
+
+    _create_user(email="other@example.com")
+    login_other = client.post("/api/v1/auth/login", json={"email": "other@example.com", "password": "StrongPass123!"})
+    other_refresh = login_other.cookies.get("refresh_token")
+    assert other_refresh
+    client.cookies.set("refresh_token", other_refresh)
+
+    forbidden = client.get(f"/api/v1/auth/privacy/export/{owner_request_id}/download")
+    assert forbidden.status_code == 403
+    body = forbidden.json()
+    assert body["error"]["code"] == "FORBIDDEN"
+    assert "meta" in body
+
+    client.cookies.set("refresh_token", owner_refresh)
+
+
+def test_privacy_delete_anonymizes_user_and_revokes_access(client):
+    _reset_state()
+    _create_user(email="delete-me@example.com", password="StrongPass123!")
+    login = client.post("/api/v1/auth/login", json={"email": "delete-me@example.com", "password": "StrongPass123!"})
+    csrf = login.cookies.get("csrf_token")
+    assert csrf
+
+    deletion = client.post("/api/v1/auth/privacy/delete", headers={"X-CSRF-Token": csrf})
+    assert deletion.status_code == 200
+    body = deletion.json()
+    assert body["error"] is None
+    assert "meta" in body
+    assert body["data"]["status"] == "accepted"
+    assert body["data"]["request"]["type"] == "deletion"
+    assert body["data"]["processingDeadline"]
+
+    with Session(engine) as session:
+        user = session.exec(select(User).where(User.full_name == "Deleted User")).first()
+        assert user is not None
+        assert user.is_active is False
+        assert user.full_name == "Deleted User"
+        assert user.email.endswith("@anon.local")
+        assert user.assessment_level is None
+
+    session_status = client.get("/api/v1/auth/session-status")
+    assert session_status.status_code in {401, 403}
+    assert session_status.json()["error"]["code"] in {"UNAUTHORIZED", "ACCESS_REVOKED"}
