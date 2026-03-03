@@ -27,4 +27,11 @@ jobs:
       - run: pip install -r requirements.txt ruff
       - run: ruff check app/
       - run: pytest -v
-      - run: python -c "import app.main; print('Backend build OK')"
+
+  build:
+    runs-on: ubuntu-latest
+    needs: lint-and-test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Docker image
+        run: docker build -t ai-finance-backend ./backend

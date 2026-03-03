@@ -1,4 +1,5 @@
 import { camelCase, snakeCase } from "change-case";
+import type { z } from "zod/v4";
 
 type JsonValue =
   | string
@@ -34,16 +35,17 @@ const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
 export async function apiClient<T>(
   endpoint: string,
-  options: RequestInit = {}
+  options: RequestInit & { schema?: z.ZodType<T> } = {}
 ): Promise<T> {
+  const { schema, ...fetchOptions } = options;
   const url = `${API_BASE_URL}${endpoint}`;
 
   const headers: HeadersInit = {
     "Content-Type": "application/json",
-    ...options.headers,
+    ...fetchOptions.headers,
   };
 
-  let body = options.body;
+  let body = fetchOptions.body;
   if (body && typeof body === "string") {
     try {
       const parsed = JSON.parse(body);
@@ -54,7 +56,7 @@ export async function apiClient<T>(
   }
 
   const response = await fetch(url, {
-    ...options,
+    ...fetchOptions,
     headers,
     body,
   });
@@ -69,6 +71,12 @@ export async function apiClient<T>(
     throw errorData;
   }
 
-  const data = await response.json();
-  return toCamelCase(data as JsonValue) as T;
+  const raw = await response.json();
+  const camelized = toCamelCase(raw as JsonValue) as T;
+
+  if (schema) {
+    return schema.parse(camelized);
+  }
+
+  return camelized;
 }

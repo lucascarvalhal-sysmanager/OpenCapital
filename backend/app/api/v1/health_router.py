@@ -33,9 +33,12 @@ async def health_check(request_id: str = Depends(get_request_id)):
     except Exception:
         agent_status = "unreachable"
 
+    all_ok = db_status == "connected" and redis_status == "connected"
+    overall = "healthy" if all_ok else "degraded"
+
     return success_response(
         data={
-            "status": "healthy",
+            "status": overall,
             "db": db_status,
             "redis": redis_status,
             "agent_engine": agent_status,
