@@ -1,6 +1,9 @@
-import secrets
+import hashlib
 from pydantic import model_validator
 from pydantic_settings import BaseSettings
+
+# Chave estável para dev — derivada do nome do projeto, consistente entre processos/restarts
+_DEV_SECRET_KEY = hashlib.sha256(b"ai-finance-app-dev-only").hexdigest()
 
 
 class Settings(BaseSettings):
@@ -33,7 +36,7 @@ class Settings(BaseSettings):
         if not self.secret_key:
             if self.environment == "production":
                 raise ValueError("SECRET_KEY must be set in production")
-            self.secret_key = secrets.token_urlsafe(32)
+            self.secret_key = _DEV_SECRET_KEY
         return self
 
 
