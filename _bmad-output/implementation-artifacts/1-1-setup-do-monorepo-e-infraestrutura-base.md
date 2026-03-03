@@ -1,6 +1,6 @@
 # Story 1.1: Setup do Monorepo e Infraestrutura Base
 
-Status: review
+Status: done
 
 ## Story
 
