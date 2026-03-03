@@ -43,7 +43,7 @@ development_status:
   # Epic 1: Fundação, Autenticação & Onboarding
   epic-1: in-progress
   1-1-setup-do-monorepo-e-infraestrutura-base: done
-  1-2-provisionamento-de-conta-via-webhook-hotmart: backlog
+  1-2-provisionamento-de-conta-via-webhook-hotmart: done
   1-3-login-rbac-e-protecao-de-rotas: backlog
   1-4-revogacao-de-acesso-via-webhook-hotmart: backlog
   1-5-aceite-de-termos-e-consentimento-lgpd: backlog

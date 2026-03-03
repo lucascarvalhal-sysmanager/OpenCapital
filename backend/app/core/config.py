@@ -1,9 +1,13 @@
 import hashlib
+import base64
 from pydantic import model_validator
 from pydantic_settings import BaseSettings
 
 # Chave estável para dev — derivada do nome do projeto, consistente entre processos/restarts
 _DEV_SECRET_KEY = hashlib.sha256(b"ai-finance-app-dev-only").hexdigest()
+_DEV_HOTMART_AES256_KEY = base64.b64encode(
+    hashlib.sha256(b"ai-finance-app-hotmart-aes256-dev-only").digest()
+).decode()
 
 
 class Settings(BaseSettings):
@@ -24,6 +28,11 @@ class Settings(BaseSettings):
     # Agent Engine
     agent_engine_url: str = "http://localhost:8080"
 
+    # Hotmart webhook
+    hotmart_webhook_secret: str = "test-webhook-secret"
+    hotmart_signature_header: str = "x-hotmart-signature"
+    hotmart_data_encryption_key: str = _DEV_HOTMART_AES256_KEY
+
     # JWT — em produção DEVE ser definido via env var SECRET_KEY
     secret_key: str = ""
     algorithm: str = "HS256"
@@ -38,6 +47,10 @@ class Settings(BaseSettings):
                 raise ValueError("SECRET_KEY must be set in production")
             if self.database_url.startswith("sqlite"):
                 raise ValueError("SQLite not allowed in production")
+            if self.hotmart_webhook_secret == "test-webhook-secret":
+                raise ValueError("HOTMART_WEBHOOK_SECRET must be changed in production")
+            if self.hotmart_data_encryption_key == _DEV_HOTMART_AES256_KEY:
+                raise ValueError("HOTMART_DATA_ENCRYPTION_KEY must be set in production")
         elif not self.secret_key:
             self.secret_key = _DEV_SECRET_KEY
         return self

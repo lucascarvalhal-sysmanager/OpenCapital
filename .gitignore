@@ -37,6 +37,7 @@ coverage/
 htmlcov/
 .pytest_cache/
 .coverage
+backend/dev.db
 
 # Docker
 *.log
