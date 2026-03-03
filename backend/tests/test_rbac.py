@@ -44,6 +44,13 @@ def _create_user(email: str, role: str) -> None:
                 accepted_privacy=True,
             )
         )
+        user.assessment_level = "intermediario"
+        user.assessment_mode_preference = "guiado"
+        user.assessment_answers_json = (
+            '{"experience_years":2,"market_knowledge":3,"risk_tolerance":3}'
+        )
+        user.assessment_completed_at = user.created_at
+        session.add(user)
         session.commit()
 
 
@@ -128,3 +135,37 @@ def test_pending_terms_blocks_product_route(client):
     response = client.get("/api/v1/trader/portfolio", headers={"Authorization": f"Bearer {token}"})
     assert response.status_code == 403
     assert response.json()["error"]["code"] == "TERMS_ACCEPTANCE_REQUIRED"
+
+
+def test_pending_assessment_blocks_product_route(client):
+    _reset_state()
+    with Session(engine) as session:
+        user = User(
+            email="pending-assessment@example.com",
+            full_name="pending-assessment",
+            role="trader",
+            password_hash=hash_password("StrongPass123!"),
+            is_active=True,
+        )
+        session.add(user)
+        session.commit()
+        session.refresh(user)
+        session.add(
+            TermsAcceptance(
+                user_id=user.id,
+                terms_version=settings.terms_version,
+                privacy_version=settings.privacy_policy_version,
+                accepted_terms=True,
+                accepted_privacy=True,
+            )
+        )
+        session.commit()
+
+    login = client.post(
+        "/api/v1/auth/login",
+        json={"email": "pending-assessment@example.com", "password": "StrongPass123!"},
+    )
+    token = login.json()["data"]["accessToken"]
+    response = client.get("/api/v1/trader/portfolio", headers={"Authorization": f"Bearer {token}"})
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "ASSESSMENT_REQUIRED"

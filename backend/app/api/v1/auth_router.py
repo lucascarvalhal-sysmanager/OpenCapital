@@ -6,6 +6,7 @@ from app.api.v1.deps import (
     get_current_user,
     get_request_id,
     require_roles,
+    require_assessment_completed,
     require_terms_accepted,
     validate_csrf,
 )
@@ -16,9 +17,11 @@ from app.models.user import User
 from app.services.auth_service import (
     accept_terms,
     authenticate_user,
+    get_assessment_state,
     get_session_status,
     revoke_refresh_token,
     rotate_refresh_token,
+    submit_assessment,
 )
 
 router = APIRouter()
@@ -32,6 +35,12 @@ class LoginRequest(BaseModel):
 class AcceptTermsRequest(BaseModel):
     accepted_terms: bool = Field(alias="acceptedTerms")
     accepted_privacy: bool = Field(alias="acceptedPrivacy")
+
+
+class AssessmentSubmitRequest(BaseModel):
+    experience_years: int = Field(alias="experienceYears", ge=0, le=50)
+    market_knowledge: int = Field(alias="marketKnowledge", ge=1, le=5)
+    risk_tolerance: int = Field(alias="riskTolerance", ge=1, le=5)
 
 
 def _set_auth_cookies(response: Response, refresh_token: str, csrf_token: str) -> None:
@@ -91,6 +100,7 @@ def login(
             "role": result["role"],
             "userId": result["user_id"],
             "requiresTermsAcceptance": result["requires_terms_acceptance"],
+            "requiresAssessment": result["requires_assessment"],
         },
         request_id=request_id,
     )
@@ -126,6 +136,7 @@ def refresh(
         data={
             "accessToken": result["access_token"],
             "requiresTermsAcceptance": result["requires_terms_acceptance"],
+            "requiresAssessment": result["requires_assessment"],
             "role": result["role"],
             "userId": result["user_id"],
         },
@@ -175,6 +186,7 @@ def session_status(
             "userId": result["user_id"],
             "role": result["role"],
             "requiresTermsAcceptance": result["requires_terms_acceptance"],
+            "requiresAssessment": result["requires_assessment"],
         },
         request_id=request_id,
     )
@@ -230,10 +242,85 @@ def me(current_user: User = Depends(get_current_user), request_id: str = Depends
     )
 
 
+@router.get("/auth/assessment")
+def assessment_state(
+    request: Request,
+    request_id: str = Depends(get_request_id),
+    session: Session = Depends(get_session),
+):
+    refresh_token = request.cookies.get("refresh_token")
+    if not refresh_token:
+        raise UnauthorizedException("Refresh token required")
+
+    result = get_assessment_state(session, refresh_token=refresh_token, request_id=request_id)
+    if result.get("error_code") == "UNAUTHORIZED":
+        raise UnauthorizedException("Invalid refresh token")
+    if result.get("error_code") == "ACCESS_REVOKED":
+        raise AppException(
+            code="ACCESS_REVOKED",
+            detail="Access revoked due to inactive subscription",
+            status_code=403,
+        )
+    return success_response(
+        data={
+            "level": result["level"],
+            "modePreference": result["mode_preference"],
+            "completedAt": result["completed_at"],
+            "requiresAssessment": result["requires_assessment"],
+        },
+        request_id=request_id,
+    )
+
+
+@router.post("/auth/assessment/submit")
+def assessment_submit(
+    payload: AssessmentSubmitRequest,
+    request: Request,
+    request_id: str = Depends(get_request_id),
+    session: Session = Depends(get_session),
+):
+    validate_csrf(request)
+    refresh_token = request.cookies.get("refresh_token")
+    if not refresh_token:
+        raise UnauthorizedException("Refresh token required")
+
+    result = submit_assessment(
+        session=session,
+        refresh_token=refresh_token,
+        experience_years=payload.experience_years,
+        market_knowledge=payload.market_knowledge,
+        risk_tolerance=payload.risk_tolerance,
+        request_id=request_id,
+    )
+    if result.get("error_code") == "UNAUTHORIZED":
+        raise UnauthorizedException("Invalid refresh token")
+    if result.get("error_code") == "ACCESS_REVOKED":
+        raise AppException(
+            code="ACCESS_REVOKED",
+            detail="Access revoked due to inactive subscription",
+            status_code=403,
+        )
+    if result.get("error_code") == "ASSESSMENT_INVALID_PAYLOAD":
+        raise AppException(
+            code="ASSESSMENT_INVALID_PAYLOAD",
+            detail="Assessment payload is invalid",
+            status_code=400,
+        )
+    return success_response(
+        data={
+            "level": result["level"],
+            "modePreference": result["mode_preference"],
+            "requiresAssessment": result["requires_assessment"],
+        },
+        request_id=request_id,
+    )
+
+
 @router.get("/admin/ping")
 def admin_ping(
     _user: User = Depends(require_roles("admin")),
     _terms_ok: None = Depends(require_terms_accepted),
+    _assessment_ok: None = Depends(require_assessment_completed),
     request_id: str = Depends(get_request_id),
 ):
     return success_response(data={"status": "ok", "area": "admin"}, request_id=request_id)
@@ -243,6 +330,7 @@ def admin_ping(
 def operator_ping(
     _user: User = Depends(require_roles("operador")),
     _terms_ok: None = Depends(require_terms_accepted),
+    _assessment_ok: None = Depends(require_assessment_completed),
     request_id: str = Depends(get_request_id),
 ):
     return success_response(data={"status": "ok", "area": "operator"}, request_id=request_id)
@@ -252,6 +340,7 @@ def operator_ping(
 def support_ping(
     _user: User = Depends(require_roles("suporte")),
     _terms_ok: None = Depends(require_terms_accepted),
+    _assessment_ok: None = Depends(require_assessment_completed),
     request_id: str = Depends(get_request_id),
 ):
     return success_response(data={"status": "ok", "area": "support"}, request_id=request_id)
@@ -261,6 +350,7 @@ def support_ping(
 def trader_portfolio(
     current_user: User = Depends(require_roles("trader")),
     _terms_ok: None = Depends(require_terms_accepted),
+    _assessment_ok: None = Depends(require_assessment_completed),
     request_id: str = Depends(get_request_id),
 ):
     # Simulação de dados financeiros já filtrados por user_id (AC8).

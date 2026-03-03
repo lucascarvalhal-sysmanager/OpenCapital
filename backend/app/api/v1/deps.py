@@ -6,7 +6,7 @@ from app.core.database import get_session
 from app.core.exceptions import AppException, ForbiddenException, UnauthorizedException
 from app.core.security import decode_access_token
 from app.models.user import User
-from app.services.auth_service import is_terms_acceptance_required_for_user
+from app.services.auth_service import is_assessment_required_for_user, is_terms_acceptance_required_for_user
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -67,6 +67,17 @@ def require_terms_accepted(
         raise AppException(
             code="TERMS_ACCEPTANCE_REQUIRED",
             detail="Terms acceptance is required before accessing the platform",
+            status_code=403,
+        )
+
+
+def require_assessment_completed(
+    user: User = Depends(get_current_user),
+) -> None:
+    if is_assessment_required_for_user(user):
+        raise AppException(
+            code="ASSESSMENT_REQUIRED",
+            detail="Assessment is required before accessing the platform",
             status_code=403,
         )
 

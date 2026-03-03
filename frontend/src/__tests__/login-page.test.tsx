@@ -25,7 +25,7 @@ describe("login page", () => {
   });
 
   it("redirects to terms page when terms acceptance is required", async () => {
-    loginMock.mockResolvedValueOnce({ requiresTermsAcceptance: true });
+    loginMock.mockResolvedValueOnce({ requiresTermsAcceptance: true, requiresAssessment: false });
     render(<LoginPage />);
 
     fireEvent.change(screen.getByLabelText("Email"), {
@@ -38,6 +38,23 @@ describe("login page", () => {
 
     await waitFor(() => {
       expect(pushMock).toHaveBeenCalledWith("/terms");
+    });
+  });
+
+  it("redirects to assessment when terms are accepted but assessment is pending", async () => {
+    loginMock.mockResolvedValueOnce({ requiresTermsAcceptance: false, requiresAssessment: true });
+    render(<LoginPage />);
+
+    fireEvent.change(screen.getByLabelText("Email"), {
+      target: { value: "trader@example.com" },
+    });
+    fireEvent.change(screen.getByLabelText("Senha"), {
+      target: { value: "StrongPass123!" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Entrar" }));
+
+    await waitFor(() => {
+      expect(pushMock).toHaveBeenCalledWith("/assessment");
     });
   });
 });

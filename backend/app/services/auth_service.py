@@ -423,6 +423,26 @@ def is_terms_acceptance_required_for_user(session: Session, user: User) -> bool:
     return _is_terms_acceptance_required(session, user.id)
 
 
+def is_assessment_required_for_user(user: User) -> bool:
+    return user.assessment_level is None or user.assessment_completed_at is None
+
+
+def _resolve_mode_preference(level: str) -> str:
+    if level == "iniciante":
+        return "autonomo"
+    if level == "intermediario":
+        return "guiado"
+    return "escolha_livre"
+
+
+def _calculate_assessment_level(experience_years: int, market_knowledge: int, risk_tolerance: int) -> str:
+    if experience_years <= 1 and market_knowledge <= 2 and risk_tolerance <= 2:
+        return "iniciante"
+    if experience_years >= 4 and market_knowledge >= 4 and risk_tolerance >= 4:
+        return "avancado"
+    return "intermediario"
+
+
 def _get_user_from_refresh_token(session: Session, refresh_token: str, request_id: str) -> tuple[dict | None, User | None]:
     now = datetime.now(timezone.utc)
     token_hash = hash_refresh_token(refresh_token)
@@ -498,6 +518,7 @@ def authenticate_user(
         "user_id": user.id,
         "role": user.role,
         "requires_terms_acceptance": _is_terms_acceptance_required(session, user.id),
+        "requires_assessment": is_assessment_required_for_user(user),
         "access_token": access_token,
         "refresh_token": refresh_token,
         "csrf_token": csrf_token,
@@ -526,6 +547,7 @@ def rotate_refresh_token(session: Session, refresh_token: str, request_id: str) 
         "user_id": user.id,
         "role": user.role,
         "requires_terms_acceptance": _is_terms_acceptance_required(session, user.id),
+        "requires_assessment": is_assessment_required_for_user(user),
         "access_token": access_token,
         "refresh_token": new_refresh_token,
         "csrf_token": csrf_token,
@@ -554,6 +576,7 @@ def get_session_status(session: Session, refresh_token: str, request_id: str) ->
         "user_id": user.id,
         "role": user.role,
         "requires_terms_acceptance": _is_terms_acceptance_required(session, user.id),
+        "requires_assessment": is_assessment_required_for_user(user),
     }
 
 
@@ -614,3 +637,57 @@ def accept_terms(
         raise
 
     return {"status": "accepted", "requires_terms_acceptance": False}
+
+
+def get_assessment_state(session: Session, refresh_token: str, request_id: str) -> dict:
+    lookup, user = _get_user_from_refresh_token(session, refresh_token, request_id)
+    if user is None:
+        return lookup or {"error_code": "UNAUTHORIZED"}
+    return {
+        "level": user.assessment_level,
+        "mode_preference": user.assessment_mode_preference,
+        "completed_at": user.assessment_completed_at.isoformat() if user.assessment_completed_at else None,
+        "requires_assessment": is_assessment_required_for_user(user),
+    }
+
+
+def submit_assessment(
+    session: Session,
+    refresh_token: str,
+    experience_years: int,
+    market_knowledge: int,
+    risk_tolerance: int,
+    request_id: str,
+) -> dict:
+    lookup, user = _get_user_from_refresh_token(session, refresh_token, request_id)
+    if user is None:
+        return lookup or {"error_code": "UNAUTHORIZED"}
+
+    if (
+        experience_years < 0
+        or experience_years > 50
+        or market_knowledge < 1
+        or market_knowledge > 5
+        or risk_tolerance < 1
+        or risk_tolerance > 5
+    ):
+        return {"error_code": "ASSESSMENT_INVALID_PAYLOAD"}
+
+    level = _calculate_assessment_level(experience_years, market_knowledge, risk_tolerance)
+    now = datetime.now(timezone.utc)
+    answers = {
+        "experience_years": experience_years,
+        "market_knowledge": market_knowledge,
+        "risk_tolerance": risk_tolerance,
+    }
+    user.assessment_level = level
+    user.assessment_mode_preference = _resolve_mode_preference(level)
+    user.assessment_answers_json = json.dumps(answers, separators=(",", ":"))
+    user.assessment_completed_at = now
+    user.updated_at = now
+    session.commit()
+    return {
+        "level": level,
+        "mode_preference": user.assessment_mode_preference,
+        "requires_assessment": False,
+    }

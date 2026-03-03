@@ -9,6 +9,7 @@ type LoginResponse = {
     role: string;
     userId: number;
     requiresTermsAcceptance: boolean;
+    requiresAssessment: boolean;
   };
   error?: { code: string; detail: string } | null;
   meta: { timestamp: string; requestId: string };
@@ -20,6 +21,7 @@ type RefreshResponse = {
     role: string;
     userId: number;
     requiresTermsAcceptance: boolean;
+    requiresAssessment: boolean;
   };
   error?: { code: string; detail: string } | null;
   meta: { timestamp: string; requestId: string };
@@ -45,6 +47,7 @@ function setAccessRevokedCookie(active: boolean): void {
 
 type LoginResult = {
   requiresTermsAcceptance: boolean;
+  requiresAssessment: boolean;
 };
 
 function readCookie(name: string): string | null {
@@ -66,10 +69,14 @@ export async function login(email: string, password: string): Promise<LoginResul
     role: response.data.role,
     userId: response.data.userId,
     requiresTermsAcceptance: response.data.requiresTermsAcceptance,
+    requiresAssessment: response.data.requiresAssessment,
   });
   persistRoleCookie(response.data.role);
   setAccessRevokedCookie(false);
-  return { requiresTermsAcceptance: response.data.requiresTermsAcceptance };
+  return {
+    requiresTermsAcceptance: response.data.requiresTermsAcceptance,
+    requiresAssessment: response.data.requiresAssessment,
+  };
 }
 
 export async function refreshSession(csrfToken: string): Promise<string> {
@@ -82,6 +89,7 @@ export async function refreshSession(csrfToken: string): Promise<string> {
     role: response.data.role,
     userId: response.data.userId,
     requiresTermsAcceptance: response.data.requiresTermsAcceptance,
+    requiresAssessment: response.data.requiresAssessment,
   });
   return response.data.accessToken;
 }
@@ -118,4 +126,27 @@ export async function acceptTerms(
     body: JSON.stringify({ acceptedTerms, acceptedPrivacy }),
   });
   useAuthStore.getState().setRequiresTermsAcceptance(response.data.requiresTermsAcceptance);
+}
+
+export async function submitAssessment(
+  experienceYears: number,
+  marketKnowledge: number,
+  riskTolerance: number
+): Promise<{ level: string }> {
+  const csrfToken = readCookie("csrf_token");
+  if (!csrfToken) {
+    throw new Error("CSRF token not found");
+  }
+  const response = await apiClient<{
+    data: { level: string; modePreference: string; requiresAssessment: boolean };
+    error?: { code: string; detail: string } | null;
+    meta: { timestamp: string; requestId: string };
+  }>("/api/v1/auth/assessment/submit", {
+    method: "POST",
+    headers: { "X-CSRF-Token": csrfToken },
+    body: JSON.stringify({ experienceYears, marketKnowledge, riskTolerance }),
+  });
+  useAuthStore.getState().setRequiresAssessment(response.data.requiresAssessment);
+  useAuthStore.getState().setAssessmentLevel(response.data.level);
+  return { level: response.data.level };
 }

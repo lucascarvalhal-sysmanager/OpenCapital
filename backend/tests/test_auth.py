@@ -56,6 +56,7 @@ def test_login_success_returns_access_and_cookie(client):
     assert body["data"]["accessToken"]
     assert body["data"]["role"] == "trader"
     assert body["data"]["requiresTermsAcceptance"] is True
+    assert body["data"]["requiresAssessment"] is True
     assert "meta" in body
     assert "refresh_token=" in response.headers.get("set-cookie", "")
 
@@ -188,6 +189,7 @@ def test_session_status_returns_active_session(client):
     assert body["data"]["role"] == "trader"
     assert body["data"]["userId"] > 0
     assert body["data"]["requiresTermsAcceptance"] is True
+    assert body["data"]["requiresAssessment"] is True
 
 
 def test_session_status_returns_access_revoked_for_inactive_user(client):
@@ -332,3 +334,81 @@ def test_accept_terms_is_idempotent_under_concurrency(client):
         outcomes = list(executor.map(_worker, ["req-a", "req-b"]))
 
     assert sorted(outcomes) == ["accepted", "duplicate"]
+
+
+def test_assessment_submit_sets_level_and_unblocks_requirement(client):
+    _reset_state()
+    _create_user()
+    login = client.post("/api/v1/auth/login", json={"email": "trader@example.com", "password": "StrongPass123!"})
+    csrf = login.cookies.get("csrf_token")
+
+    client.post(
+        "/api/v1/auth/terms/accept",
+        json={"acceptedTerms": True, "acceptedPrivacy": True},
+        headers={"X-CSRF-Token": csrf},
+    )
+    submitted = client.post(
+        "/api/v1/auth/assessment/submit",
+        json={"experienceYears": 0, "marketKnowledge": 1, "riskTolerance": 1},
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert submitted.status_code == 200
+    assert submitted.json()["data"]["level"] == "iniciante"
+    assert submitted.json()["data"]["requiresAssessment"] is False
+
+    status = client.get("/api/v1/auth/session-status")
+    assert status.status_code == 200
+    body = status.json()
+    assert body["data"]["requiresAssessment"] is False
+    assert body["data"]["requiresTermsAcceptance"] is False
+
+
+def test_assessment_can_be_redone(client):
+    _reset_state()
+    _create_user()
+    login = client.post("/api/v1/auth/login", json={"email": "trader@example.com", "password": "StrongPass123!"})
+    csrf = login.cookies.get("csrf_token")
+
+    client.post(
+        "/api/v1/auth/terms/accept",
+        json={"acceptedTerms": True, "acceptedPrivacy": True},
+        headers={"X-CSRF-Token": csrf},
+    )
+    first = client.post(
+        "/api/v1/auth/assessment/submit",
+        json={"experienceYears": 1, "marketKnowledge": 2, "riskTolerance": 2},
+        headers={"X-CSRF-Token": csrf},
+    )
+    second = client.post(
+        "/api/v1/auth/assessment/submit",
+        json={"experienceYears": 5, "marketKnowledge": 5, "riskTolerance": 5},
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert first.status_code == 200
+    assert second.status_code == 200
+    assert second.json()["data"]["level"] == "avancado"
+
+
+def test_assessment_state_endpoint_returns_payload(client):
+    _reset_state()
+    _create_user()
+    login = client.post("/api/v1/auth/login", json={"email": "trader@example.com", "password": "StrongPass123!"})
+    csrf = login.cookies.get("csrf_token")
+
+    client.post(
+        "/api/v1/auth/terms/accept",
+        json={"acceptedTerms": True, "acceptedPrivacy": True},
+        headers={"X-CSRF-Token": csrf},
+    )
+    client.post(
+        "/api/v1/auth/assessment/submit",
+        json={"experienceYears": 2, "marketKnowledge": 3, "riskTolerance": 3},
+        headers={"X-CSRF-Token": csrf},
+    )
+
+    state = client.get("/api/v1/auth/assessment")
+    assert state.status_code == 200
+    body = state.json()
+    assert body["data"]["level"] == "intermediario"
+    assert body["data"]["modePreference"] == "guiado"
+    assert body["data"]["requiresAssessment"] is False

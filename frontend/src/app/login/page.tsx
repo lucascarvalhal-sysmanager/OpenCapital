@@ -19,7 +19,13 @@ export default function LoginPage() {
     setError(null);
     try {
       const result = await login(email, password);
-      router.push(result.requiresTermsAcceptance ? "/terms" : "/");
+      if (result.requiresTermsAcceptance) {
+        router.push("/terms");
+      } else if (result.requiresAssessment) {
+        router.push("/assessment");
+      } else {
+        router.push("/");
+      }
     } catch (err) {
       const message = err instanceof Error ? err.message : "Falha no login";
       setError(message);

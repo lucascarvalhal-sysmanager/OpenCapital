@@ -23,6 +23,10 @@ class User(SQLModel, table=True):
     password_hash: str = Field(max_length=255)
     is_active: bool = Field(default=True)
     auth_version: int = Field(default=0, ge=0)
+    assessment_level: str | None = Field(default=None, max_length=32)
+    assessment_mode_preference: str | None = Field(default=None, max_length=32)
+    assessment_answers_json: str | None = Field(default=None)
+    assessment_completed_at: datetime | None = Field(default=None)
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(
         default_factory=lambda: datetime.now(timezone.utc),

@@ -1,7 +1,13 @@
 const PROTECTED_PREFIXES = ["/", "/admin", "/operator", "/support", "/trader"];
 
 export function isProtectedPath(pathname: string): boolean {
-  if (pathname === "/login" || pathname === "/access-revoked" || pathname === "/terms") return false;
+  if (
+    pathname === "/login" ||
+    pathname === "/access-revoked" ||
+    pathname === "/terms" ||
+    pathname === "/assessment"
+  )
+    return false;
   if (pathname === "/") return true;
   return PROTECTED_PREFIXES.some((prefix) =>
     prefix === "/" ? false : pathname === prefix || pathname.startsWith(`${prefix}/`)

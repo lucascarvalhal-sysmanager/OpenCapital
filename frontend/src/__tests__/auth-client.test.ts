@@ -22,6 +22,7 @@ describe("auth client", () => {
           role: "trader",
           user_id: 42,
           requires_terms_acceptance: true,
+          requires_assessment: true,
         },
         error: null,
         meta: { timestamp: "2026-03-03T00:00:00Z", request_id: "r1" },
@@ -33,7 +34,9 @@ describe("auth client", () => {
     expect(useAuthStore.getState().role).toBe("trader");
     expect(useAuthStore.getState().userId).toBe(42);
     expect(useAuthStore.getState().requiresTermsAcceptance).toBe(true);
+    expect(useAuthStore.getState().requiresAssessment).toBe(true);
     expect(result.requiresTermsAcceptance).toBe(true);
+    expect(result.requiresAssessment).toBe(true);
     expect(document.cookie).not.toContain("access_revoked=1");
   });
 
@@ -43,6 +46,7 @@ describe("auth client", () => {
       role: "trader",
       userId: 42,
       requiresTermsAcceptance: false,
+      requiresAssessment: false,
     });
     fetchMock.mockResolvedValueOnce({
       ok: true,
@@ -64,6 +68,7 @@ describe("auth client", () => {
       role: "trader",
       userId: 42,
       requiresTermsAcceptance: true,
+      requiresAssessment: true,
     });
     document.cookie = "csrf_token=csrf123; Path=/; SameSite=Lax";
     fetchMock.mockResolvedValueOnce({
