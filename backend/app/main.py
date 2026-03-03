@@ -7,6 +7,7 @@ from app.core.middleware import RequestIdMiddleware, ErrorHandlerMiddleware
 from app.core.database import init_db
 from app.api.v1.health_router import router as health_router
 from app.api.v1.webhooks_router import router as webhooks_router
+from app.api.v1.auth_router import router as auth_router
 
 # Configure structlog
 structlog.configure(
@@ -51,4 +52,4 @@ app.add_middleware(RequestIdMiddleware)
 # Routers
 app.include_router(health_router, prefix="/api/v1")
 app.include_router(webhooks_router, prefix="/api/v1")
-
+app.include_router(auth_router, prefix="/api/v1")

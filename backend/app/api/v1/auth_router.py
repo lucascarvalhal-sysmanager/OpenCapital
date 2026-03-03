@@ -1,0 +1,167 @@
+from fastapi import APIRouter, Depends, Request, Response
+from pydantic import BaseModel, EmailStr, Field
+from sqlmodel import Session
+
+from app.api.v1.deps import (
+    get_current_user,
+    get_request_id,
+    require_roles,
+    validate_csrf,
+)
+from app.core.database import get_session
+from app.core.exceptions import AppException, UnauthorizedException
+from app.core.response import success_response
+from app.models.user import User
+from app.services.auth_service import (
+    authenticate_user,
+    revoke_refresh_token,
+    rotate_refresh_token,
+)
+
+router = APIRouter()
+
+
+class LoginRequest(BaseModel):
+    email: EmailStr
+    password: str = Field(min_length=8, max_length=256)
+
+
+def _set_auth_cookies(response: Response, refresh_token: str, csrf_token: str) -> None:
+    response.set_cookie(
+        key="refresh_token",
+        value=refresh_token,
+        httponly=True,
+        samesite="lax",
+        secure=False,
+        max_age=7 * 24 * 60 * 60,
+    )
+    response.set_cookie(
+        key="csrf_token",
+        value=csrf_token,
+        httponly=False,
+        samesite="lax",
+        secure=False,
+        max_age=7 * 24 * 60 * 60,
+    )
+
+
+@router.post("/auth/login")
+def login(
+    payload: LoginRequest,
+    response: Response,
+    request: Request,
+    request_id: str = Depends(get_request_id),
+    session: Session = Depends(get_session),
+):
+    ip_address = request.client.host if request.client else "unknown"
+    result = authenticate_user(
+        session=session,
+        email=payload.email,
+        password=payload.password,
+        request_id=request_id,
+        ip_address=ip_address,
+    )
+    if result.get("error_code") == "RATE_LIMITED":
+        raise AppException("RATE_LIMITED", "Too many login attempts", status_code=429)
+    if result.get("error_code") == "UNAUTHORIZED":
+        raise UnauthorizedException("Invalid credentials")
+
+    _set_auth_cookies(
+        response=response,
+        refresh_token=result["refresh_token"],
+        csrf_token=result["csrf_token"],
+    )
+    return success_response(
+        data={
+            "accessToken": result["access_token"],
+            "role": result["role"],
+            "userId": result["user_id"],
+        },
+        request_id=request_id,
+    )
+
+
+@router.post("/auth/refresh")
+def refresh(
+    request: Request,
+    response: Response,
+    request_id: str = Depends(get_request_id),
+    session: Session = Depends(get_session),
+):
+    validate_csrf(request)
+    refresh_token = request.cookies.get("refresh_token")
+    if not refresh_token:
+        raise UnauthorizedException("Refresh token required")
+
+    result = rotate_refresh_token(session, refresh_token=refresh_token, request_id=request_id)
+    if result.get("error_code") == "UNAUTHORIZED":
+        raise UnauthorizedException("Invalid refresh token")
+    _set_auth_cookies(
+        response=response,
+        refresh_token=result["refresh_token"],
+        csrf_token=result["csrf_token"],
+    )
+    return success_response(data={"accessToken": result["access_token"]}, request_id=request_id)
+
+
+@router.post("/auth/logout")
+def logout(
+    request: Request,
+    response: Response,
+    request_id: str = Depends(get_request_id),
+    session: Session = Depends(get_session),
+):
+    validate_csrf(request)
+    refresh_token = request.cookies.get("refresh_token")
+    if not refresh_token:
+        raise UnauthorizedException("Refresh token required")
+
+    revoke_refresh_token(session, refresh_token=refresh_token, request_id=request_id)
+    response.delete_cookie("refresh_token")
+    response.delete_cookie("csrf_token")
+    return success_response(data={"status": "logged_out"}, request_id=request_id)
+
+
+@router.get("/auth/me")
+def me(current_user: User = Depends(get_current_user), request_id: str = Depends(get_request_id)):
+    return success_response(
+        data={"id": current_user.id, "email": current_user.email, "role": current_user.role},
+        request_id=request_id,
+    )
+
+
+@router.get("/admin/ping")
+def admin_ping(
+    _user: User = Depends(require_roles("admin")),
+    request_id: str = Depends(get_request_id),
+):
+    return success_response(data={"status": "ok", "area": "admin"}, request_id=request_id)
+
+
+@router.get("/operator/ping")
+def operator_ping(
+    _user: User = Depends(require_roles("operador")),
+    request_id: str = Depends(get_request_id),
+):
+    return success_response(data={"status": "ok", "area": "operator"}, request_id=request_id)
+
+
+@router.get("/support/ping")
+def support_ping(
+    _user: User = Depends(require_roles("suporte")),
+    request_id: str = Depends(get_request_id),
+):
+    return success_response(data={"status": "ok", "area": "support"}, request_id=request_id)
+
+
+@router.get("/trader/portfolio")
+def trader_portfolio(
+    current_user: User = Depends(require_roles("trader")),
+    request_id: str = Depends(get_request_id),
+):
+    # Simulação de dados financeiros já filtrados por user_id (AC8).
+    positions = [
+        {"userId": current_user.id, "symbol": "PETR4", "qty": 10, "avgPrice": 32.1},
+        {"userId": current_user.id, "symbol": "VALE3", "qty": 4, "avgPrice": 58.0},
+    ]
+    return success_response(data={"positions": positions}, request_id=request_id)

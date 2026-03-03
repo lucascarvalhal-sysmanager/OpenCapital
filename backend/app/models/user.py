@@ -1,13 +1,20 @@
 from datetime import datetime, timezone
 
 import sqlalchemy as sa
-from sqlalchemy import UniqueConstraint
+from sqlalchemy import CheckConstraint, UniqueConstraint
+from pydantic import field_validator
 from sqlmodel import Field, SQLModel
 
 
 class User(SQLModel, table=True):
     __tablename__ = "users"
-    __table_args__ = (UniqueConstraint("email", name="uq_users_email"),)
+    __table_args__ = (
+        UniqueConstraint("email", name="uq_users_email"),
+        CheckConstraint(
+            "role in ('trader','operador','admin','suporte')",
+            name="ck_users_role_valid",
+        ),
+    )
 
     id: int | None = Field(default=None, primary_key=True)
     email: str = Field(index=True, unique=True, max_length=255)
@@ -20,3 +27,11 @@ class User(SQLModel, table=True):
         default_factory=lambda: datetime.now(timezone.utc),
         sa_column_kwargs={"onupdate": sa.func.now()},
     )
+
+    @field_validator("role")
+    @classmethod
+    def validate_role(cls, value: str) -> str:
+        allowed_roles = {"trader", "operador", "admin", "suporte"}
+        if value not in allowed_roles:
+            raise ValueError(f"Invalid role: {value}")
+        return value

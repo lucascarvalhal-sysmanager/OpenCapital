@@ -1,0 +1,73 @@
+"use client";
+
+import { apiClient } from "@/lib/api-client";
+import { useAuthStore } from "@/stores/auth-store";
+
+type LoginResponse = {
+  data: {
+    accessToken: string;
+    role: string;
+    userId: number;
+  };
+  error?: { code: string; detail: string } | null;
+  meta: { timestamp: string; requestId: string };
+};
+
+type RefreshResponse = {
+  data: {
+    accessToken: string;
+  };
+  error?: { code: string; detail: string } | null;
+  meta: { timestamp: string; requestId: string };
+};
+
+function persistRoleCookie(role: string | null): void {
+  if (typeof document === "undefined") return;
+  if (role) {
+    document.cookie = `user_role=${role}; Path=/; SameSite=Lax`;
+  } else {
+    document.cookie = "user_role=; Path=/; Max-Age=0; SameSite=Lax";
+  }
+}
+
+export async function login(email: string, password: string): Promise<void> {
+  const response = await apiClient<LoginResponse>("/api/v1/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ email, password }),
+  });
+  useAuthStore.getState().setSession({
+    accessToken: response.data.accessToken,
+    role: response.data.role,
+    userId: response.data.userId,
+  });
+  persistRoleCookie(response.data.role);
+}
+
+export async function refreshSession(csrfToken: string): Promise<string> {
+  const response = await apiClient<RefreshResponse>("/api/v1/auth/refresh", {
+    method: "POST",
+    headers: { "X-CSRF-Token": csrfToken },
+  });
+  const current = useAuthStore.getState();
+  if (current.role && current.userId) {
+    current.setSession({
+      accessToken: response.data.accessToken,
+      role: current.role,
+      userId: current.userId,
+    });
+  }
+  return response.data.accessToken;
+}
+
+export async function logout(csrfToken: string): Promise<void> {
+  await apiClient("/api/v1/auth/logout", {
+    method: "POST",
+    headers: { "X-CSRF-Token": csrfToken },
+  });
+  useAuthStore.getState().clearSession();
+  persistRoleCookie(null);
+}
+
+export function getAccessToken(): string | null {
+  return useAuthStore.getState().accessToken;
+}

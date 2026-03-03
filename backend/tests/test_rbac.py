@@ -1,0 +1,67 @@
+from sqlmodel import SQLModel, Session, delete
+
+from app.core.database import engine
+from app.core.redis import get_redis
+from app.core.security import hash_password
+from app.models.refresh_token import RefreshToken
+from app.models.user import User
+
+
+def _reset_state() -> None:
+    SQLModel.metadata.drop_all(engine)
+    SQLModel.metadata.create_all(engine)
+    with Session(engine) as session:
+        session.exec(delete(RefreshToken))
+        session.exec(delete(User))
+        session.commit()
+    try:
+        get_redis().flushall()
+    except Exception:
+        pass
+
+
+def _create_user(email: str, role: str) -> None:
+    with Session(engine) as session:
+        session.add(
+            User(
+                email=email,
+                full_name=role,
+                role=role,
+                password_hash=hash_password("StrongPass123!"),
+                is_active=True,
+            )
+        )
+        session.commit()
+
+
+def _access_token(client, email: str, role: str) -> str:
+    _create_user(email, role)
+    login = client.post("/api/v1/auth/login", json={"email": email, "password": "StrongPass123!"})
+    assert login.status_code == 200
+    return login.json()["data"]["accessToken"]
+
+
+def test_admin_route_forbids_non_admin(client):
+    _reset_state()
+    token = _access_token(client, "trader-rbac@example.com", "trader")
+    response = client.get("/api/v1/admin/ping", headers={"Authorization": f"Bearer {token}"})
+    assert response.status_code == 403
+
+
+def test_admin_route_allows_admin(client):
+    _reset_state()
+    token = _access_token(client, "admin-rbac@example.com", "admin")
+    response = client.get("/api/v1/admin/ping", headers={"Authorization": f"Bearer {token}"})
+    assert response.status_code == 200
+
+
+def test_financial_data_is_scoped_by_user_id(client):
+    _reset_state()
+    token = _access_token(client, "trader-a@example.com", "trader")
+    me = client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {token}"})
+    user_id = me.json()["data"]["id"]
+
+    portfolio = client.get("/api/v1/trader/portfolio", headers={"Authorization": f"Bearer {token}"})
+    assert portfolio.status_code == 200
+    for item in portfolio.json()["data"]["positions"]:
+        assert item["userId"] == user_id

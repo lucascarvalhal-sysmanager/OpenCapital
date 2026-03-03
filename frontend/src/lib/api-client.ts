@@ -35,13 +35,14 @@ const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
 export async function apiClient<T>(
   endpoint: string,
-  options: RequestInit & { schema?: z.ZodType<T> } = {}
+  options: RequestInit & { schema?: z.ZodType<T>; authToken?: string } = {}
 ): Promise<T> {
-  const { schema, ...fetchOptions } = options;
+  const { schema, authToken, ...fetchOptions } = options;
   const url = `${API_BASE_URL}${endpoint}`;
 
   const headers: HeadersInit = {
     "Content-Type": "application/json",
+    ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
     ...fetchOptions.headers,
   };
 
@@ -59,6 +60,7 @@ export async function apiClient<T>(
     ...fetchOptions,
     headers,
     body,
+    credentials: fetchOptions.credentials ?? "include",
   });
 
   if (!response.ok) {

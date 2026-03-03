@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import base64
 import hashlib
 import json
@@ -12,7 +12,16 @@ from sqlmodel import Session, select
 
 from app.core.config import settings
 from app.core.metrics import inc_metric
+from app.core.redis import get_redis
+from app.core.security import (
+    build_refresh_token,
+    create_access_token,
+    hash_password,
+    hash_refresh_token,
+    verify_password,
+)
 from app.core.webhook_utils import canonical_payload
+from app.models.refresh_token import RefreshToken
 from app.models.user import User
 from app.models.webhook_event import WebhookEvent
 from app.services.email_service import EmailDeliveryError, send_credentials_email
@@ -66,15 +75,7 @@ def _generate_temporary_password() -> str:
 
 
 def _hash_password(password: str) -> str:
-    salt = secrets.token_hex(16)
-    iterations = 210_000
-    digest = hashlib.pbkdf2_hmac(
-        "sha256",
-        password.encode(),
-        salt.encode(),
-        iterations,
-    ).hex()
-    return f"pbkdf2_sha256${iterations}${salt}${digest}"
+    return hash_password(password)
 
 
 def _encrypt_financial_data(payload: dict) -> str | None:
@@ -230,3 +231,126 @@ def process_hotmart_purchase_approved(
     )
 
     return {"status": "accepted", "event_id": event_id}
+
+
+def _auth_rate_limit_key(email: str, ip_address: str) -> str:
+    return f"auth:login:{email}:{ip_address}"
+
+
+def is_auth_rate_limited(email: str, ip_address: str) -> bool:
+    key = _auth_rate_limit_key(email=email, ip_address=ip_address)
+    try:
+        redis = get_redis()
+        attempts = int(redis.incr(key))
+        if attempts == 1:
+            redis.expire(key, settings.auth_rate_limit_window_seconds)
+        return attempts > settings.auth_rate_limit_attempts
+    except Exception:
+        return False
+
+
+def _persist_refresh_token(session: Session, user_id: int, refresh_token: str) -> None:
+    expires_at = datetime.now(timezone.utc) + timedelta(days=settings.refresh_token_expire_days)
+    session.add(
+        RefreshToken(
+            user_id=user_id,
+            token_id_hash=hash_refresh_token(refresh_token),
+            expires_at=expires_at,
+        )
+    )
+
+
+def authenticate_user(
+    session: Session,
+    email: str,
+    password: str,
+    request_id: str,
+    ip_address: str,
+) -> dict:
+    normalized_email = email.strip().lower()
+    if is_auth_rate_limited(normalized_email, ip_address):
+        logger.warning(
+            "login_rate_limited",
+            request_id=request_id,
+            email=normalized_email,
+            ip_address=ip_address,
+        )
+        return {"error_code": "RATE_LIMITED"}
+
+    user = session.exec(select(User).where(User.email == normalized_email)).first()
+    if user is None or not verify_password(password, user.password_hash):
+        logger.warning(
+            "login_failed",
+            request_id=request_id,
+            email=normalized_email,
+            reason="invalid_credentials",
+        )
+        return {"error_code": "UNAUTHORIZED"}
+    if not user.is_active:
+        logger.warning(
+            "login_failed",
+            request_id=request_id,
+            email=normalized_email,
+            reason="inactive_user",
+        )
+        return {"error_code": "UNAUTHORIZED"}
+
+    access_token = create_access_token(subject=str(user.id), role=user.role)
+    refresh_token, _ = build_refresh_token()
+    csrf_token = secrets.token_urlsafe(24)
+    _persist_refresh_token(session, user.id, refresh_token)
+    session.commit()
+    logger.info("login_success", request_id=request_id, user_id=user.id, role=user.role)
+    return {
+        "user_id": user.id,
+        "role": user.role,
+        "access_token": access_token,
+        "refresh_token": refresh_token,
+        "csrf_token": csrf_token,
+    }
+
+
+def rotate_refresh_token(session: Session, refresh_token: str, request_id: str) -> dict:
+    now = datetime.now(timezone.utc)
+    token_hash = hash_refresh_token(refresh_token)
+    existing = session.exec(select(RefreshToken).where(RefreshToken.token_id_hash == token_hash)).first()
+    if existing is None:
+        logger.warning("refresh_failed", request_id=request_id, reason="invalid_refresh_token")
+        return {"error_code": "UNAUTHORIZED"}
+    expires_at = existing.expires_at
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    if existing.revoked_at is not None or expires_at <= now:
+        logger.warning("refresh_failed", request_id=request_id, reason="invalid_refresh_token")
+        return {"error_code": "UNAUTHORIZED"}
+
+    user = session.exec(select(User).where(User.id == existing.user_id)).first()
+    if user is None or not user.is_active:
+        logger.warning("refresh_failed", request_id=request_id, reason="user_not_active")
+        return {"error_code": "UNAUTHORIZED"}
+
+    existing.revoked_at = now
+    access_token = create_access_token(subject=str(user.id), role=user.role)
+    new_refresh_token, _ = build_refresh_token()
+    csrf_token = secrets.token_urlsafe(24)
+    _persist_refresh_token(session, user.id, new_refresh_token)
+    session.commit()
+    logger.info("refresh_success", request_id=request_id, user_id=user.id)
+    return {
+        "access_token": access_token,
+        "refresh_token": new_refresh_token,
+        "csrf_token": csrf_token,
+    }
+
+
+def revoke_refresh_token(session: Session, refresh_token: str, request_id: str) -> bool:
+    token_hash = hash_refresh_token(refresh_token)
+    token = session.exec(select(RefreshToken).where(RefreshToken.token_id_hash == token_hash)).first()
+    if token is None:
+        logger.warning("logout_failed", request_id=request_id, reason="token_not_found")
+        return False
+    if token.revoked_at is None:
+        token.revoked_at = datetime.now(timezone.utc)
+        session.commit()
+    logger.info("logout_success", request_id=request_id, user_id=token.user_id)
+    return True

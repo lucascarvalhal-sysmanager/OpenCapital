@@ -40,6 +40,7 @@ def upgrade() -> None:
             server_default=sa.text("CURRENT_TIMESTAMP"),
         ),
         sa.PrimaryKeyConstraint("id"),
+        sa.CheckConstraint("role in ('trader','operador','admin','suporte')", name="ck_users_role_valid"),
         sa.UniqueConstraint("email", name="uq_users_email"),
     )
     op.create_index("ix_users_email", "users", ["email"], unique=False)
