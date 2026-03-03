@@ -1,9 +1,6 @@
 import secrets
+from pydantic import model_validator
 from pydantic_settings import BaseSettings
-
-
-def _generate_dev_secret() -> str:
-    return secrets.token_urlsafe(32)
 
 
 class Settings(BaseSettings):
@@ -26,18 +23,18 @@ class Settings(BaseSettings):
 
     # JWT — em produção DEVE ser definido via env var SECRET_KEY
     secret_key: str = ""
-
-    @property
-    def effective_secret_key(self) -> str:
-        if self.secret_key:
-            return self.secret_key
-        if self.environment == "production":
-            raise ValueError("SECRET_KEY must be set in production")
-        return _generate_dev_secret()
     algorithm: str = "HS256"
     access_token_expire_minutes: int = 30
 
     model_config = {"env_file": ".env", "extra": "ignore"}
+
+    @model_validator(mode="after")
+    def _resolve_secret_key(self) -> "Settings":
+        if not self.secret_key:
+            if self.environment == "production":
+                raise ValueError("SECRET_KEY must be set in production")
+            self.secret_key = secrets.token_urlsafe(32)
+        return self
 
 
 settings = Settings()

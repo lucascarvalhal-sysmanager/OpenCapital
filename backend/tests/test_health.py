@@ -38,6 +38,14 @@ def test_health_response_has_request_id_header(client):
     assert "x-request-id" in response.headers
 
 
+def test_health_status_degraded_when_agent_engine_down(client):
+    """Agent Engine is unreachable in test env, so status should be degraded."""
+    response = client.get("/api/v1/health")
+    data = response.json()["data"]
+    assert data["agent_engine"] == "unreachable"
+    assert data["status"] == "degraded"
+
+
 def test_cors_headers_present(client):
     response = client.options(
         "/api/v1/health",
