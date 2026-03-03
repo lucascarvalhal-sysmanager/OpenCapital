@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { submitAssessment } from "@/lib/auth";
@@ -14,6 +14,15 @@ export default function AssessmentPage() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const router = useRouter();
+  const redirectTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (redirectTimeoutRef.current) {
+        clearTimeout(redirectTimeoutRef.current);
+      }
+    };
+  }, []);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -22,7 +31,9 @@ export default function AssessmentPage() {
     try {
       const result = await submitAssessment(experienceYears, marketKnowledge, riskTolerance);
       setResultLevel(result.level);
-      router.push("/");
+      redirectTimeoutRef.current = setTimeout(() => {
+        router.push("/");
+      }, 1200);
     } catch (err) {
       const message = err instanceof Error ? err.message : "Falha ao enviar assessment";
       setError(message);
@@ -91,7 +102,7 @@ export default function AssessmentPage() {
         ) : null}
         {resultLevel ? (
           <p role="status" className="text-sm text-muted-foreground">
-            Nivel identificado: {resultLevel}
+            Nivel identificado: {resultLevel}. Redirecionando para o dashboard...
           </p>
         ) : null}
         <Button type="submit" disabled={submitting}>

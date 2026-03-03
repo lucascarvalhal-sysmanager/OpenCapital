@@ -1,4 +1,4 @@
-const PROTECTED_PREFIXES = ["/", "/admin", "/operator", "/support", "/trader"];
+const PROTECTED_PREFIXES = ["/", "/admin", "/operator", "/support", "/trader", "/settings"];
 
 export function isProtectedPath(pathname: string): boolean {
   if (

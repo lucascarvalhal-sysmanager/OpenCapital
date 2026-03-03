@@ -138,7 +138,12 @@ export async function submitAssessment(
     throw new Error("CSRF token not found");
   }
   const response = await apiClient<{
-    data: { level: string; modePreference: string; requiresAssessment: boolean };
+    data: {
+      level: string;
+      modePreference: string;
+      educationContentLevel: string;
+      requiresAssessment: boolean;
+    };
     error?: { code: string; detail: string } | null;
     meta: { timestamp: string; requestId: string };
   }>("/api/v1/auth/assessment/submit", {

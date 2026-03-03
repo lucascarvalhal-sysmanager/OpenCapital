@@ -435,6 +435,10 @@ def _resolve_mode_preference(level: str) -> str:
     return "escolha_livre"
 
 
+def _resolve_education_content_level(level: str) -> str:
+    return level
+
+
 def _calculate_assessment_level(experience_years: int, market_knowledge: int, risk_tolerance: int) -> str:
     if experience_years <= 1 and market_knowledge <= 2 and risk_tolerance <= 2:
         return "iniciante"
@@ -646,6 +650,11 @@ def get_assessment_state(session: Session, refresh_token: str, request_id: str) 
     return {
         "level": user.assessment_level,
         "mode_preference": user.assessment_mode_preference,
+        "education_content_level": (
+            _resolve_education_content_level(user.assessment_level)
+            if user.assessment_level is not None
+            else None
+        ),
         "completed_at": user.assessment_completed_at.isoformat() if user.assessment_completed_at else None,
         "requires_assessment": is_assessment_required_for_user(user),
     }
@@ -662,6 +671,8 @@ def submit_assessment(
     lookup, user = _get_user_from_refresh_token(session, refresh_token, request_id)
     if user is None:
         return lookup or {"error_code": "UNAUTHORIZED"}
+    if _is_terms_acceptance_required(session, user.id):
+        return {"error_code": "TERMS_ACCEPTANCE_REQUIRED"}
 
     if (
         experience_years < 0
@@ -689,5 +700,6 @@ def submit_assessment(
     return {
         "level": level,
         "mode_preference": user.assessment_mode_preference,
+        "education_content_level": _resolve_education_content_level(level),
         "requires_assessment": False,
     }

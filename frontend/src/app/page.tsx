@@ -1,12 +1,20 @@
+import Link from "next/link";
+
 import { Skeleton } from "@/components/ui/skeleton";
 import { HealthStatus } from "@/components/health-status";
+import { Button } from "@/components/ui/button";
 
 export default function Home() {
   return (
     <div className="container mx-auto px-6 py-8">
       <div className="mb-6 flex items-center justify-between">
         <h1 className="text-3xl font-bold">Dashboard</h1>
-        <HealthStatus />
+        <div className="flex items-center gap-2">
+          <Button asChild variant="outline" size="sm">
+            <Link href="/settings">Configuracoes</Link>
+          </Button>
+          <HealthStatus />
+        </div>
       </div>
       <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3" role="article">
         <div className="rounded-lg border border-border bg-card p-6">

@@ -265,6 +265,7 @@ def assessment_state(
         data={
             "level": result["level"],
             "modePreference": result["mode_preference"],
+            "educationContentLevel": result["education_content_level"],
             "completedAt": result["completed_at"],
             "requiresAssessment": result["requires_assessment"],
         },
@@ -300,6 +301,12 @@ def assessment_submit(
             detail="Access revoked due to inactive subscription",
             status_code=403,
         )
+    if result.get("error_code") == "TERMS_ACCEPTANCE_REQUIRED":
+        raise AppException(
+            code="TERMS_ACCEPTANCE_REQUIRED",
+            detail="Terms acceptance is required before assessment",
+            status_code=403,
+        )
     if result.get("error_code") == "ASSESSMENT_INVALID_PAYLOAD":
         raise AppException(
             code="ASSESSMENT_INVALID_PAYLOAD",
@@ -310,6 +317,7 @@ def assessment_submit(
         data={
             "level": result["level"],
             "modePreference": result["mode_preference"],
+            "educationContentLevel": result["education_content_level"],
             "requiresAssessment": result["requires_assessment"],
         },
         request_id=request_id,

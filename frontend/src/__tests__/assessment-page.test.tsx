@@ -42,7 +42,10 @@ describe("assessment page", () => {
 
     await waitFor(() => {
       expect(submitAssessmentMock).toHaveBeenCalledWith(2, 3, 4);
-      expect(pushMock).toHaveBeenCalledWith("/");
     });
+    expect(screen.getByRole("status")).toHaveTextContent("Nivel identificado: intermediario");
+    await waitFor(() => {
+      expect(pushMock).toHaveBeenCalledWith("/");
+    }, { timeout: 3000 });
   });
 });

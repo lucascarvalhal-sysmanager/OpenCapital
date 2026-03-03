@@ -353,12 +353,18 @@ def test_assessment_submit_sets_level_and_unblocks_requirement(client):
         headers={"X-CSRF-Token": csrf},
     )
     assert submitted.status_code == 200
-    assert submitted.json()["data"]["level"] == "iniciante"
-    assert submitted.json()["data"]["requiresAssessment"] is False
+    submitted_body = submitted.json()
+    assert submitted_body["error"] is None
+    assert "meta" in submitted_body
+    assert submitted_body["data"]["level"] == "iniciante"
+    assert submitted_body["data"]["educationContentLevel"] == "iniciante"
+    assert submitted_body["data"]["requiresAssessment"] is False
 
     status = client.get("/api/v1/auth/session-status")
     assert status.status_code == 200
     body = status.json()
+    assert body["error"] is None
+    assert "meta" in body
     assert body["data"]["requiresAssessment"] is False
     assert body["data"]["requiresTermsAcceptance"] is False
 
@@ -386,7 +392,11 @@ def test_assessment_can_be_redone(client):
     )
     assert first.status_code == 200
     assert second.status_code == 200
-    assert second.json()["data"]["level"] == "avancado"
+    second_body = second.json()
+    assert second_body["error"] is None
+    assert "meta" in second_body
+    assert second_body["data"]["level"] == "avancado"
+    assert second_body["data"]["educationContentLevel"] == "avancado"
 
 
 def test_assessment_state_endpoint_returns_payload(client):
@@ -409,6 +419,26 @@ def test_assessment_state_endpoint_returns_payload(client):
     state = client.get("/api/v1/auth/assessment")
     assert state.status_code == 200
     body = state.json()
+    assert body["error"] is None
+    assert "meta" in body
     assert body["data"]["level"] == "intermediario"
     assert body["data"]["modePreference"] == "guiado"
+    assert body["data"]["educationContentLevel"] == "intermediario"
     assert body["data"]["requiresAssessment"] is False
+
+
+def test_assessment_submit_requires_terms_acceptance(client):
+    _reset_state()
+    _create_user()
+    login = client.post("/api/v1/auth/login", json={"email": "trader@example.com", "password": "StrongPass123!"})
+    csrf = login.cookies.get("csrf_token")
+
+    response = client.post(
+        "/api/v1/auth/assessment/submit",
+        json={"experienceYears": 2, "marketKnowledge": 3, "riskTolerance": 3},
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert response.status_code == 403
+    body = response.json()
+    assert body["error"]["code"] == "TERMS_ACCEPTANCE_REQUIRED"
+    assert "meta" in body

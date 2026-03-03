@@ -8,6 +8,7 @@ describe("auth guards", () => {
     expect(isProtectedPath("/admin")).toBe(true);
     expect(isProtectedPath("/operator/panel")).toBe(true);
     expect(isProtectedPath("/support/history")).toBe(true);
+    expect(isProtectedPath("/settings")).toBe(true);
     expect(isProtectedPath("/login")).toBe(false);
     expect(isProtectedPath("/access-revoked")).toBe(false);
     expect(isProtectedPath("/terms")).toBe(false);
