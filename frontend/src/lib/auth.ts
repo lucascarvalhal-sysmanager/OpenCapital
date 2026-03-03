@@ -100,7 +100,10 @@ export function getAccessToken(): string | null {
   return useAuthStore.getState().accessToken;
 }
 
-export async function acceptTerms(): Promise<void> {
+export async function acceptTerms(
+  acceptedTerms: boolean,
+  acceptedPrivacy: boolean
+): Promise<void> {
   const csrfToken = readCookie("csrf_token");
   if (!csrfToken) {
     throw new Error("CSRF token not found");
@@ -112,7 +115,7 @@ export async function acceptTerms(): Promise<void> {
   }>("/api/v1/auth/terms/accept", {
     method: "POST",
     headers: { "X-CSRF-Token": csrfToken },
-    body: JSON.stringify({ acceptedTerms: true, acceptedPrivacy: true }),
+    body: JSON.stringify({ acceptedTerms, acceptedPrivacy }),
   });
   useAuthStore.getState().setRequiresTermsAcceptance(response.data.requiresTermsAcceptance);
 }

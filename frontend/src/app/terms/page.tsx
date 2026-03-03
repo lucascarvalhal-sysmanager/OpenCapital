@@ -23,7 +23,7 @@ export default function TermsPage() {
     setSubmitting(true);
     setError(null);
     try {
-      await acceptTerms();
+      await acceptTerms(acceptedTerms, acceptedPrivacy);
       router.push("/");
     } catch (err) {
       const message = err instanceof Error ? err.message : "Falha ao registrar aceite";

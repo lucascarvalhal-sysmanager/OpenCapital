@@ -407,15 +407,16 @@ def _persist_refresh_token(session: Session, user_id: int, refresh_token: str) -
 
 
 def _is_terms_acceptance_required(session: Session, user_id: int) -> bool:
-    acceptance = session.exec(select(TermsAcceptance).where(TermsAcceptance.user_id == user_id)).first()
-    if acceptance is None:
-        return True
-    return not (
-        acceptance.accepted_terms
-        and acceptance.accepted_privacy
-        and acceptance.terms_version == settings.terms_version
-        and acceptance.privacy_version == settings.privacy_policy_version
-    )
+    acceptance = session.exec(
+        select(TermsAcceptance).where(
+            TermsAcceptance.user_id == user_id,
+            TermsAcceptance.terms_version == settings.terms_version,
+            TermsAcceptance.privacy_version == settings.privacy_policy_version,
+            TermsAcceptance.accepted_terms.is_(True),
+            TermsAcceptance.accepted_privacy.is_(True),
+        )
+    ).first()
+    return acceptance is None
 
 
 def is_terms_acceptance_required_for_user(session: Session, user: User) -> bool:
@@ -571,36 +572,45 @@ def accept_terms(
         return lookup or {"error_code": "UNAUTHORIZED"}
 
     now = datetime.now(timezone.utc)
-    acceptance = session.exec(select(TermsAcceptance).where(TermsAcceptance.user_id == user.id)).first()
-    if acceptance is None:
-        acceptance = TermsAcceptance(
-            user_id=user.id,
-            terms_version=settings.terms_version,
-            privacy_version=settings.privacy_policy_version,
-            accepted_terms=True,
-            accepted_privacy=True,
-            accepted_at=now,
-            created_at=now,
-            updated_at=now,
+    existing_current = session.exec(
+        select(TermsAcceptance).where(
+            TermsAcceptance.user_id == user.id,
+            TermsAcceptance.terms_version == settings.terms_version,
+            TermsAcceptance.privacy_version == settings.privacy_policy_version,
+            TermsAcceptance.accepted_terms.is_(True),
+            TermsAcceptance.accepted_privacy.is_(True),
         )
-        session.add(acceptance)
-        session.commit()
-        return {"status": "accepted", "requires_terms_acceptance": False}
-
-    same_version = (
-        acceptance.terms_version == settings.terms_version
-        and acceptance.privacy_version == settings.privacy_policy_version
-        and acceptance.accepted_terms
-        and acceptance.accepted_privacy
-    )
-    if same_version:
+    ).first()
+    if existing_current is not None:
         return {"status": "duplicate", "requires_terms_acceptance": False}
 
-    acceptance.terms_version = settings.terms_version
-    acceptance.privacy_version = settings.privacy_policy_version
-    acceptance.accepted_terms = True
-    acceptance.accepted_privacy = True
-    acceptance.accepted_at = now
-    acceptance.updated_at = now
-    session.commit()
+    acceptance = TermsAcceptance(
+        user_id=user.id,
+        terms_version=settings.terms_version,
+        privacy_version=settings.privacy_policy_version,
+        accepted_terms=True,
+        accepted_privacy=True,
+        accepted_at=now,
+        created_at=now,
+        updated_at=now,
+    )
+    session.add(acceptance)
+    try:
+        session.commit()
+    except IntegrityError:
+        session.rollback()
+        # Another concurrent request already persisted same acceptance.
+        existing_current = session.exec(
+            select(TermsAcceptance).where(
+                TermsAcceptance.user_id == user.id,
+                TermsAcceptance.terms_version == settings.terms_version,
+                TermsAcceptance.privacy_version == settings.privacy_policy_version,
+                TermsAcceptance.accepted_terms.is_(True),
+                TermsAcceptance.accepted_privacy.is_(True),
+            )
+        ).first()
+        if existing_current is not None:
+            return {"status": "duplicate", "requires_terms_acceptance": False}
+        raise
+
     return {"status": "accepted", "requires_terms_acceptance": False}

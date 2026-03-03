@@ -75,7 +75,7 @@ describe("auth client", () => {
       }),
     });
 
-    await acceptTerms();
+    await acceptTerms(true, true);
     expect(useAuthStore.getState().requiresTermsAcceptance).toBe(false);
   });
 });

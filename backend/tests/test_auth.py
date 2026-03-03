@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta, timezone
+from concurrent.futures import ThreadPoolExecutor
 
 from sqlmodel import SQLModel, Session, delete, select
 
@@ -9,6 +10,7 @@ from app.core.security import hash_password, hash_refresh_token
 from app.models.refresh_token import RefreshToken
 from app.models.terms_acceptance import TermsAcceptance
 from app.models.user import User
+from app.services.auth_service import accept_terms
 
 
 def _reset_state() -> None:
@@ -265,3 +267,68 @@ def test_accept_terms_is_idempotent_for_same_version(client):
     assert first.status_code == 200
     assert second.status_code == 200
     assert second.json()["data"]["status"] == "duplicate"
+
+
+def test_accept_terms_requires_reacceptance_when_version_changes(client):
+    _reset_state()
+    _create_user()
+    login = client.post("/api/v1/auth/login", json={"email": "trader@example.com", "password": "StrongPass123!"})
+    csrf = login.cookies.get("csrf_token")
+
+    accepted = client.post(
+        "/api/v1/auth/terms/accept",
+        json={"acceptedTerms": True, "acceptedPrivacy": True},
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert accepted.status_code == 200
+
+    old_terms = settings.terms_version
+    old_privacy = settings.privacy_policy_version
+    settings.terms_version = "2026-03-04.2"
+    settings.privacy_policy_version = "2026-03-04.2"
+    try:
+        status = client.get("/api/v1/auth/session-status")
+        assert status.status_code == 200
+        assert status.json()["data"]["requiresTermsAcceptance"] is True
+
+        reaccepted = client.post(
+            "/api/v1/auth/terms/accept",
+            json={"acceptedTerms": True, "acceptedPrivacy": True},
+            headers={"X-CSRF-Token": csrf},
+        )
+        assert reaccepted.status_code == 200
+        assert reaccepted.json()["data"]["status"] == "accepted"
+
+        with Session(engine) as session:
+            user = session.exec(select(User).where(User.email == "trader@example.com")).one()
+            records = session.exec(
+                select(TermsAcceptance).where(TermsAcceptance.user_id == user.id)
+            ).all()
+            assert len(records) == 2
+    finally:
+        settings.terms_version = old_terms
+        settings.privacy_policy_version = old_privacy
+
+
+def test_accept_terms_is_idempotent_under_concurrency(client):
+    _reset_state()
+    _create_user()
+    login = client.post("/api/v1/auth/login", json={"email": "trader@example.com", "password": "StrongPass123!"})
+    refresh_token = login.cookies.get("refresh_token")
+    assert refresh_token
+
+    def _worker(request_id: str) -> str:
+        with Session(engine) as session:
+            result = accept_terms(
+                session=session,
+                refresh_token=refresh_token,
+                accepted_terms=True,
+                accepted_privacy=True,
+                request_id=request_id,
+            )
+            return result["status"]
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        outcomes = list(executor.map(_worker, ["req-a", "req-b"]))
+
+    assert sorted(outcomes) == ["accepted", "duplicate"]

@@ -6,7 +6,14 @@ from sqlmodel import Field, SQLModel
 
 class TermsAcceptance(SQLModel, table=True):
     __tablename__ = "terms_acceptances"
-    __table_args__ = (UniqueConstraint("user_id", name="uq_terms_acceptances_user_id"),)
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id",
+            "terms_version",
+            "privacy_version",
+            name="uq_terms_acceptances_user_terms_privacy_version",
+        ),
+    )
 
     id: int | None = Field(default=None, primary_key=True)
     user_id: int = Field(index=True, foreign_key="users.id")

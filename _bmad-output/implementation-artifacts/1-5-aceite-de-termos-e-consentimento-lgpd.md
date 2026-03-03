@@ -1,6 +1,6 @@
 # Story 1.5: Aceite de Termos e Consentimento LGPD
 
-Status: review
+Status: done
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -124,8 +124,8 @@ GPT-5 Codex
 
 ### Debug Log References
 
-- Backend: `cd backend && .venv/bin/python -m pytest -q` -> `53 passed`.
-- Frontend: `cd frontend && npm test -- --run` -> `24 passed`.
+- Backend: `cd backend && .venv/bin/python -m pytest -q` -> `55 passed`.
+- Frontend: `cd frontend && npm test -- --run` -> `26 passed`.
 - Frontend lint: `cd frontend && npm run lint` -> sem erros (2 warnings preexistentes em `schema-validation.test.ts`).
 
 ### Completion Notes List
@@ -136,7 +136,11 @@ GPT-5 Codex
 - Bloqueio backend de rotas de produto com `TERMS_ACCEPTANCE_REQUIRED` via dependency dedicada.
 - Frontend ganhou tela `/terms`, fluxo de aceite e redirecionamento pos-login quando aceite pendente.
 - Proxy passou a redirecionar para `/terms` quando sessao indica pendencia de aceite.
-- Status atualizado para `review`.
+- Pos-code-review: historico de aceite por versao preservado (sem overwrite) e unicidade por `(user_id, terms_version, privacy_version)`.
+- Pos-code-review: idempotencia concorrente no aceite coberta com tratamento de `IntegrityError`.
+- Pos-code-review: frontend envia consentimentos reais dos checkboxes.
+- Pos-code-review: testes adicionados para mudanca de versao e validacao de formulario de termos.
+- Status atualizado para `done`.
 
 ### File List
 
@@ -146,6 +150,7 @@ GPT-5 Codex
 - backend/app/models/terms_acceptance.py (new)
 - backend/app/models/__init__.py (modified)
 - backend/alembic/versions/20260304_001000_create_terms_acceptances.py (new)
+- backend/alembic/versions/20260304_004000_adjust_terms_acceptance_uniqueness.py (new)
 - backend/app/services/auth_service.py (modified)
 - backend/app/api/v1/auth_router.py (modified)
 - backend/app/api/v1/deps.py (modified)
