@@ -28,8 +28,14 @@ class ApiResponse(BaseModel):
     meta: Meta
 
 
+class PaginatedMeta(Meta):
+    page: int
+    page_size: int
+    total: int
+    total_pages: int
+
+
 class PaginatedResponse(BaseModel):
     data: Optional[list] = None
     error: Optional[ErrorDetail] = None
-    meta: Meta
-    pagination: Optional[PaginationMeta] = None
+    meta: PaginatedMeta

@@ -10,7 +10,7 @@ class Settings(BaseSettings):
 
     # Redis
     redis_url: str = "redis://localhost:6379/0"
-    use_fake_redis: bool = True
+    use_fake_redis: bool = False
 
     # CORS
     frontend_url: str = "http://localhost:3000"
@@ -19,7 +19,7 @@ class Settings(BaseSettings):
     agent_engine_url: str = "http://localhost:8080"
 
     # JWT
-    secret_key: str = "dev-secret-key-change-in-production"
+    secret_key: str = ""
     algorithm: str = "HS256"
     access_token_expire_minutes: int = 30
 
