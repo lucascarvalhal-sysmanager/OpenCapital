@@ -26,3 +26,10 @@ class ApiResponse(BaseModel):
     data: Optional[Any] = None
     error: Optional[ErrorDetail] = None
     meta: Meta
+
+
+class PaginatedResponse(BaseModel):
+    data: Optional[list] = None
+    error: Optional[ErrorDetail] = None
+    meta: Meta
+    pagination: Optional[PaginationMeta] = None

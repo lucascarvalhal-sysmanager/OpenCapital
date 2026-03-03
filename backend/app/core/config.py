@@ -10,6 +10,7 @@ class Settings(BaseSettings):
 
     # Redis
     redis_url: str = "redis://localhost:6379/0"
+    use_fake_redis: bool = True
 
     # CORS
     frontend_url: str = "http://localhost:3000"
