@@ -1,6 +1,6 @@
 # Story 2.3: Progressao do Trader - Rank, XP e Barra de Evolucao
 
-Status: review
+Status: done
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 

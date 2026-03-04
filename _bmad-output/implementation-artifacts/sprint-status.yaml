@@ -55,8 +55,8 @@ development_status:
   epic-2: in-progress
   2-1-dashboard-principal-carteira-vs-cdi-e-metricas: review
   2-2-historico-de-operacoes-e-resultados: review
-  2-3-progressao-do-trader-rank-xp-e-barra-de-evolucao: review
-  2-4-dados-em-tempo-real-via-websocket: review
+  2-3-progressao-do-trader-rank-xp-e-barra-de-evolucao: done
+  2-4-dados-em-tempo-real-via-websocket: done
   epic-2-retrospective: optional
 
   # Epic 3: Ecossistema de Agentes de IA
