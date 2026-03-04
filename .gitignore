@@ -39,6 +39,7 @@ htmlcov/
 .coverage
 dev.db
 backend/dev.db
+backend/test.db
 backend/privacy_exports/
 backend/scripts/
 
