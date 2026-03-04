@@ -56,12 +56,13 @@ jobs:
       SERVICE: ${{ vars.GCP_CLOUD_RUN_BACKEND_SERVICE_DEV }}
       INSTANCE_CONNECTION_NAME: ${{ vars.GCP_CLOUDSQL_INSTANCE_CONNECTION_NAME_DEV }}
       FRONTEND_URL: ${{ vars.GCP_FRONTEND_URL_DEV }}
+      RUNTIME_SA: ${{ secrets.GCP_SERVICE_ACCOUNT_EMAIL }}
     steps:
       - uses: actions/checkout@v4
 
       - name: Validate required DEV variables
         run: |
-          for key in PROJECT_ID REGION REPOSITORY IMAGE_NAME SERVICE INSTANCE_CONNECTION_NAME FRONTEND_URL; do
+          for key in PROJECT_ID REGION REPOSITORY IMAGE_NAME SERVICE INSTANCE_CONNECTION_NAME FRONTEND_URL RUNTIME_SA; do
             if [ -z "${!key}" ]; then
               echo "Missing required GitHub variable for DEV: $key"
               exit 1
@@ -99,6 +100,7 @@ jobs:
             --region "${REGION}" \
             --platform managed \
             --image "${IMAGE_URI}" \
+            --service-account "${RUNTIME_SA}" \
             --allow-unauthenticated \
             --add-cloudsql-instances "${INSTANCE_CONNECTION_NAME}" \
             --set-env-vars "ENVIRONMENT=production,USE_FAKE_REDIS=true,FRONTEND_URL=${FRONTEND_URL}" \
@@ -121,6 +123,7 @@ jobs:
       SERVICE: ${{ vars.GCP_CLOUD_RUN_BACKEND_SERVICE_PRD }}
       INSTANCE_CONNECTION_NAME: ${{ vars.GCP_CLOUDSQL_INSTANCE_CONNECTION_NAME_PRD }}
       FRONTEND_URL: ${{ vars.GCP_FRONTEND_URL_PRD }}
+      RUNTIME_SA: ${{ secrets.GCP_SERVICE_ACCOUNT_EMAIL }}
     steps:
       - uses: actions/checkout@v4
 
@@ -128,7 +131,7 @@ jobs:
         id: prd-check
         run: |
           missing=0
-          for key in PROJECT_ID REGION REPOSITORY IMAGE_NAME SERVICE INSTANCE_CONNECTION_NAME FRONTEND_URL; do
+          for key in PROJECT_ID REGION REPOSITORY IMAGE_NAME SERVICE INSTANCE_CONNECTION_NAME FRONTEND_URL RUNTIME_SA; do
             if [ -z "${!key}" ]; then
               echo "PRD not ready: missing $key"
               missing=1
@@ -172,6 +175,7 @@ jobs:
             --region "${REGION}" \
             --platform managed \
             --image "${IMAGE_URI}" \
+            --service-account "${RUNTIME_SA}" \
             --allow-unauthenticated \
             --add-cloudsql-instances "${INSTANCE_CONNECTION_NAME}" \
             --set-env-vars "ENVIRONMENT=production,USE_FAKE_REDIS=true,FRONTEND_URL=${FRONTEND_URL}" \
