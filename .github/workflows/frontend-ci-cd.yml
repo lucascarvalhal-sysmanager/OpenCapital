@@ -2,11 +2,12 @@ name: Frontend CI/CD
 
 on:
   push:
-    branches: [main]
+    branches: [dev, main]
     paths: ['frontend/**']
   pull_request:
-    branches: [main]
+    branches: [dev, main]
     paths: ['frontend/**']
+  workflow_dispatch:
 
 jobs:
   build-and-test:
@@ -28,3 +29,143 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+
+  deploy-dev:
+    runs-on: ubuntu-latest
+    needs: build-and-test
+    if: |
+      (github.event_name == 'push' && github.ref == 'refs/heads/dev') ||
+      (github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository)
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      PROJECT_ID: ${{ vars.GCP_PROJECT_ID_DEV }}
+      REGION: ${{ vars.GCP_REGION_DEV }}
+      REPOSITORY: ${{ vars.GCP_ARTIFACT_REPOSITORY_DEV }}
+      IMAGE_NAME: ${{ vars.GCP_FRONTEND_IMAGE_NAME }}
+      SERVICE: ${{ vars.GCP_CLOUD_RUN_FRONTEND_SERVICE_DEV }}
+      API_URL: ${{ vars.GCP_BACKEND_URL_DEV }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate required DEV variables
+        run: |
+          for key in PROJECT_ID REGION REPOSITORY IMAGE_NAME SERVICE API_URL; do
+            if [ -z "${!key}" ]; then
+              echo "Missing required GitHub variable for DEV: $key"
+              exit 1
+            fi
+          done
+
+      - id: auth
+        name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT_EMAIL }}
+
+      - name: Set up gcloud
+        uses: google-github-actions/setup-gcloud@v2
+        with:
+          project_id: ${{ env.PROJECT_ID }}
+
+      - name: Configure Docker auth for Artifact Registry
+        run: gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
+
+      - name: Build and push frontend image (DEV)
+        run: |
+          IMAGE_URI="${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPOSITORY}/${IMAGE_NAME}:${GITHUB_SHA}"
+          docker build \
+            --build-arg NEXT_PUBLIC_API_URL="${API_URL}" \
+            -t "${IMAGE_URI}" \
+            ./frontend
+          docker push "${IMAGE_URI}"
+          docker tag "${IMAGE_URI}" "${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPOSITORY}/${IMAGE_NAME}:dev-latest"
+          docker push "${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPOSITORY}/${IMAGE_NAME}:dev-latest"
+          echo "IMAGE_URI=${IMAGE_URI}" >> "$GITHUB_ENV"
+
+      - name: Deploy frontend to Cloud Run (DEV)
+        run: |
+          gcloud run deploy "${SERVICE}" \
+            --project "${PROJECT_ID}" \
+            --region "${REGION}" \
+            --platform managed \
+            --image "${IMAGE_URI}" \
+            --allow-unauthenticated
+
+  deploy-prd:
+    runs-on: ubuntu-latest
+    needs: build-and-test
+    if: |
+      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository)
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      PROJECT_ID: ${{ vars.GCP_PROJECT_ID_PRD }}
+      REGION: ${{ vars.GCP_REGION_PRD }}
+      REPOSITORY: ${{ vars.GCP_ARTIFACT_REPOSITORY_PRD }}
+      IMAGE_NAME: ${{ vars.GCP_FRONTEND_IMAGE_NAME }}
+      SERVICE: ${{ vars.GCP_CLOUD_RUN_FRONTEND_SERVICE_PRD }}
+      API_URL: ${{ vars.GCP_BACKEND_URL_PRD }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate PRD variables (skip if not provisioned)
+        id: prd-check
+        run: |
+          missing=0
+          for key in PROJECT_ID REGION REPOSITORY IMAGE_NAME SERVICE API_URL; do
+            if [ -z "${!key}" ]; then
+              echo "PRD not ready: missing $key"
+              missing=1
+            fi
+          done
+          echo "missing=${missing}" >> "$GITHUB_OUTPUT"
+
+      - id: auth
+        if: steps.prd-check.outputs.missing == '0'
+        name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT_EMAIL }}
+
+      - name: Set up gcloud
+        if: steps.prd-check.outputs.missing == '0'
+        uses: google-github-actions/setup-gcloud@v2
+        with:
+          project_id: ${{ env.PROJECT_ID }}
+
+      - name: Configure Docker auth for Artifact Registry
+        if: steps.prd-check.outputs.missing == '0'
+        run: gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
+
+      - name: Build and push frontend image (PRD)
+        if: steps.prd-check.outputs.missing == '0'
+        run: |
+          IMAGE_URI="${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPOSITORY}/${IMAGE_NAME}:${GITHUB_SHA}"
+          docker build \
+            --build-arg NEXT_PUBLIC_API_URL="${API_URL}" \
+            -t "${IMAGE_URI}" \
+            ./frontend
+          docker push "${IMAGE_URI}"
+          docker tag "${IMAGE_URI}" "${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPOSITORY}/${IMAGE_NAME}:latest"
+          docker push "${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPOSITORY}/${IMAGE_NAME}:latest"
+          echo "IMAGE_URI=${IMAGE_URI}" >> "$GITHUB_ENV"
+
+      - name: Deploy frontend to Cloud Run (PRD)
+        if: steps.prd-check.outputs.missing == '0'
+        run: |
+          gcloud run deploy "${SERVICE}" \
+            --project "${PROJECT_ID}" \
+            --region "${REGION}" \
+            --platform managed \
+            --image "${IMAGE_URI}" \
+            --allow-unauthenticated
+
+      - name: PRD skipped
+        if: steps.prd-check.outputs.missing != '0'
+        run: echo "PRD deploy skipped because PRD variables are not configured yet."

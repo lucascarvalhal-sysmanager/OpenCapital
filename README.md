@@ -75,6 +75,28 @@ cd frontend && npm test
 cd backend && pytest
 ```
 
+## PostgreSQL local para testes (backend)
+
+Se quiser rodar o backend/testes localmente com Postgres (em vez de SQLite):
+
+```bash
+# 1) Subir somente o Postgres do compose
+docker compose up -d db
+
+# 2) Backend com env de Postgres
+cd backend
+cp .env.postgres.example .env
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+
+# 3) Aplicar migrations no Postgres
+alembic upgrade head
+
+# 4) Rodar testes backend apontando para Postgres
+DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5432/aifinance .venv/bin/pytest
+```
+
 ## Deploy
 
 Scripts de deploy em `infra/scripts/`:
@@ -82,3 +104,60 @@ Scripts de deploy em `infra/scripts/`:
 ./infra/scripts/deploy-frontend.sh
 ./infra/scripts/deploy-backend.sh
 ```
+
+## CI/CD no GitHub (Cloud Run + Cloud SQL)
+
+Workflows:
+- `.github/workflows/backend-ci-cd.yml`
+- `.github/workflows/frontend-ci-cd.yml`
+
+Comportamento por branch:
+- `pull_request` para `dev`: executa CI e faz deploy em DEV
+- `push` em `dev`: executa CI e faz deploy em DEV
+- `pull_request` para `main`: executa CI e tenta deploy em PRD
+- `push` em `main`: executa CI e tenta deploy em PRD
+
+Obs: enquanto PRD nao estiver provisionado, os jobs de deploy PRD fazem skip controlado (sem quebrar pipeline).
+
+### Escopo por pasta (deploy isolado)
+
+- Mudancas em `backend/**` disparam somente workflow backend
+- Mudancas em `frontend/**` disparam somente workflow frontend
+
+### GitHub Variables obrigatorias (DEV)
+
+- `GCP_PROJECT_ID_DEV`
+- `GCP_REGION_DEV`
+- `GCP_ARTIFACT_REPOSITORY_DEV`
+- `GCP_BACKEND_IMAGE_NAME`
+- `GCP_FRONTEND_IMAGE_NAME`
+- `GCP_CLOUD_RUN_BACKEND_SERVICE_DEV`
+- `GCP_CLOUD_RUN_FRONTEND_SERVICE_DEV`
+- `GCP_CLOUDSQL_INSTANCE_CONNECTION_NAME_DEV`
+- `GCP_FRONTEND_URL_DEV`
+- `GCP_BACKEND_URL_DEV`
+
+### GitHub Variables obrigatorias (PRD)
+
+- `GCP_PROJECT_ID_PRD`
+- `GCP_REGION_PRD`
+- `GCP_ARTIFACT_REPOSITORY_PRD`
+- `GCP_CLOUD_RUN_BACKEND_SERVICE_PRD`
+- `GCP_CLOUD_RUN_FRONTEND_SERVICE_PRD`
+- `GCP_CLOUDSQL_INSTANCE_CONNECTION_NAME_PRD`
+- `GCP_FRONTEND_URL_PRD`
+- `GCP_BACKEND_URL_PRD`
+
+### GitHub Secrets obrigatorios
+
+- `GCP_WORKLOAD_IDENTITY_PROVIDER`
+- `GCP_SERVICE_ACCOUNT_EMAIL`
+
+### Secrets esperados no Secret Manager (projeto alvo)
+
+Backend deploy usa:
+- `database-url`
+- `jwt-secret`
+- `hotmart-webhook-secret`
+- `hotmart-aes-key`
+
