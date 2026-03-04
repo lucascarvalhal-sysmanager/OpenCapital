@@ -100,6 +100,7 @@ jobs:
             --region "${REGION}" \
             --platform managed \
             --image "${IMAGE_URI}" \
+            --port 8000 \
             --service-account "${RUNTIME_SA}" \
             --allow-unauthenticated \
             --add-cloudsql-instances "${INSTANCE_CONNECTION_NAME}" \
@@ -175,6 +176,7 @@ jobs:
             --region "${REGION}" \
             --platform managed \
             --image "${IMAGE_URI}" \
+            --port 8000 \
             --service-account "${RUNTIME_SA}" \
             --allow-unauthenticated \
             --add-cloudsql-instances "${INSTANCE_CONNECTION_NAME}" \
