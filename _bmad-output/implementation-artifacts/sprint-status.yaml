@@ -54,7 +54,7 @@ development_status:
   # Epic 2: Dashboard de Performance & Histórico
   epic-2: in-progress
   2-1-dashboard-principal-carteira-vs-cdi-e-metricas: review
-  2-2-historico-de-operacoes-e-resultados: backlog
+  2-2-historico-de-operacoes-e-resultados: review
   2-3-progressao-do-trader-rank-xp-e-barra-de-evolucao: backlog
   2-4-dados-em-tempo-real-via-websocket: backlog
   epic-2-retrospective: optional
