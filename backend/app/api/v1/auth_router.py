@@ -1,4 +1,6 @@
-from fastapi import APIRouter, Depends, Path, Request, Response
+from datetime import datetime, time, timezone
+
+from fastapi import APIRouter, Depends, Path, Query, Request, Response
 from pydantic import BaseModel, EmailStr, Field
 from sqlmodel import Session
 
@@ -28,6 +30,7 @@ from app.services.auth_service import (
     rotate_refresh_token,
     submit_assessment,
 )
+from app.services.operations_service import export_operations_csv, list_operations
 
 router = APIRouter()
 
@@ -52,6 +55,27 @@ class AssessmentSubmitRequest(BaseModel):
 
 class DashboardPerformanceQuery(BaseModel):
     period: str = Field(default="30d")
+
+
+class TraderOperationsQuery(BaseModel):
+    model_config = {"populate_by_name": True}
+    start_date: str | None = Field(default=None, alias="startDate")
+    end_date: str | None = Field(default=None, alias="endDate")
+    asset: str | None = None
+    market: str | None = None
+    result: str | None = None
+    sort_by: str = Field(default="date", alias="sortBy")
+    sort_order: str = Field(default="desc", alias="sortOrder")
+    page: int = Field(default=1, ge=1)
+    page_size: int = Field(default=20, ge=1, le=100, alias="pageSize")
+
+
+def _parse_date_boundary(value: str | None, *, end_of_day: bool = False) -> datetime | None:
+    if value is None:
+        return None
+    parsed = datetime.strptime(value, "%Y-%m-%d")
+    parsed_time = time.max if end_of_day else time.min
+    return datetime.combine(parsed.date(), parsed_time, tzinfo=timezone.utc)
 
 
 def _set_auth_cookies(response: Response, refresh_token: str, csrf_token: str) -> None:
@@ -551,6 +575,77 @@ def trader_dashboard_performance(
             "accuracyRate": result["accuracy_rate"],
             "pnlAbsolute": result["pnl_absolute"],
             "pnlPercent": result["pnl_percent"],
+        },
+        request_id=request_id,
+    )
+
+
+@router.get("/trader/operations")
+def trader_operations(
+    query: TraderOperationsQuery = Depends(),
+    current_user: User = Depends(require_roles("trader")),
+    _terms_ok: None = Depends(require_terms_accepted),
+    _assessment_ok: None = Depends(require_assessment_completed),
+    request_id: str = Depends(get_request_id),
+    session: Session = Depends(get_session),
+):
+    data = list_operations(
+        session=session,
+        user_id=current_user.id,
+        start_date=_parse_date_boundary(query.start_date),
+        end_date=_parse_date_boundary(query.end_date, end_of_day=True),
+        asset=query.asset,
+        market=query.market,
+        result=query.result,
+        sort_by=query.sort_by,
+        sort_order=query.sort_order,
+        page=query.page,
+        page_size=query.page_size,
+    )
+    return success_response(
+        data={
+            "items": data["items"],
+            "page": data["page"],
+            "pageSize": data["page_size"],
+            "total": data["total"],
+            "totalPages": data["total_pages"],
+        },
+        request_id=request_id,
+    )
+
+
+@router.get("/trader/operations/export")
+def trader_operations_export(
+    start_date: str | None = Query(default=None, alias="startDate"),
+    end_date: str | None = Query(default=None, alias="endDate"),
+    asset: str | None = Query(default=None),
+    market: str | None = Query(default=None),
+    result: str | None = Query(default=None),
+    sort_by: str = Query(default="date", alias="sortBy"),
+    sort_order: str = Query(default="desc", alias="sortOrder"),
+    current_user: User = Depends(require_roles("trader")),
+    _terms_ok: None = Depends(require_terms_accepted),
+    _assessment_ok: None = Depends(require_assessment_completed),
+    request_id: str = Depends(get_request_id),
+    session: Session = Depends(get_session),
+):
+    csv_content = export_operations_csv(
+        session=session,
+        user_id=current_user.id,
+        start_date=_parse_date_boundary(start_date),
+        end_date=_parse_date_boundary(end_date, end_of_day=True),
+        asset=asset,
+        market=market,
+        result=result,
+        sort_by=sort_by,
+        sort_order=sort_order,
+    )
+    generated_at = datetime.now(timezone.utc).strftime("%Y%m%d")
+    return success_response(
+        data={
+            "fileName": f"operations-{generated_at}.csv",
+            "contentType": "text/csv; charset=utf-8",
+            "content": csv_content,
         },
         request_id=request_id,
     )

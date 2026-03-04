@@ -13,6 +13,9 @@ export default function Home() {
         <h1 className="text-3xl font-bold">Dashboard</h1>
         <div className="flex items-center gap-2">
           <Button asChild variant="outline" size="sm">
+            <Link href="/trader/history">Historico</Link>
+          </Button>
+          <Button asChild variant="outline" size="sm">
             <Link href="/settings">Configuracoes</Link>
           </Button>
           <HealthStatus />

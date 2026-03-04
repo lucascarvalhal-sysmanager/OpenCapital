@@ -11,3 +11,4 @@ pytest
 pytest-asyncio
 fakeredis
 redis
+psycopg[binary]>=3.2
