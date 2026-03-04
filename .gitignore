@@ -40,6 +40,7 @@ htmlcov/
 dev.db
 backend/dev.db
 backend/privacy_exports/
+backend/scripts/
 
 # Docker
 *.log
