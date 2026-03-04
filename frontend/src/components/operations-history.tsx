@@ -32,11 +32,14 @@ function buildNextSort(
   currentBy: "date" | "asset" | "market" | "result",
   currentOrder: "asc" | "desc",
   clicked: "date" | "asset" | "market" | "result"
-) {
+): { sortBy: "date" | "asset" | "market" | "result"; sortOrder: "asc" | "desc" } {
   if (currentBy !== clicked) {
-    return { sortBy: clicked, sortOrder: "asc" as const };
+    return { sortBy: clicked, sortOrder: "asc" };
   }
-  return { sortBy: clicked, sortOrder: currentOrder === "asc" ? "desc" : "asc" };
+  return {
+    sortBy: clicked,
+    sortOrder: currentOrder === "asc" ? "desc" : "asc",
+  };
 }
 
 export function OperationsHistory() {
@@ -44,8 +47,8 @@ export function OperationsHistory() {
     startDate: "",
     endDate: "",
     asset: "",
-    market: "",
-    result: "",
+    market: "" as "" | "b3" | "indice" | "cripto",
+    result: "" as "" | "lucro" | "prejuizo",
   });
   const [queryState, setQueryState] = useState<Required<OperationsQuery>>({
     startDate: "",
@@ -173,7 +176,12 @@ export function OperationsHistory() {
           <select
             className="rounded border border-border bg-background px-2 py-1"
             value={filtersForm.market}
-            onChange={(e) => setFiltersForm((prev) => ({ ...prev, market: e.target.value }))}
+            onChange={(e) =>
+              setFiltersForm((prev) => ({
+                ...prev,
+                market: e.target.value as "" | "b3" | "indice" | "cripto",
+              }))
+            }
           >
             <option value="">Todos</option>
             <option value="b3">B3</option>
@@ -187,7 +195,12 @@ export function OperationsHistory() {
             <select
               className="rounded border border-border bg-background px-2 py-1"
               value={filtersForm.result}
-              onChange={(e) => setFiltersForm((prev) => ({ ...prev, result: e.target.value }))}
+              onChange={(e) =>
+                setFiltersForm((prev) => ({
+                  ...prev,
+                  result: e.target.value as "" | "lucro" | "prejuizo",
+                }))
+              }
             >
               <option value="">Todos</option>
               <option value="lucro">Lucro</option>
@@ -306,4 +319,3 @@ export function OperationsHistory() {
     </section>
   );
 }
-
