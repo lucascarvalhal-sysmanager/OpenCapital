@@ -69,9 +69,9 @@ def test_ws_realtime_requires_token(client):
 def test_ws_realtime_streams_updates_for_trader(client):
     _reset_state()
     _create_user("trader@example.com")
-    token = _login_and_unlock(client, "trader@example.com")
+    _login_and_unlock(client, "trader@example.com")
 
-    with client.websocket_connect(f"/api/v1/ws/agents?token={token}") as websocket:
+    with client.websocket_connect("/api/v1/ws/agents") as websocket:
         message = websocket.receive_json()
         assert message["type"] == "agent_update"
         assert "timestamp" in message

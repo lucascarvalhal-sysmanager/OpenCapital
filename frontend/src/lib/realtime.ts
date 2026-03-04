@@ -1,7 +1,5 @@
 "use client";
 
-import { getAccessToken } from "@/lib/auth";
-
 export type RealtimeConnectionStatus = "connecting" | "connected" | "reconnecting" | "offline";
 
 export type AgentRealtimePayload = {
@@ -29,19 +27,13 @@ function apiUrlToWsBase(apiUrl: string): string {
 export function connectAgentRealtime(callbacks: RealtimeCallbacks): () => void {
   const apiBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
   const wsBase = apiUrlToWsBase(apiBase);
-  const token = getAccessToken();
   let closedManually = false;
   let socket: WebSocket | null = null;
   let reconnectTimeout: ReturnType<typeof setTimeout> | null = null;
 
   const open = () => {
-    if (!token) {
-      callbacks.onStatus("offline");
-      return;
-    }
-
     callbacks.onStatus(socket ? "reconnecting" : "connecting");
-    socket = new WebSocket(`${wsBase}/api/v1/ws/agents?token=${encodeURIComponent(token)}`);
+    socket = new WebSocket(`${wsBase}/api/v1/ws/agents`);
 
     socket.onopen = () => {
       callbacks.onStatus("connected");
@@ -56,11 +48,18 @@ export function connectAgentRealtime(callbacks: RealtimeCallbacks): () => void {
       }
     };
 
-    socket.onclose = () => {
+    socket.onclose = (event: CloseEvent) => {
       if (closedManually) {
         callbacks.onStatus("offline");
         return;
       }
+
+      // Policy/auth closures should not loop forever on reconnect.
+      if (event.code === 1008 || event.code === 1003) {
+        callbacks.onStatus("offline");
+        return;
+      }
+
       callbacks.onStatus("reconnecting");
       reconnectTimeout = setTimeout(open, 1200);
     };

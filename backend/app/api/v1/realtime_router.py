@@ -12,7 +12,7 @@ def _extract_bearer_token(websocket: WebSocket) -> str | None:
     auth_header = websocket.headers.get("authorization")
     if auth_header and auth_header.lower().startswith("bearer "):
         return auth_header.split(" ", 1)[1].strip()
-    return websocket.query_params.get("token")
+    return websocket.cookies.get("ws_access_token")
 
 
 @router.websocket("/ws/agents")
@@ -32,8 +32,14 @@ async def trader_agents_stream(websocket: WebSocket):
         await websocket.close(code=1008, reason="Forbidden role")
         return
 
+    user_id_raw = payload.get("sub")
+    try:
+        user_id = int(user_id_raw)
+    except (TypeError, ValueError):
+        await websocket.close(code=1008, reason="Invalid subject")
+        return
+
     await websocket.accept()
-    user_id = payload.get("sub", "unknown")
     counter = 0
 
     try:
@@ -45,7 +51,7 @@ async def trader_agents_stream(websocket: WebSocket):
                     "type": "agent_update",
                     "timestamp": now,
                     "data": {
-                        "userId": int(user_id),
+                        "userId": user_id,
                         "status": "connected",
                         "recommendation": f"Atualizacao em tempo real #{counter}",
                         "result": "pending",

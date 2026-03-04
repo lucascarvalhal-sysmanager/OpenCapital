@@ -89,7 +89,9 @@ def _parse_date_boundary(value: str | None, *, end_of_day: bool = False) -> date
     return datetime.combine(parsed.date(), parsed_time, tzinfo=timezone.utc)
 
 
-def _set_auth_cookies(response: Response, refresh_token: str, csrf_token: str) -> None:
+def _set_auth_cookies(
+    response: Response, refresh_token: str, csrf_token: str, ws_access_token: str
+) -> None:
     response.set_cookie(
         key="refresh_token",
         value=refresh_token,
@@ -102,6 +104,14 @@ def _set_auth_cookies(response: Response, refresh_token: str, csrf_token: str) -
         key="csrf_token",
         value=csrf_token,
         httponly=False,
+        samesite="lax",
+        secure=False,
+        max_age=7 * 24 * 60 * 60,
+    )
+    response.set_cookie(
+        key="ws_access_token",
+        value=ws_access_token,
+        httponly=True,
         samesite="lax",
         secure=False,
         max_age=7 * 24 * 60 * 60,
@@ -139,6 +149,7 @@ def login(
         response=response,
         refresh_token=result["refresh_token"],
         csrf_token=result["csrf_token"],
+        ws_access_token=result["access_token"],
     )
     return success_response(
         data={
@@ -177,6 +188,7 @@ def refresh(
         response=response,
         refresh_token=result["refresh_token"],
         csrf_token=result["csrf_token"],
+        ws_access_token=result["access_token"],
     )
     return success_response(
         data={
@@ -205,6 +217,7 @@ def logout(
     revoke_refresh_token(session, refresh_token=refresh_token, request_id=request_id)
     response.delete_cookie("refresh_token")
     response.delete_cookie("csrf_token")
+    response.delete_cookie("ws_access_token")
     return success_response(data={"status": "logged_out"}, request_id=request_id)
 
 
