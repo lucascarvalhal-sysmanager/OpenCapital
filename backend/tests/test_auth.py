@@ -230,6 +230,23 @@ def test_accept_terms_requires_both_consents(client):
     assert response.json()["error"]["code"] == "TERMS_VALIDATION_ERROR"
 
 
+def test_accept_terms_accepts_snake_case_payload(client):
+    _reset_state()
+    _create_user()
+    login = client.post("/api/v1/auth/login", json={"email": "trader@example.com", "password": "StrongPass123!"})
+    csrf = login.cookies.get("csrf_token")
+
+    response = client.post(
+        "/api/v1/auth/terms/accept",
+        json={"accepted_terms": True, "accepted_privacy": True},
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["error"] is None
+    assert body["data"]["requiresTermsAcceptance"] is False
+
+
 def test_accept_terms_persists_versions_and_removes_requirement(client):
     _reset_state()
     _create_user()

@@ -1,8 +1,10 @@
 import Link from "next/link";
 
+import { DashboardErrorBoundary } from "@/components/dashboard-error-boundary";
 import { Skeleton } from "@/components/ui/skeleton";
 import { HealthStatus } from "@/components/health-status";
 import { Button } from "@/components/ui/button";
+import { PerformanceDashboard } from "@/components/performance-dashboard";
 
 export default function Home() {
   return (
@@ -23,12 +25,9 @@ export default function Home() {
           </h2>
           <Skeleton className="h-20 w-full" />
         </div>
-        <div className="rounded-lg border border-border bg-card p-6">
-          <h2 className="mb-2 text-lg font-semibold text-card-foreground">
-            Performance
-          </h2>
-          <Skeleton className="h-20 w-full" />
-        </div>
+        <DashboardErrorBoundary>
+          <PerformanceDashboard />
+        </DashboardErrorBoundary>
         <div className="rounded-lg border border-border bg-card p-6">
           <h2 className="mb-2 text-lg font-semibold text-card-foreground">
             Agentes IA

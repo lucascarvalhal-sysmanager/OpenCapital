@@ -20,6 +20,7 @@ from app.services.auth_service import (
     get_privacy_export_download,
     get_privacy_status,
     get_assessment_state,
+    get_trader_dashboard_performance,
     get_session_status,
     request_account_deletion,
     request_data_export,
@@ -37,14 +38,20 @@ class LoginRequest(BaseModel):
 
 
 class AcceptTermsRequest(BaseModel):
+    model_config = {"populate_by_name": True}
     accepted_terms: bool = Field(alias="acceptedTerms")
     accepted_privacy: bool = Field(alias="acceptedPrivacy")
 
 
 class AssessmentSubmitRequest(BaseModel):
+    model_config = {"populate_by_name": True}
     experience_years: int = Field(alias="experienceYears", ge=0, le=50)
     market_knowledge: int = Field(alias="marketKnowledge", ge=1, le=5)
     risk_tolerance: int = Field(alias="riskTolerance", ge=1, le=5)
+
+
+class DashboardPerformanceQuery(BaseModel):
+    period: str = Field(default="30d")
 
 
 def _set_auth_cookies(response: Response, refresh_token: str, csrf_token: str) -> None:
@@ -519,3 +526,31 @@ def trader_portfolio(
         {"userId": current_user.id, "symbol": "VALE3", "qty": 4, "avgPrice": 58.0},
     ]
     return success_response(data={"positions": positions}, request_id=request_id)
+
+
+@router.get("/trader/dashboard/performance")
+def trader_dashboard_performance(
+    query: DashboardPerformanceQuery = Depends(),
+    current_user: User = Depends(require_roles("trader")),
+    _terms_ok: None = Depends(require_terms_accepted),
+    _assessment_ok: None = Depends(require_assessment_completed),
+    request_id: str = Depends(get_request_id),
+):
+    result = get_trader_dashboard_performance(user=current_user, period=query.period)
+    if result.get("error_code") == "INVALID_PERIOD":
+        raise AppException(
+            code="INVALID_PERIOD",
+            detail="Invalid period. Use one of: 7d, 30d, 90d, all",
+            status_code=400,
+        )
+    return success_response(
+        data={
+            "userId": result["user_id"],
+            "period": result["period"],
+            "portfolioVsCdi": result["portfolio_vs_cdi"],
+            "accuracyRate": result["accuracy_rate"],
+            "pnlAbsolute": result["pnl_absolute"],
+            "pnlPercent": result["pnl_percent"],
+        },
+        request_id=request_id,
+    )

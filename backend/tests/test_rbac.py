@@ -169,3 +169,54 @@ def test_pending_assessment_blocks_product_route(client):
     response = client.get("/api/v1/trader/portfolio", headers={"Authorization": f"Bearer {token}"})
     assert response.status_code == 403
     assert response.json()["error"]["code"] == "ASSESSMENT_REQUIRED"
+
+
+def test_dashboard_performance_returns_data_and_meta(client):
+    _reset_state()
+    token = _access_token(client, "trader-dashboard@example.com", "trader")
+    response = client.get(
+        "/api/v1/trader/dashboard/performance?period=30d",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["error"] is None
+    assert "meta" in body
+    assert body["data"]["period"] == "30d"
+    assert body["data"]["accuracyRate"] > 0
+    assert len(body["data"]["portfolioVsCdi"]) == 30
+
+
+def test_dashboard_performance_rejects_invalid_period(client):
+    _reset_state()
+    token = _access_token(client, "trader-dashboard-invalid@example.com", "trader")
+    response = client.get(
+        "/api/v1/trader/dashboard/performance?period=12d",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert response.status_code == 400
+    body = response.json()
+    assert body["error"]["code"] == "INVALID_PERIOD"
+    assert "meta" in body
+
+
+def test_dashboard_performance_varies_by_user(client):
+    _reset_state()
+    token_a = _access_token(client, "trader-a-dashboard@example.com", "trader")
+    token_b = _access_token(client, "trader-b-dashboard@example.com", "trader")
+
+    response_a = client.get(
+        "/api/v1/trader/dashboard/performance?period=30d",
+        headers={"Authorization": f"Bearer {token_a}"},
+    )
+    response_b = client.get(
+        "/api/v1/trader/dashboard/performance?period=30d",
+        headers={"Authorization": f"Bearer {token_b}"},
+    )
+    assert response_a.status_code == 200
+    assert response_b.status_code == 200
+    data_a = response_a.json()["data"]
+    data_b = response_b.json()["data"]
+    assert data_a["userId"] != data_b["userId"]
+    assert data_a["pnlAbsolute"] != data_b["pnlAbsolute"]
+    assert data_a["accuracyRate"] != data_b["accuracyRate"]

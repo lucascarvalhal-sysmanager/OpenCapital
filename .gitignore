@@ -37,6 +37,7 @@ coverage/
 htmlcov/
 .pytest_cache/
 .coverage
+dev.db
 backend/dev.db
 backend/privacy_exports/
 
