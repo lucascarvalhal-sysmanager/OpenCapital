@@ -18,6 +18,9 @@ export default function Home() {
             <Link href="/trader/history">Historico</Link>
           </Button>
           <Button asChild variant="outline" size="sm">
+            <Link href="/trader/agents">Agentes</Link>
+          </Button>
+          <Button asChild variant="outline" size="sm">
             <Link href="/trader/agents/live">Tempo Real</Link>
           </Button>
           <Button asChild variant="outline" size="sm">

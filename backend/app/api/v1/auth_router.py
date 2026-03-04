@@ -31,6 +31,7 @@ from app.services.auth_service import (
     submit_assessment,
 )
 from app.services.operations_service import export_operations_csv, list_operations
+from app.services.agents_service import list_agents
 from app.services.trader_progress_service import get_trader_progress
 
 router = APIRouter()
@@ -79,6 +80,15 @@ class TraderProgressResponse(BaseModel):
     next_rank_xp: int = Field(alias="nextRankXp")
     xp_to_next_rank: int = Field(alias="xpToNextRank")
     progress_percent: int = Field(alias="progressPercent")
+
+
+class AgentRegistryItemResponse(BaseModel):
+    id: int
+    name: str
+    description: str
+    status: str
+    action_label: str = Field(alias="actionLabel")
+    markets: list[str]
 
 
 def _parse_date_boundary(value: str | None, *, end_of_day: bool = False) -> datetime | None:
@@ -559,6 +569,18 @@ def support_ping(
     request_id: str = Depends(get_request_id),
 ):
     return success_response(data={"status": "ok", "area": "support"}, request_id=request_id)
+
+
+@router.get("/agents")
+def agents_registry(
+    _user: User = Depends(require_roles("trader")),
+    _terms_ok: None = Depends(require_terms_accepted),
+    _assessment_ok: None = Depends(require_assessment_completed),
+    request_id: str = Depends(get_request_id),
+    session: Session = Depends(get_session),
+):
+    items = [AgentRegistryItemResponse(**item).model_dump(by_alias=True) for item in list_agents(session=session)]
+    return success_response(data={"items": items}, request_id=request_id)
 
 
 @router.get("/trader/portfolio")
