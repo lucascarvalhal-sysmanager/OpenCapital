@@ -31,6 +31,7 @@ from app.services.auth_service import (
     submit_assessment,
 )
 from app.services.operations_service import export_operations_csv, list_operations
+from app.services.trader_progress_service import get_trader_progress
 
 router = APIRouter()
 
@@ -68,6 +69,16 @@ class TraderOperationsQuery(BaseModel):
     sort_order: str = Field(default="desc", alias="sortOrder")
     page: int = Field(default=1, ge=1)
     page_size: int = Field(default=20, ge=1, le=100, alias="pageSize")
+
+
+class TraderProgressResponse(BaseModel):
+    user_id: int = Field(alias="userId")
+    current_rank: str = Field(alias="currentRank")
+    xp_total: int = Field(alias="xpTotal")
+    next_rank: str | None = Field(default=None, alias="nextRank")
+    next_rank_xp: int = Field(alias="nextRankXp")
+    xp_to_next_rank: int = Field(alias="xpToNextRank")
+    progress_percent: int = Field(alias="progressPercent")
 
 
 def _parse_date_boundary(value: str | None, *, end_of_day: bool = False) -> datetime | None:
@@ -649,3 +660,24 @@ def trader_operations_export(
         },
         request_id=request_id,
     )
+
+
+@router.get("/trader/gamification/progress")
+def trader_gamification_progress(
+    current_user: User = Depends(require_roles("trader")),
+    _terms_ok: None = Depends(require_terms_accepted),
+    _assessment_ok: None = Depends(require_assessment_completed),
+    request_id: str = Depends(get_request_id),
+    session: Session = Depends(get_session),
+):
+    result = get_trader_progress(session=session, user=current_user)
+    response = TraderProgressResponse(
+        userId=result["user_id"],
+        currentRank=result["current_rank"],
+        xpTotal=result["xp_total"],
+        nextRank=result["next_rank"],
+        nextRankXp=result["next_rank_xp"],
+        xpToNextRank=result["xp_to_next_rank"],
+        progressPercent=result["progress_percent"],
+    )
+    return success_response(data=response.model_dump(by_alias=True), request_id=request_id)
