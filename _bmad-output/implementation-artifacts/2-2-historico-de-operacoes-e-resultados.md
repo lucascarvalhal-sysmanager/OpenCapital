@@ -1,6 +1,6 @@
 # Story 2.2: Historico de Operacoes e Resultados
 
-Status: review
+Status: done
 
 ## Story
 
