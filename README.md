@@ -97,6 +97,59 @@ alembic upgrade head
 DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5432/aifinance .venv/bin/pytest
 ```
 
+## Conectar no Cloud SQL a partir do macOS
+
+### Ferramentas GUI recomendadas para visualizar objetos do banco
+
+- DBeaver Community (gratuito)
+- TablePlus
+- pgAdmin 4
+- DataGrip
+
+Todas funcionam bem com PostgreSQL e podem conectar em `127.0.0.1:5432` quando o Cloud SQL Proxy estiver ativo.
+
+### Instalar Cloud SQL Proxy (macOS)
+
+```bash
+brew install cloud-sql-proxy
+cloud-sql-proxy --version
+```
+
+### Rodar Cloud SQL Proxy
+
+```bash
+cloud-sql-proxy pc-open-capital-dev:us-central1:developer --port 5432
+```
+
+Mantenha esse terminal aberto enquanto usar o banco remoto localmente.
+
+### Testar conexão no backend via proxy
+
+No `backend/.env`:
+
+```env
+DATABASE_URL=postgresql+psycopg://appuser:<SENHA_URL_ENCODED>@127.0.0.1:5432/postgres
+USE_FAKE_REDIS=true
+```
+
+Depois:
+
+```bash
+cd backend
+source venv/bin/activate
+alembic upgrade head
+pytest -q
+```
+
+### Configurar cliente GUI (exemplo)
+
+- Host: `127.0.0.1`
+- Port: `5432`
+- Database: `postgres` (ou o banco alvo)
+- User: `appuser`
+- Password: senha do `appuser`
+- SSL: desabilitado (o túnel seguro já é feito pelo proxy)
+
 ## Deploy
 
 Scripts de deploy em `infra/scripts/`:
@@ -160,4 +213,3 @@ Backend deploy usa:
 - `jwt-secret`
 - `hotmart-webhook-secret`
 - `hotmart-aes-key`
-
