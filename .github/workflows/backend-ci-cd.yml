@@ -56,6 +56,7 @@ jobs:
       SERVICE: ${{ vars.GCP_CLOUD_RUN_BACKEND_SERVICE_DEV }}
       INSTANCE_CONNECTION_NAME: ${{ vars.GCP_CLOUDSQL_INSTANCE_CONNECTION_NAME_DEV }}
       FRONTEND_URL: ${{ vars.GCP_FRONTEND_URL_DEV }}
+      COOKIE_DOMAIN: ${{ vars.GCP_COOKIE_DOMAIN_DEV }}
       RUNTIME_SA: ${{ vars.GCP_CLOUD_RUN_RUNTIME_SA_DEV }}
     steps:
       - uses: actions/checkout@v4
@@ -95,16 +96,17 @@ jobs:
 
       - name: Deploy backend to Cloud Run (DEV)
         run: |
+          EFFECTIVE_COOKIE_DOMAIN="${COOKIE_DOMAIN:-.us-central1.run.app}"
           gcloud run deploy "${SERVICE}" \
             --project "${PROJECT_ID}" \
             --region "${REGION}" \
             --platform managed \
             --image "${IMAGE_URI}" \
-            --port 8000 \
+            --port 8080 \
             --service-account "${RUNTIME_SA}" \
             --allow-unauthenticated \
             --add-cloudsql-instances "${INSTANCE_CONNECTION_NAME}" \
-            --set-env-vars "ENVIRONMENT=production,USE_FAKE_REDIS=true,FRONTEND_URL=${FRONTEND_URL}" \
+            --set-env-vars "ENVIRONMENT=production,USE_FAKE_REDIS=true,FRONTEND_URL=${FRONTEND_URL},COOKIE_DOMAIN=${EFFECTIVE_COOKIE_DOMAIN}" \
             --set-secrets "DATABASE_URL=database-url:latest,SECRET_KEY=jwt-secret:latest,HOTMART_WEBHOOK_SECRET=hotmart-webhook-secret:latest,HOTMART_DATA_ENCRYPTION_KEY=hotmart-aes-key:latest"
 
   deploy-prd:
@@ -124,6 +126,7 @@ jobs:
       SERVICE: ${{ vars.GCP_CLOUD_RUN_BACKEND_SERVICE_PRD }}
       INSTANCE_CONNECTION_NAME: ${{ vars.GCP_CLOUDSQL_INSTANCE_CONNECTION_NAME_PRD }}
       FRONTEND_URL: ${{ vars.GCP_FRONTEND_URL_PRD }}
+      COOKIE_DOMAIN: ${{ vars.GCP_COOKIE_DOMAIN_PRD }}
       RUNTIME_SA: ${{ vars.GCP_CLOUD_RUN_RUNTIME_SA_PRD }}
     steps:
       - uses: actions/checkout@v4
@@ -132,7 +135,7 @@ jobs:
         id: prd-check
         run: |
           missing=0
-          for key in PROJECT_ID REGION REPOSITORY IMAGE_NAME SERVICE INSTANCE_CONNECTION_NAME FRONTEND_URL RUNTIME_SA; do
+          for key in PROJECT_ID REGION REPOSITORY IMAGE_NAME SERVICE INSTANCE_CONNECTION_NAME FRONTEND_URL RUNTIME_SA COOKIE_DOMAIN; do
             if [ -z "${!key}" ]; then
               echo "PRD not ready: missing $key"
               missing=1
@@ -171,16 +174,17 @@ jobs:
       - name: Deploy backend to Cloud Run (PRD)
         if: steps.prd-check.outputs.missing == '0'
         run: |
+          EFFECTIVE_COOKIE_DOMAIN="${COOKIE_DOMAIN:-.us-central1.run.app}"
           gcloud run deploy "${SERVICE}" \
             --project "${PROJECT_ID}" \
             --region "${REGION}" \
             --platform managed \
             --image "${IMAGE_URI}" \
-            --port 8000 \
+            --port 8080 \
             --service-account "${RUNTIME_SA}" \
             --allow-unauthenticated \
             --add-cloudsql-instances "${INSTANCE_CONNECTION_NAME}" \
-            --set-env-vars "ENVIRONMENT=production,USE_FAKE_REDIS=true,FRONTEND_URL=${FRONTEND_URL}" \
+            --set-env-vars "ENVIRONMENT=production,USE_FAKE_REDIS=true,FRONTEND_URL=${FRONTEND_URL},COOKIE_DOMAIN=${EFFECTIVE_COOKIE_DOMAIN}" \
             --set-secrets "DATABASE_URL=database-url:latest,SECRET_KEY=jwt-secret:latest,HOTMART_WEBHOOK_SECRET=hotmart-webhook-secret:latest,HOTMART_DATA_ENCRYPTION_KEY=hotmart-aes-key:latest"
 
       - name: PRD skipped
