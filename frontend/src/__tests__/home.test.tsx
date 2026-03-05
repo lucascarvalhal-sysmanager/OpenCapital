@@ -13,15 +13,17 @@ function renderWithProviders(ui: React.ReactElement) {
 }
 
 describe("Home Page", () => {
-  it("renders the dashboard heading", () => {
+  it("renders the new student area header", () => {
     renderWithProviders(<Home />);
-    expect(screen.getByText("Dashboard")).toBeInTheDocument();
+    expect(screen.getByText("FinanceAI")).toBeInTheDocument();
+    expect(screen.getByText("Area do Aluno")).toBeInTheDocument();
   });
 
-  it("renders placeholder cards", () => {
+  it("renders ecosystem and journey sections", () => {
     renderWithProviders(<Home />);
-    expect(screen.getByText("Carteira")).toBeInTheDocument();
-    expect(screen.getByText("Performance")).toBeInTheDocument();
-    expect(screen.getByText("Agentes IA")).toBeInTheDocument();
+    expect(screen.getByText("Ecossistema de IAs")).toBeInTheDocument();
+    expect(screen.getByText("News IA")).toBeInTheDocument();
+    expect(screen.getByText("Chart IA")).toBeInTheDocument();
+    expect(screen.getByText("Missoes do dia")).toBeInTheDocument();
   });
 });
