@@ -71,7 +71,9 @@ export function AgentRegistry() {
                 </Button>
               ) : (
                 <Button asChild size="sm">
-                  <Link href="/trader/agents/live">{agent.actionLabel}</Link>
+                  <Link href={`/trader/agents/chat?agent=${encodeURIComponent(agent.name)}`}>
+                    {agent.actionLabel}
+                  </Link>
                 </Button>
               )}
             </article>

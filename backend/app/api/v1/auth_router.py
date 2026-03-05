@@ -15,6 +15,7 @@ from app.api.v1.deps import (
 from app.core.database import get_session
 from app.core.exceptions import AppException, UnauthorizedException
 from app.core.response import success_response
+from app.core.config import settings
 from app.models.user import User
 from app.services.auth_service import (
     accept_terms,
@@ -31,10 +32,24 @@ from app.services.auth_service import (
     submit_assessment,
 )
 from app.services.operations_service import export_operations_csv, list_operations
-from app.services.agents_service import list_agents
+from app.services.agents_service import get_agent_by_name, list_agents
+from app.services.agent_sessions_service import (
+    build_user_investor_state,
+    create_local_agent_session,
+    get_local_agent_session,
+    touch_local_agent_session,
+)
+import structlog
 from app.services.trader_progress_service import get_trader_progress
+from app.services.agent_engine_service import (
+    AgentEngineUnavailableError,
+    CircuitOpenError,
+    create_agent_session,
+    invoke_agent,
+)
 
 router = APIRouter()
+logger = structlog.get_logger()
 
 
 class LoginRequest(BaseModel):
@@ -89,6 +104,22 @@ class AgentRegistryItemResponse(BaseModel):
     status: str
     action_label: str = Field(alias="actionLabel")
     markets: list[str]
+
+
+class AgentInvokeRequest(BaseModel):
+    model_config = {"populate_by_name": True}
+    agent_name: str = Field(alias="agentName", min_length=2, max_length=120)
+    input_data: dict = Field(default_factory=dict, alias="inputData")
+    session_id: str | None = Field(default=None, alias="sessionId", max_length=128)
+
+
+class AgentStartSessionRequest(BaseModel):
+    model_config = {"populate_by_name": True}
+    agent_name: str = Field(alias="agentName", min_length=2, max_length=120)
+
+
+def _is_stream_query_endpoint(url: str | None) -> bool:
+    return bool(url and url.strip().endswith(":streamQuery"))
 
 
 def _parse_date_boundary(value: str | None, *, end_of_day: bool = False) -> datetime | None:
@@ -581,6 +612,195 @@ def agents_registry(
 ):
     items = [AgentRegistryItemResponse(**item).model_dump(by_alias=True) for item in list_agents(session=session)]
     return success_response(data={"items": items}, request_id=request_id)
+
+
+@router.post("/agents/invoke")
+async def invoke_agent_endpoint(
+    payload: AgentInvokeRequest,
+    current_user: User = Depends(require_roles("trader")),
+    _terms_ok: None = Depends(require_terms_accepted),
+    _assessment_ok: None = Depends(require_assessment_completed),
+    request_id: str = Depends(get_request_id),
+    session: Session = Depends(get_session),
+):
+    local_session = None
+    agent = get_agent_by_name(session=session, agent_name=payload.agent_name)
+    if agent is None:
+        raise AppException(
+            code="AGENT_NOT_FOUND",
+            detail="Agent not found",
+            status_code=404,
+        )
+    if agent.status != "active":
+        raise AppException(
+            code="AGENT_INACTIVE",
+            detail="Agent is not active",
+            status_code=409,
+        )
+    if not agent.engine_query_url:
+        return success_response(
+            data={
+                "agentName": payload.agent_name,
+                "status": "degraded",
+                "message": "Agente sem endpoint configurado.",
+            },
+            request_id=request_id,
+        )
+
+    try:
+        user_state = build_user_investor_state(user=current_user)
+        local_session = None
+        if payload.session_id:
+            local_session = get_local_agent_session(
+                session=session,
+                user_id=current_user.id,
+                agent_id=agent.id,
+                session_id=payload.session_id,
+            )
+            if local_session is None:
+                raise AppException(
+                    code="AGENT_SESSION_NOT_FOUND",
+                    detail="Agent session not found",
+                    status_code=404,
+                )
+        elif not _is_stream_query_endpoint(agent.engine_query_url):
+            created = await create_agent_session(
+                endpoint=agent.engine_query_url,
+                user_id=str(current_user.id),
+                state=user_state,
+                auth_token=settings.agent_engine_auth_token or None,
+            )
+            local_session = create_local_agent_session(
+                session=session,
+                user_id=current_user.id,
+                agent_id=agent.id,
+                session_id=created["sessionId"],
+                session_name=created["sessionName"],
+                state=user_state,
+            )
+
+        result = await invoke_agent(
+            agent_name=payload.agent_name,
+            payload=payload.input_data,
+            endpoint=agent.engine_query_url,
+            auth_token=settings.agent_engine_auth_token or None,
+            session_id=local_session.session_id if local_session else None,
+            user_id=str(current_user.id),
+            state=user_state,
+        )
+        if isinstance(result, dict):
+            result_code = result.get("code")
+            if isinstance(result_code, int) and result_code >= 400:
+                return success_response(
+                    data={
+                        "agentName": payload.agent_name,
+                        "sessionId": local_session.session_id if local_session else payload.session_id,
+                        "status": "degraded",
+                        "message": str(result.get("message") or "Erro retornado pelo agente."),
+                        "result": result,
+                    },
+                    request_id=request_id,
+                )
+        if local_session is not None:
+            touch_local_agent_session(session=session, row=local_session)
+        return success_response(
+            data={
+                "agentName": payload.agent_name,
+                "sessionId": local_session.session_id if local_session else payload.session_id,
+                "status": "success",
+                "result": result,
+            },
+            request_id=request_id,
+        )
+    except CircuitOpenError:
+        return success_response(
+            data={
+                "agentName": payload.agent_name,
+                "sessionId": local_session.session_id if local_session else payload.session_id,
+                "status": "degraded",
+                "message": "Agente temporariamente indisponivel. Tente novamente em instantes.",
+            },
+            request_id=request_id,
+        )
+    except AgentEngineUnavailableError:
+        return success_response(
+            data={
+                "agentName": payload.agent_name,
+                "sessionId": local_session.session_id if local_session else payload.session_id,
+                "status": "degraded",
+                "message": "Servico de agentes indisponivel no momento.",
+            },
+            request_id=request_id,
+        )
+
+
+@router.post("/agents/sessions")
+async def start_agent_session_endpoint(
+    payload: AgentStartSessionRequest,
+    current_user: User = Depends(require_roles("trader")),
+    _terms_ok: None = Depends(require_terms_accepted),
+    _assessment_ok: None = Depends(require_assessment_completed),
+    request_id: str = Depends(get_request_id),
+    session: Session = Depends(get_session),
+):
+    agent = get_agent_by_name(session=session, agent_name=payload.agent_name)
+    if agent is None:
+        raise AppException(
+            code="AGENT_NOT_FOUND",
+            detail="Agent not found",
+            status_code=404,
+        )
+    if agent.status != "active":
+        raise AppException(
+            code="AGENT_INACTIVE",
+            detail="Agent is not active",
+            status_code=409,
+        )
+    if not agent.engine_query_url:
+        raise AppException(
+            code="AGENT_ENDPOINT_NOT_CONFIGURED",
+            detail="Agent endpoint not configured",
+            status_code=409,
+        )
+
+    user_state = build_user_investor_state(user=current_user)
+    try:
+        remote_session = await create_agent_session(
+            endpoint=agent.engine_query_url,
+            user_id=str(current_user.id),
+            state=user_state,
+            auth_token=settings.agent_engine_auth_token or None,
+        )
+    except AgentEngineUnavailableError as exc:
+        raise AppException(
+            code="AGENT_ENGINE_UNAVAILABLE",
+            detail="Agent Engine unavailable to create session",
+            status_code=503,
+        ) from exc
+    local_session = create_local_agent_session(
+        session=session,
+        user_id=current_user.id,
+        agent_id=agent.id,
+        session_id=remote_session["sessionId"],
+        session_name=remote_session["sessionName"],
+        state=user_state,
+    )
+    logger.info(
+        "agent_session_created",
+        user_id=current_user.id,
+        agent_name=payload.agent_name,
+        session_id=local_session.session_id,
+        session_name=local_session.session_name,
+    )
+    return success_response(
+        data={
+            "agentName": payload.agent_name,
+            "sessionId": local_session.session_id,
+            "status": "created",
+            "state": user_state,
+        },
+        request_id=request_id,
+    )
 
 
 @router.get("/trader/portfolio")

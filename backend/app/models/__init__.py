@@ -1,4 +1,5 @@
 from app.models.agent import Agent
+from app.models.agent_session import AgentSession
 from app.models.lgpd_request import LgpdRequest
 from app.models.operation import Operation
 from app.models.refresh_token import RefreshToken

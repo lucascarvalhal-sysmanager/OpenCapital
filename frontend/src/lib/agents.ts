@@ -16,7 +16,29 @@ export type AgentsRegistryResponse = {
   items: AgentRegistryItem[];
 };
 
-async function withAuth<T>(endpoint: string): Promise<T> {
+export type AgentSessionStartResponse = {
+  agentName: string;
+  sessionId: string;
+  status: "created";
+  state: {
+    userName: string;
+    investmentProfile: string;
+    investmentMode: string;
+    experienceYears: number | null;
+    riskToleranceLevel: number | null;
+    marketKnowledge: number | null;
+  };
+};
+
+export type AgentInvokeResponse = {
+  agentName: string;
+  sessionId: string;
+  status: "success" | "degraded";
+  result?: unknown;
+  message?: string;
+};
+
+async function withAuth<T>(endpoint: string, options?: { method?: "GET" | "POST"; body?: unknown }): Promise<T> {
   let accessToken = getAccessToken();
   if (!accessToken) {
     const csrfToken = document.cookie
@@ -35,7 +57,8 @@ async function withAuth<T>(endpoint: string): Promise<T> {
       error?: { code: string; detail: string } | null;
       meta: { timestamp: string; requestId: string };
     }>(endpoint, {
-      method: "GET",
+      method: options?.method ?? "GET",
+      body: options?.body ? JSON.stringify(options.body) : undefined,
       authToken: accessToken,
     });
     return response.data;
@@ -53,7 +76,8 @@ async function withAuth<T>(endpoint: string): Promise<T> {
       error?: { code: string; detail: string } | null;
       meta: { timestamp: string; requestId: string };
     }>(endpoint, {
-      method: "GET",
+      method: options?.method ?? "GET",
+      body: options?.body ? JSON.stringify(options.body) : undefined,
       authToken: refreshed,
     });
     return retry.data;
@@ -62,4 +86,26 @@ async function withAuth<T>(endpoint: string): Promise<T> {
 
 export async function getAgentsRegistry(): Promise<AgentsRegistryResponse> {
   return withAuth<AgentsRegistryResponse>("/api/v1/agents");
+}
+
+export async function startAgentSession(agentName: string): Promise<AgentSessionStartResponse> {
+  return withAuth<AgentSessionStartResponse>("/api/v1/agents/sessions", {
+    method: "POST",
+    body: { agentName },
+  });
+}
+
+export async function invokeAgentMessage(params: {
+  agentName: string;
+  sessionId?: string;
+  message: string;
+}): Promise<AgentInvokeResponse> {
+  return withAuth<AgentInvokeResponse>("/api/v1/agents/invoke", {
+    method: "POST",
+    body: {
+      agentName: params.agentName,
+      sessionId: params.sessionId,
+      inputData: { input: { message: params.message } },
+    },
+  });
 }

@@ -27,6 +27,7 @@ class Settings(BaseSettings):
 
     # Agent Engine
     agent_engine_url: str = "http://localhost:8080"
+    agent_engine_auth_token: str = ""
 
     # Hotmart webhook
     hotmart_webhook_secret: str = "test-webhook-secret"

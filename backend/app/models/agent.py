@@ -17,6 +17,7 @@ class Agent(SQLModel, table=True):
     status: str = Field(default="active", max_length=16, index=True)
     action_label: str = Field(default="Abrir agente", max_length=120)
     markets: str = Field(default="b3,indice,cripto", max_length=120)
+    engine_query_url: str | None = Field(default=None, max_length=500)
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(
         default_factory=lambda: datetime.now(timezone.utc),

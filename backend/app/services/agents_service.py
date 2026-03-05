@@ -16,3 +16,8 @@ def list_agents(*, session: Session) -> list[dict]:
         }
         for row in rows
     ]
+
+
+def get_agent_by_name(*, session: Session, agent_name: str) -> Agent | None:
+    statement = select(Agent).where(Agent.name == agent_name)
+    return session.exec(statement).first()

@@ -123,6 +123,33 @@ cloud-sql-proxy pc-open-capital-dev:us-central1:developer --port 5432
 
 Mantenha esse terminal aberto enquanto usar o banco remoto localmente.
 
+### Troubleshooting rapido: `invalid_grant` / `invalid_rapt`
+
+Se o proxy iniciar e logo fechar com erro parecido com:
+
+`auth: "invalid_grant" "reauth related error (invalid_rapt)"`
+
+refaca o login do ADC (Application Default Credentials):
+
+```bash
+gcloud auth application-default revoke
+gcloud auth application-default login
+gcloud auth login
+gcloud config set project pc-open-capital-dev
+```
+
+Valide o token ADC:
+
+```bash
+gcloud auth application-default print-access-token
+```
+
+Suba novamente o proxy (opcional com debug):
+
+```bash
+cloud-sql-proxy --debug-logs pc-open-capital-dev:us-central1:developer --port 5432
+```
+
 ### Testar conexão no backend via proxy
 
 No `backend/.env`:

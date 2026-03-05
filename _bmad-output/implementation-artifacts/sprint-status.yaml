@@ -62,8 +62,8 @@ development_status:
   # Epic 3: Ecossistema de Agentes de IA
   epic-3: in-progress
   3-1-registry-de-agentes-e-pagina-do-ecossistema: review
-  3-2-integracao-com-google-agent-engine-e-comunicacao-base: backlog
-  3-3-agente-de-analise-tecnica: backlog
+  3-2-integracao-com-google-agent-engine-e-comunicacao-base: review
+  3-3-agente-de-analise-tecnica: review
   3-4-agente-de-fluxo-de-ordens-e-volume: backlog
   3-5-agente-de-padroes-historicos-e-probabilidades: backlog
   3-6-agente-de-execucao-inteligente: backlog

@@ -48,7 +48,7 @@ describe("agent registry", () => {
       expect(screen.getByRole("article", { name: "Agente B" })).toBeInTheDocument();
       expect(screen.getByRole("link", { name: "Analisar ativo" })).toHaveAttribute(
         "href",
-        "/trader/agents/live"
+        "/trader/agents/chat?agent=Agente%20A"
       );
       expect(screen.getByRole("button", { name: "Em breve" })).toBeDisabled();
     });
