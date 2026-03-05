@@ -37,7 +37,12 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# CORS
+# Custom middleware
+app.add_middleware(ErrorHandlerMiddleware)
+app.add_middleware(RequestIdMiddleware)
+
+# CORS deve ser o middleware mais externo para anexar headers
+# inclusive em respostas de erro (401/403/500).
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[settings.frontend_url],
@@ -45,10 +50,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-# Custom middleware (order matters: first added = outermost)
-app.add_middleware(ErrorHandlerMiddleware)
-app.add_middleware(RequestIdMiddleware)
 
 # Routers
 app.include_router(health_router, prefix="/api/v1")
