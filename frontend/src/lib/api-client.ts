@@ -31,7 +31,7 @@ export function toCamelCase(obj: JsonValue): JsonValue {
   return transformKeys(obj, camelCase);
 }
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+const API_BASE_URL = "";
 
 export class ApiClientError extends Error {
   status: number;

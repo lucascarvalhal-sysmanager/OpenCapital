@@ -135,7 +135,7 @@ jobs:
         id: prd-check
         run: |
           missing=0
-          for key in PROJECT_ID REGION REPOSITORY IMAGE_NAME SERVICE INSTANCE_CONNECTION_NAME FRONTEND_URL RUNTIME_SA COOKIE_DOMAIN; do
+          for key in PROJECT_ID REGION REPOSITORY IMAGE_NAME SERVICE INSTANCE_CONNECTION_NAME FRONTEND_URL RUNTIME_SA; do
             if [ -z "${!key}" ]; then
               echo "PRD not ready: missing $key"
               missing=1
