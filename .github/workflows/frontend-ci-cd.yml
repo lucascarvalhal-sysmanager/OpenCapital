@@ -58,6 +58,10 @@ jobs:
               exit 1
             fi
           done
+          if [ "${API_URL}" = "TBD" ] || [ "${API_URL}" = "http://localhost:8000" ] || [ "${API_URL}" = "http://127.0.0.1:8000" ]; then
+            echo "Invalid DEV API_URL: ${API_URL}"
+            exit 1
+          fi
 
       - id: auth
         name: Authenticate to Google Cloud
@@ -93,6 +97,7 @@ jobs:
             --region "${REGION}" \
             --platform managed \
             --image "${IMAGE_URI}" \
+            --set-env-vars "NEXT_PUBLIC_API_URL=${API_URL},API_BASE_URL=${API_URL}" \
             --allow-unauthenticated
 
   deploy-prd:
@@ -124,6 +129,10 @@ jobs:
               missing=1
             fi
           done
+          if [ "${missing}" = "0" ] && [ "${API_URL}" = "TBD" ]; then
+            echo "PRD not ready: API_URL is TBD"
+            missing=1
+          fi
           echo "missing=${missing}" >> "$GITHUB_OUTPUT"
 
       - id: auth
@@ -165,6 +174,7 @@ jobs:
             --region "${REGION}" \
             --platform managed \
             --image "${IMAGE_URI}" \
+            --set-env-vars "NEXT_PUBLIC_API_URL=${API_URL},API_BASE_URL=${API_URL}" \
             --allow-unauthenticated
 
       - name: PRD skipped
