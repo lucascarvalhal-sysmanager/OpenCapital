@@ -133,12 +133,15 @@ def _parse_date_boundary(value: str | None, *, end_of_day: bool = False) -> date
 def _set_auth_cookies(
     response: Response, refresh_token: str, csrf_token: str, ws_access_token: str
 ) -> None:
+    cookie_domain = settings.cookie_domain.strip() or None
+    secure_cookie = settings.environment == "production"
     response.set_cookie(
         key="refresh_token",
         value=refresh_token,
         httponly=True,
         samesite="lax",
-        secure=False,
+        secure=secure_cookie,
+        domain=cookie_domain,
         max_age=7 * 24 * 60 * 60,
     )
     response.set_cookie(
@@ -146,7 +149,8 @@ def _set_auth_cookies(
         value=csrf_token,
         httponly=False,
         samesite="lax",
-        secure=False,
+        secure=secure_cookie,
+        domain=cookie_domain,
         max_age=7 * 24 * 60 * 60,
     )
     response.set_cookie(
@@ -154,7 +158,8 @@ def _set_auth_cookies(
         value=ws_access_token,
         httponly=True,
         samesite="lax",
-        secure=False,
+        secure=secure_cookie,
+        domain=cookie_domain,
         max_age=7 * 24 * 60 * 60,
     )
 
@@ -256,9 +261,10 @@ def logout(
         raise UnauthorizedException("Refresh token required")
 
     revoke_refresh_token(session, refresh_token=refresh_token, request_id=request_id)
-    response.delete_cookie("refresh_token")
-    response.delete_cookie("csrf_token")
-    response.delete_cookie("ws_access_token")
+    cookie_domain = settings.cookie_domain.strip() or None
+    response.delete_cookie("refresh_token", domain=cookie_domain)
+    response.delete_cookie("csrf_token", domain=cookie_domain)
+    response.delete_cookie("ws_access_token", domain=cookie_domain)
     return success_response(data={"status": "logged_out"}, request_id=request_id)
 
 

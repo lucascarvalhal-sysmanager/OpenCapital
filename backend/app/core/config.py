@@ -24,6 +24,7 @@ class Settings(BaseSettings):
 
     # CORS
     frontend_url: str = "http://localhost:3000"
+    cookie_domain: str = ""
 
     # Agent Engine
     agent_engine_url: str = "http://localhost:8080"
@@ -58,6 +59,8 @@ class Settings(BaseSettings):
                 raise ValueError("HOTMART_WEBHOOK_SECRET must be changed in production")
             if self.hotmart_data_encryption_key == _DEV_HOTMART_AES256_KEY:
                 raise ValueError("HOTMART_DATA_ENCRYPTION_KEY must be set in production")
+            if not self.cookie_domain:
+                raise ValueError("COOKIE_DOMAIN must be set in production")
         elif not self.secret_key:
             self.secret_key = _DEV_SECRET_KEY
         return self
