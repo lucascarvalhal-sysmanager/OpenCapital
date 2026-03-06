@@ -126,9 +126,7 @@ Formato padrao de erro:
 
 ## Deploy
 
-Scripts existentes:
+Deploy realizado exclusivamente via pipelines do GitHub Actions:
 
-```bash
-./infra/scripts/deploy-frontend.sh
-./infra/scripts/deploy-backend.sh
-```
+- `.github/workflows/frontend-ci-cd.yml`
+- `.github/workflows/backend-ci-cd.yml`

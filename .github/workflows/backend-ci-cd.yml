@@ -9,7 +9,6 @@ on:
       - 'firebase/storage.rules'
       - 'firebase/firebase.json'
       - 'infra/cloud-run/backend-service.yaml'
-      - 'infra/scripts/deploy-backend.sh'
       - '.github/workflows/backend-ci-cd.yml'
   pull_request:
     branches: [dev, main]
@@ -166,10 +165,12 @@ jobs:
               exit 1
             fi
           done
-          if [ "${FRONTEND_URL}" = "TBD" ]; then
-            echo "Invalid PRD FRONTEND_URL: ${FRONTEND_URL}"
-            exit 1
-          fi
+          case "${FRONTEND_URL}" in
+            TBD|http://localhost:3000|http://127.0.0.1:3000)
+              echo "Invalid PRD FRONTEND_URL: ${FRONTEND_URL}"
+              exit 1
+              ;;
+          esac
 
       - id: auth
         name: Authenticate to Google Cloud

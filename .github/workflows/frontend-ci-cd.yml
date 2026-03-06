@@ -6,7 +6,6 @@ on:
     paths:
       - 'frontend/**'
       - 'infra/cloud-run/frontend-service.yaml'
-      - 'infra/scripts/deploy-frontend.sh'
       - '.github/workflows/frontend-ci-cd.yml'
   pull_request:
     branches: [dev, main]
@@ -141,10 +140,12 @@ jobs:
               exit 1
             fi
           done
-          if [ "${API_URL}" = "TBD" ]; then
-            echo "Invalid PRD API_URL: ${API_URL}"
-            exit 1
-          fi
+          case "${API_URL}" in
+            TBD|http://localhost:8000|http://127.0.0.1:8000)
+              echo "Invalid PRD API_URL: ${API_URL}"
+              exit 1
+              ;;
+          esac
 
       - id: auth
         name: Authenticate to Google Cloud
