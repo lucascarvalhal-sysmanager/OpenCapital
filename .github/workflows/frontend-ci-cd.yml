@@ -51,12 +51,13 @@ jobs:
       IMAGE_NAME: ${{ vars.GCP_FRONTEND_IMAGE_NAME }}
       SERVICE: ${{ vars.GCP_CLOUD_RUN_FRONTEND_SERVICE_DEV }}
       API_URL: ${{ vars.GCP_BACKEND_URL_DEV }}
+      RUNTIME_SA: ${{ vars.GCP_CLOUD_RUN_FRONTEND_RUNTIME_SA }}
     steps:
       - uses: actions/checkout@v4
 
       - name: Validate required DEV variables
         run: |
-          for key in PROJECT_ID REGION REPOSITORY IMAGE_NAME SERVICE API_URL; do
+          for key in PROJECT_ID REGION REPOSITORY IMAGE_NAME SERVICE API_URL RUNTIME_SA; do
             if [ -z "${!key}" ]; then
               echo "Missing required GitHub variable for DEV: $key"
               exit 1
@@ -106,6 +107,7 @@ jobs:
           image: ${{ env.IMAGE_URI }}
           flags: >-
             --allow-unauthenticated
+            --service-account=${{ env.RUNTIME_SA }}
             --set-env-vars=NEXT_PUBLIC_API_URL=${{ env.API_URL }},API_BASE_URL=${{ env.API_URL }}
 
       - name: Smoke check frontend
@@ -127,12 +129,13 @@ jobs:
       IMAGE_NAME: ${{ vars.GCP_FRONTEND_IMAGE_NAME }}
       SERVICE: ${{ vars.GCP_CLOUD_RUN_FRONTEND_SERVICE_PRD }}
       API_URL: ${{ vars.GCP_BACKEND_URL_PRD }}
+      RUNTIME_SA: ${{ vars.GCP_CLOUD_RUN_FRONTEND_RUNTIME_SA }}
     steps:
       - uses: actions/checkout@v4
 
       - name: Validate required PRD variables
         run: |
-          for key in PROJECT_ID REGION REPOSITORY IMAGE_NAME SERVICE API_URL; do
+          for key in PROJECT_ID REGION REPOSITORY IMAGE_NAME SERVICE API_URL RUNTIME_SA; do
             if [ -z "${!key}" ]; then
               echo "Missing required GitHub variable for PRD: $key"
               exit 1
@@ -180,6 +183,7 @@ jobs:
           image: ${{ env.IMAGE_URI }}
           flags: >-
             --allow-unauthenticated
+            --service-account=${{ env.RUNTIME_SA }}
             --set-env-vars=NEXT_PUBLIC_API_URL=${{ env.API_URL }},API_BASE_URL=${{ env.API_URL }}
 
       - name: Smoke check frontend

@@ -38,6 +38,7 @@ require_env REPOSITORY
 require_env IMAGE_NAME
 require_env SERVICE
 require_env API_URL
+require_env RUNTIME_SA
 
 case "$API_URL" in
   TBD|http://localhost:8000|http://127.0.0.1:8000)
@@ -69,6 +70,7 @@ run gcloud run deploy "${SERVICE}" \
   --platform managed \
   --image "${IMAGE_URI}" \
   --allow-unauthenticated \
+  --service-account "${RUNTIME_SA}" \
   --set-env-vars "NEXT_PUBLIC_API_URL=${API_URL},API_BASE_URL=${API_URL}"
 
 if [[ "$DRY_RUN" == "false" ]]; then
