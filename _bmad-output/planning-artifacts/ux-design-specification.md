@@ -2,6 +2,10 @@
 stepsCompleted: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
 status: complete
 inputDocuments: [product-brief-ai-finance-app-2026-03-02.md, prd.md]
+lastEdited: '2026-03-05'
+editHistory:
+  - date: '2026-03-05'
+    changes: 'Removidas referências a modos autônomo/guiado (Phase 2 no PRD). Educação ajustada: Capital School → Educação com Panda Video (vídeos gravados) + Zoom (aulas ao vivo) + biblioteca de materiais, alinhado com PRD.'
 ---
 
 # UX Design Specification ai-finance-app
@@ -17,7 +21,7 @@ inputDocuments: [product-brief-ai-finance-app-2026-03-02.md, prd.md]
 
 ### Project Vision
 
-O ai-finance-app é uma plataforma web SaaS B2C que transforma a experiência de investir no mercado financeiro brasileiro. Através de agentes de IA especializados, a plataforma assume a complexidade operacional — análise técnica, leitura de fluxo, gestão de risco — permitindo que o usuário evolua de "trader estressado" para "investidor tranquilo". O produto opera em dois modos (autônomo e guiado), com aprendizado individual adaptativo, educação integrada e gamificação.
+O ai-finance-app é uma plataforma web SaaS B2C que transforma a experiência de investir no mercado financeiro brasileiro. Através de agentes de IA especializados, a plataforma assume a complexidade operacional — análise técnica, leitura de fluxo, gestão de risco — permitindo que o usuário evolua de "trader estressado" para "investidor tranquilo". O produto oferece aprendizado individual adaptativo, educação integrada (vídeos gravados via Panda Video, aulas ao vivo via Zoom, biblioteca de materiais) e gamificação.
 
 Do ponto de vista de UX, o desafio central é: tornar inteligência artificial sofisticada acessível para qualquer pessoa, independente do nível técnico, em um contexto onde dinheiro real está em jogo e emoções são intensas. A experiência deve transmitir controle, tranquilidade, empolgação e profissionalismo.
 
@@ -25,8 +29,8 @@ Do ponto de vista de UX, o desafio central é: tornar inteligência artificial s
 
 **Perfis primários (traders):**
 
-- **Lucas (Iniciante):** Nunca operou na bolsa. Nível técnico variável (de jovens digitais a pessoas com dificuldade tecnológica). Precisa de simplicidade extrema, modo autônomo e educação integrada. Usa principalmente mobile para acompanhar e desktop quando quer explorar.
-- **Carla (Frustrada):** Já perdeu dinheiro. Conhece o básico do mercado. Precisa recuperar confiança com modo guiado e identificação de seus padrões de erro. Experiência híbrida desktop/mobile.
+- **Lucas (Iniciante):** Nunca operou na bolsa. Nível técnico variável (de jovens digitais a pessoas com dificuldade tecnológica). Precisa de simplicidade extrema e educação integrada. Usa principalmente mobile para acompanhar e desktop quando quer explorar.
+- **Carla (Frustrada):** Já perdeu dinheiro. Conhece o básico do mercado. Precisa recuperar confiança com identificação de seus padrões de erro. Experiência híbrida desktop/mobile.
 - **Rafael (Inconsistente):** Sabe operar mas sem consistência. Precisa de gestão de risco adaptativa e estatísticas personalizadas. Mais orientado a desktop para análise profunda.
 
 **Perfis operacionais:**
@@ -40,7 +44,7 @@ Do ponto de vista de UX, o desafio central é: tornar inteligência artificial s
 
 1. **Design adaptativo por nível:** Interface que não intimida iniciantes nem subestima traders experientes. O assessment inicial configura o ambiente, mas a experiência deve ser fluida para qualquer perfil.
 2. **Experiência híbrida desktop/mobile:** Coerência visual e funcional entre dispositivos, com mobile otimizado para acompanhamento rápido e desktop para operação completa.
-3. **Simplicidade na complexidade:** 5 agentes de IA, 2 modos de operação, gamificação, educação — tudo deve parecer um ecossistema coeso, não uma coleção de funcionalidades. Informação progressiva, não sobrecarga.
+3. **Simplicidade na complexidade:** Agentes de IA, gamificação, educação — tudo deve parecer um ecossistema coeso, não uma coleção de funcionalidades. Informação progressiva, não sobrecarga.
 4. **Equilíbrio emocional em contexto financeiro:** Transmitir controle e tranquilidade com dinheiro real em jogo. Celebrar resultados positivos sem parecer cassino. Comunicar perdas com transparência sem gerar pânico.
 
 ### Design Opportunities
@@ -141,7 +145,7 @@ A fusão dessas duas percepções é o diferencial emocional: um produto que sur
 | Confiança | Dados transparentes, logs acessíveis, linguagem técnica-mas-acessível, indicadores de acertividade visíveis |
 | Tranquilidade | Paleta sóbria, espaçamento generoso, informação progressiva sem sobrecarga |
 | Empolgação (dinheiro entrando) | Animações de celebração no resultado positivo — momento "wow" principal. Efeito visual diferenciado quando lucro é registrado |
-| Controle | Dashboard como tela inicial, status dos agentes sempre visível, modo de operação claro |
+| Controle | Dashboard como tela inicial, status dos agentes sempre visível, nível do trader claro |
 | Pertencimento | Leaderboard visível, rank com progressão, streaks diários, missões compartilhadas |
 | Calma em perdas | Linguagem neutra e contextualizada ("resultado do dia: -0.3%, dentro do esperado"), sem cores alarmantes |
 | Profissionalismo | Tipografia limpa, grid consistente, tom institucional, sem excessos visuais |
@@ -178,7 +182,7 @@ A fusão dessas duas percepções é o diferencial emocional: um produto que sur
 - Dashboard adaptativo por nível do usuário
 - Gamificação leve integrada (missões, recompensas, tasks)
 - Disponibilidade e performance 24/7
-- **Lição para o ai-finance-app:** Referência de hub com múltiplas funcionalidades e adaptação por nível — valida a abordagem de modos autônomo/guiado
+- **Lição para o ai-finance-app:** Referência de hub com múltiplas funcionalidades e adaptação por nível
 
 **XP/Rico — Plataforma de Investimentos BR**
 - Educação integrada diretamente à plataforma de investimentos
@@ -198,7 +202,7 @@ A fusão dessas duas percepções é o diferencial emocional: um produto que sur
 
 **Padrões de Navegação:**
 - **Hub unificado (Binance):** Múltiplas funcionalidades acessíveis de um dashboard central → aplica-se aos três pólos (agentes, dashboard, educação)
-- **Modo simples/avançado (Binance):** Duas experiências na mesma plataforma → aplica-se diretamente aos modos autônomo/guiado e adaptação por nível
+- **Modo simples/avançado (Binance):** Duas experiências na mesma plataforma → aplica-se à adaptação por nível do assessment
 
 **Padrões de Interação:**
 - **Feedback imediato (iFood/Uber):** Cada ação gera resposta visual instantânea → crítico para interação com agentes de IA (indicador de progresso, resposta parcial)
@@ -227,9 +231,9 @@ A fusão dessas duas percepções é o diferencial emocional: um produto que sur
 - Status em tempo real dos agentes sempre visível (Uber)
 
 **Adaptar para o contexto:**
-- Modo simples/avançado da Binance → adaptar como modos autônomo/guiado com experiência visual diferenciada por nível do assessment
+- Modo simples/avançado da Binance → adaptar como experiência visual diferenciada por nível do assessment
 - Gamificação da Binance → adaptar com XP, ranks e missões integrados ao contexto financeiro/educacional, sem invasividade
-- Educação da XP/Rico → adaptar com conteúdo contextual vinculado às ações dos agentes, não apenas biblioteca separada
+- Educação da XP/Rico → adaptar com vídeos gravados (Panda Video) + aulas ao vivo (Zoom) + biblioteca de materiais, organizados por nível e categoria
 
 **Evitar completamente:**
 - Interfaces que travam ou não respondem — performance como prioridade de engenharia desde o dia 1
@@ -282,7 +286,7 @@ shadcn/ui é uma coleção de componentes reutilizáveis construídos com Radix 
 - Dashboard de performance financeira (gráficos, KPIs, comparativo CDI)
 - Interface de chat/interação com agentes
 - Cards de gamificação (XP, rank, streak, missões)
-- Grade de aulas e player de vídeo embeddado
+- Grade de aulas ao vivo (Zoom) e player de vídeo gravado (Panda Video embed)
 - Formulário de input operacional (Nelogica)
 
 **Temas:**
@@ -513,7 +517,7 @@ Coluna esquerda (~65%):
   - Lista de capabilities (bullet points)
   - CTA de ação principal (link)
   - Badge de status (ATIVO)
-- Seção "EDUCAÇÃO" com card da Capital School (aulas ao vivo, link direto)
+- Seção "EDUCAÇÃO" com cards de aulas ao vivo (Zoom) e vídeos gravados (Panda Video)
 
 Coluna direita (~35%) — "SUA JORNADA":
 - Rank atual com barra de progressão (Trader → Analista) + XP total
@@ -525,7 +529,7 @@ Coluna direita (~35%) — "SUA JORNADA":
 - Missões do Dia com checklist, progresso (ex: 1/4) e XP por missão
   - Missões concluídas com strikethrough visual
 
-**Tela de Educação — Capital School:**
+**Tela de Educação:**
 - Tabs de navegação: Início | Cursos | Gravações
 - Card de aula ao vivo em destaque:
   - Badge "AO VIVO AGORA" (vermelho) + categoria (TRADING)
@@ -573,7 +577,7 @@ Coluna direita (~35%) — "SUA JORNADA":
 1. **Layout 2 colunas (conteúdo + jornada):** Separa claramente o valor operacional (agentes, educação) da progressão pessoal (gamificação, ranking). O trader vê o que pode fazer à esquerda e como está evoluindo à direita.
 2. **Cards de agentes como unidade principal:** Cada agente é um "produto" com identidade própria. O grid de cards permite escalar (adicionar novos agentes) sem redesign.
 3. **Gamificação sempre visível:** Sidebar fixa com XP, rank, streak, missões e leaderboard garante que o engajamento está sempre presente sem ser invasivo.
-4. **Educação integrada mas separada:** Capital School tem sua própria seção com tabs, mantendo o conteúdo educacional organizado sem poluir o dashboard principal de agentes.
+4. **Educação integrada mas separada:** Educação (aulas ao vivo via Zoom, vídeos gravados via Panda Video, biblioteca de materiais) tem sua própria seção com tabs, mantendo o conteúdo organizado sem poluir o dashboard principal de agentes.
 5. **Dark theme:** Alinhado com plataformas financeiras (TradingView, Binance) e preferência do segmento. Transmite sofisticação e profissionalismo tech.
 6. **Sem sidebar de navegação lateral:** Layout mais limpo, conteúdo aproveitando largura máxima. Navegação via contexto (tabs, links nos cards).
 
@@ -605,9 +609,9 @@ flowchart TD
     G -->|Recusa| G1[Não pode prosseguir — exibe explicação]
     H --> I[Quiz: 3-5 perguntas sobre experiência]
     I --> J{Classificação}
-    J -->|Iniciante| K[Configura Modo Autônomo como padrão]
-    J -->|Intermediário| L[Configura Modo Guiado como padrão]
-    J -->|Avançado| M[Configura Modo Guiado com opções avançadas]
+    J -->|Iniciante| K[Configura nível iniciante — conteúdo simplificado]
+    J -->|Intermediário| L[Configura nível intermediário — conteúdo padrão]
+    J -->|Avançado| M[Configura nível avançado — conteúdo completo]
     K --> N[Dashboard Principal — primeira vez]
     L --> N
     M --> N
@@ -623,18 +627,18 @@ flowchart TD
   - Qual seu objetivo principal? (Aprender / Recuperar confiança / Consistência)
   - Quanto tempo opera por dia? (Não opero / < 1h / 1-4h / > 4h)
   - Resultados últimos 6 meses? (Nunca operei / Prejuízo / Empate / Lucro)
-- **Configuração automática:** Modo de operação, nível de conteúdo educacional e complexidade das análises dos agentes ajustados pelo resultado.
+- **Configuração automática:** Nível de conteúdo educacional e complexidade das análises dos agentes ajustados pelo resultado.
 - **Máximo 4 telas** do primeiro acesso ao dashboard: senha → termos → assessment → dashboard.
 
-### Jornada 2: Lucas — Iniciante no Modo Autônomo
+### Jornada 2: Lucas — Iniciante
 
-**Trigger:** Pós-onboarding, classificado como iniciante, modo autônomo ativo
+**Trigger:** Pós-onboarding, classificado como iniciante
 
 ```mermaid
 flowchart TD
     A[Abre dashboard] --> B[Resumo narrativo do dia]
     B --> C{Primeira vez?}
-    C -->|Sim| D[Mensagem de boas-vindas + explicação do modo autônomo]
+    C -->|Sim| D[Mensagem de boas-vindas + explicação da plataforma]
     C -->|Não| E[Resumo: operações dos agentes + resultado]
     D --> F[Ecossistema de IAs — cards dos agentes]
     E --> F
@@ -643,7 +647,7 @@ flowchart TD
     H --> I{Modo de interação}
     I -->|Proativo| J[Seleciona ativo → recebe análise automática]
     I -->|Conversacional| K[Faz pergunta → resposta streaming]
-    G -->|Ver educação| L[Capital School — aulas ao vivo / gravações]
+    G -->|Ver educação| L[Educação — aulas ao vivo Zoom / vídeos gravados Panda Video]
     G -->|Ver jornada| M[Sidebar: XP, rank, missões, leaderboard]
     G -->|Completar missão| N[Ação da missão → XP creditado → animação]
     J --> O[Card de insight com probabilidade + recomendação]
@@ -656,12 +660,12 @@ flowchart TD
 **Pontos críticos:**
 - Dashboard carrega < 3s com resumo narrativo pronto
 - Primeiro contato com agente deve ser em 1 clique a partir do dashboard
-- Modo autônomo: trader observa, agentes operam — dados via input do operador
+- Trader observa resultados, agentes operam — dados via input do operador
 - Educação sempre acessível mas não imposta
 
-### Jornada 3: Carla — Frustrada no Modo Guiado
+### Jornada 3: Carla — Intermediária
 
-**Trigger:** Pós-onboarding, classificada como intermediária, modo guiado ativo
+**Trigger:** Pós-onboarding, classificada como intermediária
 
 ```mermaid
 flowchart TD
@@ -776,7 +780,7 @@ flowchart TD
 - Sidebar de jornada sempre visível — contexto de progressão constante
 
 **Padrões de Decisão:**
-- Modo guiado apresenta recomendação com dados (probabilidade, entrada, alvo, stop) — trader decide se aceita
+- Agentes apresentam recomendação com dados (probabilidade, entrada, alvo, stop) — trader decide se aceita
 - Ajustes de risco são sugeridos, nunca forçados — trader mantém sensação de controle
 - Assessment classifica automaticamente, trader pode reclassificar manualmente depois
 
@@ -809,7 +813,7 @@ flowchart TD
 | Badge | Status (ATIVO/INATIVO), categorias (Trading, Macro, Cripto), AO VIVO |
 | Avatar | Foto do usuário, ícones de rank no leaderboard |
 | Progress | Barra de XP, progresso de missões e desafios |
-| Tabs | Navegação Capital School (Início/Cursos/Gravações), seções do admin |
+| Tabs | Navegação Educação (Início/Cursos/Gravações), seções do admin |
 | Dialog | Confirmações, termos de uso, modais de ação |
 | Form / Input | Assessment, formulário do operador, CRUD admin |
 | Table | Leaderboard, lista de usuários, histórico de operações |
@@ -885,8 +889,8 @@ Todos os componentes específicos do domínio (fintech + IA + gamificação) pre
 
 #### TradeRecommendation
 
-**Purpose:** Card de recomendação de trade ativa no modo guiado.
-**Usage:** Dashboard (modo guiado) e página do agente de execução.
+**Purpose:** Card de recomendação de trade ativa gerada pelos agentes.
+**Usage:** Dashboard e página do agente de execução.
 **Anatomy:**
 - Ativo recomendado (ticker + nome)
 - Dados: preço de entrada, stop loss, alvo, probabilidade histórica
@@ -931,18 +935,17 @@ Todos os componentes específicos do domínio (fintech + IA + gamificação) pre
 **States:** Carregando (skeleton), com dados, reset semanal/diário
 **Accessibility:** Progressos com aria-valuenow/min/max, leaderboard como table
 
-#### CapitalSchoolSection
+#### EducationSection
 
-**Purpose:** Módulo de educação integrada.
+**Purpose:** Módulo de educação integrada (aulas ao vivo via Zoom, vídeos gravados via Panda Video, biblioteca de materiais).
 **Usage:** Seção "EDUCAÇÃO" no dashboard + página dedicada.
 **Anatomy — subcomponentes:**
 
-**LiveClassCard (destaque):**
+**LiveClassCard (destaque — Zoom):**
 - Badge "AO VIVO AGORA" (vermelho pulsante) + categoria
 - Título da aula, professor, dia, horário
 - Descrição
-- Botão "Entrar na Sala" + duração
-- iFrame embed quando ativo
+- Botão "Entrar na Sala" (link/embed Zoom) + duração
 
 **WeeklySchedule:**
 - Grid de cards por aula da semana
@@ -951,8 +954,10 @@ Todos os componentes específicos do domínio (fintech + IA + gamificação) pre
 - Professor, dia, horário, duração
 - Link "Ver calendário →"
 
-**RecordingsList:**
-- Lista de gravações disponíveis com thumbnail, título, duração
+**RecordingsList (Panda Video):**
+- Lista de vídeos gravados via Panda Video com thumbnail, título, duração
+- Organizados por assuntos e categorias
+- Embed do player Panda Video
 - Filtro por categoria
 
 **MaterialLibrary:**
@@ -1006,7 +1011,7 @@ Todos os componentes específicos do domínio (fintech + IA + gamificação) pre
 **Hierarquia de componentes:**
 - **Primitivos:** shadcn/ui (Button, Card, Badge, Input, etc.)
 - **Compostos:** Componentes custom que combinam primitivos (AgentCard, TradeRecommendation)
-- **Seções:** Agrupamentos de compostos (GamificationSidebar, CapitalSchoolSection)
+- **Seções:** Agrupamentos de compostos (GamificationSidebar, EducationSection)
 - **Páginas:** Layouts completos (Dashboard, AgentPage, AdminPanel)
 
 ### Implementation Roadmap
@@ -1022,11 +1027,11 @@ Todos os componentes específicos do domínio (fintech + IA + gamificação) pre
 **Camada 2 — Core Experience (experiência principal):**
 - AgentPage (interação com agentes — proativo + conversacional)
 - NarrativeSummary (resumo do dia)
-- TradeRecommendation (modo guiado)
+- TradeRecommendation (recomendações dos agentes)
 - PerformanceDashboard (resultado vs CDI)
 
 **Camada 3 — Ecossistema Completo:**
-- CapitalSchoolSection (educação integrada)
+- EducationSection (educação integrada)
 - OperatorPanel (input de dados Nelogica)
 - AdminPanel (gestão da plataforma)
 - Chat de suporte (widget de terceiro)
@@ -1135,7 +1140,7 @@ Todos os componentes específicos do domínio (fintech + IA + gamificação) pre
 **Desktop:**
 - Header fixo: logo + área identificadora + toggle dark mode + avatar com menu dropdown
 - Navegação principal via conteúdo do dashboard (cards, links, seções)
-- Tabs contextuais dentro de módulos (Capital School: Início/Cursos/Gravações)
+- Tabs contextuais dentro de módulos (Educação: Início/Cursos/Gravações)
 - Breadcrumb nas páginas internas (Dashboard → Agente → [Nome do Agente])
 - Voltar: link "← Voltar" no topo das páginas internas
 
@@ -1252,7 +1257,7 @@ O ai-finance-app é primariamente desktop (operação, análise) mas deve funcio
 | Dashboard | 2 colunas + sidebar | 1 coluna, sidebar embaixo |
 | Cards de agentes | Grid 2 colunas | Stack 1 coluna |
 | AgentPage | Proativo + conversacional lado a lado | Tabs ou conversacional como padrão |
-| Capital School | Aula destaque + grade + biblioteca lateral | Stack vertical, biblioteca colapsável |
+| Educação | Aula destaque + grade + biblioteca lateral | Stack vertical, biblioteca colapsável |
 | Leaderboard | Tabela completa com avatar e rank | Lista compacta, top 10 |
 | Formulário operador | 2 colunas | 1 coluna |
 | Admin | Multi-coluna com sidebar | Stack com menu hambúrguer |

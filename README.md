@@ -1,242 +1,134 @@
 # AI Finance App
 
-Plataforma de trading com inteligência artificial — monorepo com 3 workspaces.
+Plataforma de trading com inteligencia artificial em monorepo com 2 workspaces: `frontend` e `backend`.
 
-## Estrutura do Projeto
+## Estrutura
 
 ```
-├── frontend/    # Next.js 16 + TypeScript + Tailwind CSS 4 + shadcn/ui
-├── backend/     # FastAPI + SQLModel + Alembic
-├── agents/      # Google ADK — agentes de IA
-├── infra/       # Scripts de deploy e configuração
-└── .github/     # CI/CD pipelines
+ai-finance-app/
+├── frontend/                      # Next.js 16 + TypeScript + Tailwind CSS 4
+├── backend/                       # FastAPI + Firebase Admin SDK
+├── firebase/                      # Firestore/Storage rules + emuladores
+├── infra/                         # Scripts de deploy
+├── _bmad-output/implementation-artifacts/
+└── .github/workflows/
 ```
 
-## Pré-requisitos
+## Pre-requisitos
 
 - Node.js 22+
 - Python 3.12+
-- Docker & Docker Compose
-- Redis 7.2 (via Docker)
-- PostgreSQL (via Docker)
+- Docker e Docker Compose
+- Firebase CLI (`firebase-tools`)
 
-## Início Rápido
+## Setup rapido
 
-### Desenvolvimento Local (Docker Compose)
+### 1) Frontend
 
-```bash
-docker compose up -d
-```
-
-Isso sobe todos os serviços:
-- Frontend: http://localhost:3000
-- Backend: http://localhost:8000
-- PostgreSQL: localhost:5432
-- Redis: localhost:6379
-
-### Desenvolvimento Individual
-
-**Frontend:**
 ```bash
 cd frontend
 npm install
 npm run dev
 ```
 
-**Backend:**
+Comandos tecnicos:
+
+```bash
+npm run lint
+npm run type-check
+npm run build
+```
+
+### 2) Backend
+
 ```bash
 cd backend
-python -m venv venv
-source venv/bin/activate  # Linux/macOS
+python -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt
 uvicorn app.main:app --reload --port 8000
 ```
 
-**Agents:**
+Comandos tecnicos:
+
 ```bash
-cd agents
-python -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
+ruff check app tests
+pytest
 ```
+
+### 3) Firebase Emulators (Auth + Firestore + Storage)
+
+Comando unico reproducivel:
+
+```bash
+./firebase/start-emulators.sh
+```
+
+Portas padrao:
+
+- Emulator UI: `http://localhost:4000`
+- Auth: `localhost:9099`
+- Firestore: `localhost:8080`
+- Storage: `localhost:9199`
+
+Opcional: copie `firebase/.firebaserc.example` para `firebase/.firebaserc` e configure o projeto.
+
+## Docker Compose (frontend + backend)
+
+```bash
+docker compose up --build
+```
+
+Servicos:
+
+- Frontend: `http://localhost:3000`
+- Backend: `http://localhost:8000`
 
 ## API
 
 - Health check: `GET /api/v1/health`
-- Documentação: http://localhost:8000/docs (Swagger UI)
+- Endpoint de contrato de erro controlado: `GET /api/v1/error-test`
 
-## Testes
+Formato padrao de sucesso:
 
-```bash
-# Frontend
-cd frontend && npm test
-
-# Backend
-cd backend && pytest
+```json
+{
+  "data": { "status": "ok" },
+  "meta": {
+    "timestamp": "2026-03-06T12:00:00+00:00",
+    "request_id": "uuid"
+  }
+}
 ```
 
-## PostgreSQL local para testes (backend)
+Formato padrao de erro:
 
-Se quiser rodar o backend/testes localmente com Postgres (em vez de SQLite):
-
-```bash
-# 1) Subir somente o Postgres do compose
-docker compose up -d db
-
-# 2) Backend com env de Postgres
-cd backend
-cp .env.postgres.example .env
-python -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-
-# 3) Aplicar migrations no Postgres
-alembic upgrade head
-
-# 4) Rodar testes backend apontando para Postgres
-DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5432/aifinance .venv/bin/pytest
+```json
+{
+  "error": {
+    "code": "TEST_ERROR",
+    "detail": "Controlled error"
+  },
+  "meta": {
+    "timestamp": "2026-03-06T12:00:00+00:00",
+    "request_id": "uuid"
+  }
+}
 ```
 
-## Conectar no Cloud SQL a partir do macOS
+## Seguranca baseline
 
-### Ferramentas GUI recomendadas para visualizar objetos do banco
-
-- DBeaver Community (gratuito)
-- TablePlus
-- pgAdmin 4
-- DataGrip
-
-Todas funcionam bem com PostgreSQL e podem conectar em `127.0.0.1:5432` quando o Cloud SQL Proxy estiver ativo.
-
-### Instalar Cloud SQL Proxy (macOS)
-
-```bash
-brew install cloud-sql-proxy
-cloud-sql-proxy --version
-```
-
-### Rodar Cloud SQL Proxy
-
-```bash
-cloud-sql-proxy pc-open-capital-dev:us-central1:developer --port 5432
-```
-
-Mantenha esse terminal aberto enquanto usar o banco remoto localmente.
-
-### Troubleshooting rapido: `invalid_grant` / `invalid_rapt`
-
-Se o proxy iniciar e logo fechar com erro parecido com:
-
-`auth: "invalid_grant" "reauth related error (invalid_rapt)"`
-
-refaca o login do ADC (Application Default Credentials):
-
-```bash
-gcloud auth application-default revoke
-gcloud auth application-default login
-gcloud auth login
-gcloud config set project pc-open-capital-dev
-```
-
-Valide o token ADC:
-
-```bash
-gcloud auth application-default print-access-token
-```
-
-Suba novamente o proxy (opcional com debug):
-
-```bash
-cloud-sql-proxy --debug-logs pc-open-capital-dev:us-central1:developer --port 5432
-```
-
-### Testar conexão no backend via proxy
-
-No `backend/.env`:
-
-```env
-DATABASE_URL=postgresql+psycopg://appuser:<SENHA_URL_ENCODED>@127.0.0.1:5432/postgres
-USE_FAKE_REDIS=true
-```
-
-Depois:
-
-```bash
-cd backend
-source venv/bin/activate
-alembic upgrade head
-pytest -q
-```
-
-### Configurar cliente GUI (exemplo)
-
-- Host: `127.0.0.1`
-- Port: `5432`
-- Database: `postgres` (ou o banco alvo)
-- User: `appuser`
-- Password: senha do `appuser`
-- SSL: desabilitado (o túnel seguro já é feito pelo proxy)
+- CORS com origem explicita por `FRONTEND_URL` (sem wildcard em producao)
+- Middleware com `request_id` por requisicao
+- Logging estruturado JSON com sanitizacao de headers sensiveis
+- Headers HTTP de seguranca no backend (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `X-XSS-Protection`)
+- Segredos em `.env` (nao versionado); somente `.env.example` versionado
 
 ## Deploy
 
-Scripts de deploy em `infra/scripts/`:
+Scripts existentes:
+
 ```bash
 ./infra/scripts/deploy-frontend.sh
 ./infra/scripts/deploy-backend.sh
 ```
-
-## CI/CD no GitHub (Cloud Run + Cloud SQL)
-
-Workflows:
-- `.github/workflows/backend-ci-cd.yml`
-- `.github/workflows/frontend-ci-cd.yml`
-
-Comportamento por branch:
-- `pull_request` para `dev`: executa CI e faz deploy em DEV
-- `push` em `dev`: executa CI e faz deploy em DEV
-- `pull_request` para `main`: executa CI e tenta deploy em PRD
-- `push` em `main`: executa CI e tenta deploy em PRD
-
-Obs: enquanto PRD nao estiver provisionado, os jobs de deploy PRD fazem skip controlado (sem quebrar pipeline).
-
-### Escopo por pasta (deploy isolado)
-
-- Mudancas em `backend/**` disparam somente workflow backend
-- Mudancas em `frontend/**` disparam somente workflow frontend
-
-### GitHub Variables obrigatorias (DEV)
-
-- `GCP_PROJECT_ID_DEV`
-- `GCP_REGION_DEV`
-- `GCP_ARTIFACT_REPOSITORY_DEV`
-- `GCP_BACKEND_IMAGE_NAME`
-- `GCP_FRONTEND_IMAGE_NAME`
-- `GCP_CLOUD_RUN_BACKEND_SERVICE_DEV`
-- `GCP_CLOUD_RUN_FRONTEND_SERVICE_DEV`
-- `GCP_CLOUDSQL_INSTANCE_CONNECTION_NAME_DEV`
-- `GCP_FRONTEND_URL_DEV`
-- `GCP_BACKEND_URL_DEV`
-
-### GitHub Variables obrigatorias (PRD)
-
-- `GCP_PROJECT_ID_PRD`
-- `GCP_REGION_PRD`
-- `GCP_ARTIFACT_REPOSITORY_PRD`
-- `GCP_CLOUD_RUN_BACKEND_SERVICE_PRD`
-- `GCP_CLOUD_RUN_FRONTEND_SERVICE_PRD`
-- `GCP_CLOUDSQL_INSTANCE_CONNECTION_NAME_PRD`
-- `GCP_FRONTEND_URL_PRD`
-- `GCP_BACKEND_URL_PRD`
-
-### GitHub Secrets obrigatorios
-
-- `GCP_WORKLOAD_IDENTITY_PROVIDER`
-- `GCP_SERVICE_ACCOUNT_EMAIL`
-
-### Secrets esperados no Secret Manager (projeto alvo)
-
-Backend deploy usa:
-- `database-url`
-- `jwt-secret`
-- `hotmart-webhook-secret`
-- `hotmart-aes-key`

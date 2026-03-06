@@ -1,0 +1,29 @@
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: ai-finance-frontend
+  annotations:
+    run.googleapis.com/ingress: all
+spec:
+  template:
+    metadata:
+      annotations:
+        autoscaling.knative.dev/minScale: "0"
+        autoscaling.knative.dev/maxScale: "10"
+    spec:
+      containerConcurrency: 80
+      timeoutSeconds: 300
+      containers:
+        - image: us-central1-docker.pkg.dev/PROJECT_ID/REPOSITORY/frontend:latest
+          ports:
+            - name: http1
+              containerPort: 8080
+          env:
+            - name: NEXT_PUBLIC_API_URL
+              value: https://api.example.com
+            - name: API_BASE_URL
+              value: https://api.example.com
+          resources:
+            limits:
+              cpu: "1"
+              memory: 512Mi

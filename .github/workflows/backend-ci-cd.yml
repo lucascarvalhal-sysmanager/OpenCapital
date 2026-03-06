@@ -3,10 +3,19 @@ name: Backend CI/CD
 on:
   push:
     branches: [dev, main]
-    paths: ['backend/**']
+    paths:
+      - 'backend/**'
+      - 'firebase/firestore.rules'
+      - 'firebase/storage.rules'
+      - 'firebase/firebase.json'
+      - 'infra/cloud-run/backend-service.yaml'
+      - 'infra/scripts/deploy-backend.sh'
+      - '.github/workflows/backend-ci-cd.yml'
   pull_request:
     branches: [dev, main]
-    paths: ['backend/**']
+    paths:
+      - 'backend/**'
+      - '.github/workflows/backend-ci-cd.yml'
   workflow_dispatch:
 
 jobs:
@@ -27,7 +36,7 @@ jobs:
 
       - run: pip install -r requirements.txt ruff
       - run: ruff check app/
-      - run: USE_FAKE_REDIS=true DATABASE_URL=sqlite:///./dev.db pytest -v -m "not integration"
+      - run: pytest -q
 
   build:
     runs-on: ubuntu-latest
@@ -42,9 +51,7 @@ jobs:
     runs-on: ubuntu-latest
     needs: lint-and-test
     environment: dev
-    if: |
-      (github.event_name == 'push' && github.ref == 'refs/heads/dev') ||
-      (github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
     permissions:
       contents: read
       id-token: write
@@ -54,7 +61,6 @@ jobs:
       REPOSITORY: ${{ vars.GCP_ARTIFACT_REPOSITORY_DEV }}
       IMAGE_NAME: ${{ vars.GCP_BACKEND_IMAGE_NAME }}
       SERVICE: ${{ vars.GCP_CLOUD_RUN_BACKEND_SERVICE_DEV }}
-      INSTANCE_CONNECTION_NAME: ${{ vars.GCP_CLOUDSQL_INSTANCE_CONNECTION_NAME_DEV }}
       FRONTEND_URL: ${{ vars.GCP_FRONTEND_URL_DEV }}
       RUNTIME_SA: ${{ vars.GCP_CLOUD_RUN_RUNTIME_SA_DEV }}
     steps:
@@ -62,22 +68,28 @@ jobs:
 
       - name: Validate required DEV variables
         run: |
-          for key in PROJECT_ID REGION REPOSITORY IMAGE_NAME SERVICE INSTANCE_CONNECTION_NAME FRONTEND_URL RUNTIME_SA; do
+          for key in PROJECT_ID REGION REPOSITORY IMAGE_NAME SERVICE FRONTEND_URL RUNTIME_SA; do
             if [ -z "${!key}" ]; then
               echo "Missing required GitHub variable for DEV: $key"
               exit 1
             fi
           done
+          case "${FRONTEND_URL}" in
+            TBD|http://localhost:3000|http://127.0.0.1:3000)
+              echo "Invalid DEV FRONTEND_URL: ${FRONTEND_URL}"
+              exit 1
+              ;;
+          esac
 
       - id: auth
         name: Authenticate to Google Cloud
-        uses: google-github-actions/auth@v2
+        uses: google-github-actions/auth@v3
         with:
           workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ secrets.GCP_SERVICE_ACCOUNT_EMAIL }}
 
       - name: Set up gcloud
-        uses: google-github-actions/setup-gcloud@v2
+        uses: google-github-actions/setup-gcloud@v3
         with:
           project_id: ${{ env.PROJECT_ID }}
 
@@ -93,26 +105,45 @@ jobs:
           docker push "${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPOSITORY}/${IMAGE_NAME}:dev-latest"
           echo "IMAGE_URI=${IMAGE_URI}" >> "$GITHUB_ENV"
 
-      - name: Deploy backend to Cloud Run (DEV)
+      - id: deploy
+        name: Deploy backend to Cloud Run (DEV)
+        uses: google-github-actions/deploy-cloudrun@v3
+        with:
+          service: ${{ env.SERVICE }}
+          region: ${{ env.REGION }}
+          project_id: ${{ env.PROJECT_ID }}
+          image: ${{ env.IMAGE_URI }}
+          flags: >-
+            --allow-unauthenticated
+            --port=8080
+            --service-account=${{ env.RUNTIME_SA }}
+            --set-env-vars=ENVIRONMENT=production,FRONTEND_URL=${{ env.FRONTEND_URL }}
+            --set-secrets=FIREBASE_SERVICE_ACCOUNT_JSON=firebase-service-account:latest,HOTMART_WEBHOOK_SECRET=hotmart-webhook-secret:latest,HOTMART_DATA_ENCRYPTION_KEY=hotmart-aes-key:latest,PANDA_VIDEO_API_KEY=panda-video-api-key:latest
+
+      - name: Health check backend
         run: |
-          gcloud run deploy "${SERVICE}" \
+          test -n "${{ steps.deploy.outputs.url }}"
+          curl -fsSL "${{ steps.deploy.outputs.url }}/api/v1/health" >/dev/null
+
+      - name: Set up Node for Firebase CLI
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Deploy Firebase rules (DEV)
+        run: |
+          npm install -g firebase-tools
+          firebase deploy \
             --project "${PROJECT_ID}" \
-            --region "${REGION}" \
-            --platform managed \
-            --image "${IMAGE_URI}" \
-            --port 8080 \
-            --service-account "${RUNTIME_SA}" \
-            --allow-unauthenticated \
-            --add-cloudsql-instances "${INSTANCE_CONNECTION_NAME}" \
-            --set-env-vars "ENVIRONMENT=production,USE_FAKE_REDIS=true,FRONTEND_URL=${FRONTEND_URL}" \
-            --set-secrets "DATABASE_URL=database-url:latest,SECRET_KEY=jwt-secret:latest,HOTMART_WEBHOOK_SECRET=hotmart-webhook-secret:latest,HOTMART_DATA_ENCRYPTION_KEY=hotmart-aes-key:latest"
+            --config firebase/firebase.json \
+            --only firestore:rules,storage \
+            --non-interactive \
+            --force
 
   deploy-prd:
     runs-on: ubuntu-latest
     needs: lint-and-test
-    if: |
-      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
-      (github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     permissions:
       contents: read
       id-token: write
@@ -122,44 +153,40 @@ jobs:
       REPOSITORY: ${{ vars.GCP_ARTIFACT_REPOSITORY_PRD }}
       IMAGE_NAME: ${{ vars.GCP_BACKEND_IMAGE_NAME }}
       SERVICE: ${{ vars.GCP_CLOUD_RUN_BACKEND_SERVICE_PRD }}
-      INSTANCE_CONNECTION_NAME: ${{ vars.GCP_CLOUDSQL_INSTANCE_CONNECTION_NAME_PRD }}
       FRONTEND_URL: ${{ vars.GCP_FRONTEND_URL_PRD }}
       RUNTIME_SA: ${{ vars.GCP_CLOUD_RUN_RUNTIME_SA_PRD }}
     steps:
       - uses: actions/checkout@v4
 
-      - name: Validate PRD variables (skip if not provisioned)
-        id: prd-check
+      - name: Validate required PRD variables
         run: |
-          missing=0
-          for key in PROJECT_ID REGION REPOSITORY IMAGE_NAME SERVICE INSTANCE_CONNECTION_NAME FRONTEND_URL RUNTIME_SA; do
+          for key in PROJECT_ID REGION REPOSITORY IMAGE_NAME SERVICE FRONTEND_URL RUNTIME_SA; do
             if [ -z "${!key}" ]; then
-              echo "PRD not ready: missing $key"
-              missing=1
+              echo "Missing required GitHub variable for PRD: $key"
+              exit 1
             fi
           done
-          echo "missing=${missing}" >> "$GITHUB_OUTPUT"
+          if [ "${FRONTEND_URL}" = "TBD" ]; then
+            echo "Invalid PRD FRONTEND_URL: ${FRONTEND_URL}"
+            exit 1
+          fi
 
       - id: auth
-        if: steps.prd-check.outputs.missing == '0'
         name: Authenticate to Google Cloud
-        uses: google-github-actions/auth@v2
+        uses: google-github-actions/auth@v3
         with:
           workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ secrets.GCP_SERVICE_ACCOUNT_EMAIL }}
 
       - name: Set up gcloud
-        if: steps.prd-check.outputs.missing == '0'
-        uses: google-github-actions/setup-gcloud@v2
+        uses: google-github-actions/setup-gcloud@v3
         with:
           project_id: ${{ env.PROJECT_ID }}
 
       - name: Configure Docker auth for Artifact Registry
-        if: steps.prd-check.outputs.missing == '0'
         run: gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
 
       - name: Build and push backend image (PRD)
-        if: steps.prd-check.outputs.missing == '0'
         run: |
           IMAGE_URI="${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPOSITORY}/${IMAGE_NAME}:${GITHUB_SHA}"
           docker build -t "${IMAGE_URI}" ./backend
@@ -168,21 +195,37 @@ jobs:
           docker push "${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPOSITORY}/${IMAGE_NAME}:latest"
           echo "IMAGE_URI=${IMAGE_URI}" >> "$GITHUB_ENV"
 
-      - name: Deploy backend to Cloud Run (PRD)
-        if: steps.prd-check.outputs.missing == '0'
-        run: |
-          gcloud run deploy "${SERVICE}" \
-            --project "${PROJECT_ID}" \
-            --region "${REGION}" \
-            --platform managed \
-            --image "${IMAGE_URI}" \
-            --port 8080 \
-            --service-account "${RUNTIME_SA}" \
-            --allow-unauthenticated \
-            --add-cloudsql-instances "${INSTANCE_CONNECTION_NAME}" \
-            --set-env-vars "ENVIRONMENT=production,USE_FAKE_REDIS=true,FRONTEND_URL=${FRONTEND_URL}" \
-            --set-secrets "DATABASE_URL=database-url:latest,SECRET_KEY=jwt-secret:latest,HOTMART_WEBHOOK_SECRET=hotmart-webhook-secret:latest,HOTMART_DATA_ENCRYPTION_KEY=hotmart-aes-key:latest"
+      - id: deploy
+        name: Deploy backend to Cloud Run (PRD)
+        uses: google-github-actions/deploy-cloudrun@v3
+        with:
+          service: ${{ env.SERVICE }}
+          region: ${{ env.REGION }}
+          project_id: ${{ env.PROJECT_ID }}
+          image: ${{ env.IMAGE_URI }}
+          flags: >-
+            --allow-unauthenticated
+            --port=8080
+            --service-account=${{ env.RUNTIME_SA }}
+            --set-env-vars=ENVIRONMENT=production,FRONTEND_URL=${{ env.FRONTEND_URL }}
+            --set-secrets=FIREBASE_SERVICE_ACCOUNT_JSON=firebase-service-account:latest,HOTMART_WEBHOOK_SECRET=hotmart-webhook-secret:latest,HOTMART_DATA_ENCRYPTION_KEY=hotmart-aes-key:latest,PANDA_VIDEO_API_KEY=panda-video-api-key:latest
 
-      - name: PRD skipped
-        if: steps.prd-check.outputs.missing != '0'
-        run: echo "PRD deploy skipped because PRD variables are not configured yet."
+      - name: Health check backend
+        run: |
+          test -n "${{ steps.deploy.outputs.url }}"
+          curl -fsSL "${{ steps.deploy.outputs.url }}/api/v1/health" >/dev/null
+
+      - name: Set up Node for Firebase CLI
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Deploy Firebase rules (PRD)
+        run: |
+          npm install -g firebase-tools
+          firebase deploy \
+            --project "${PROJECT_ID}" \
+            --config firebase/firebase.json \
+            --only firestore:rules,storage \
+            --non-interactive \
+            --force

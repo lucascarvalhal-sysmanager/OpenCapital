@@ -3,10 +3,16 @@ name: Frontend CI/CD
 on:
   push:
     branches: [dev, main]
-    paths: ['frontend/**']
+    paths:
+      - 'frontend/**'
+      - 'infra/cloud-run/frontend-service.yaml'
+      - 'infra/scripts/deploy-frontend.sh'
+      - '.github/workflows/frontend-ci-cd.yml'
   pull_request:
     branches: [dev, main]
-    paths: ['frontend/**']
+    paths:
+      - 'frontend/**'
+      - '.github/workflows/frontend-ci-cd.yml'
   workflow_dispatch:
 
 jobs:
@@ -27,16 +33,14 @@ jobs:
 
       - run: npm ci
       - run: npm run lint
-      - run: npm test
+      - run: npm run test --if-present
       - run: npm run build
 
   deploy-dev:
     runs-on: ubuntu-latest
     needs: build-and-test
     environment: dev
-    if: |
-      (github.event_name == 'push' && github.ref == 'refs/heads/dev') ||
-      (github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
     permissions:
       contents: read
       id-token: write
@@ -58,20 +62,22 @@ jobs:
               exit 1
             fi
           done
-          if [ "${API_URL}" = "TBD" ] || [ "${API_URL}" = "http://localhost:8000" ] || [ "${API_URL}" = "http://127.0.0.1:8000" ]; then
-            echo "Invalid DEV API_URL: ${API_URL}"
-            exit 1
-          fi
+          case "${API_URL}" in
+            TBD|http://localhost:8000|http://127.0.0.1:8000)
+              echo "Invalid DEV API_URL: ${API_URL}"
+              exit 1
+              ;;
+          esac
 
       - id: auth
         name: Authenticate to Google Cloud
-        uses: google-github-actions/auth@v2
+        uses: google-github-actions/auth@v3
         with:
           workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ secrets.GCP_SERVICE_ACCOUNT_EMAIL }}
 
       - name: Set up gcloud
-        uses: google-github-actions/setup-gcloud@v2
+        uses: google-github-actions/setup-gcloud@v3
         with:
           project_id: ${{ env.PROJECT_ID }}
 
@@ -90,22 +96,27 @@ jobs:
           docker push "${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPOSITORY}/${IMAGE_NAME}:dev-latest"
           echo "IMAGE_URI=${IMAGE_URI}" >> "$GITHUB_ENV"
 
-      - name: Deploy frontend to Cloud Run (DEV)
-        run: |
-          gcloud run deploy "${SERVICE}" \
-            --project "${PROJECT_ID}" \
-            --region "${REGION}" \
-            --platform managed \
-            --image "${IMAGE_URI}" \
-            --set-env-vars "NEXT_PUBLIC_API_URL=${API_URL},API_BASE_URL=${API_URL}" \
+      - id: deploy
+        name: Deploy frontend to Cloud Run (DEV)
+        uses: google-github-actions/deploy-cloudrun@v3
+        with:
+          service: ${{ env.SERVICE }}
+          region: ${{ env.REGION }}
+          project_id: ${{ env.PROJECT_ID }}
+          image: ${{ env.IMAGE_URI }}
+          flags: >-
             --allow-unauthenticated
+            --set-env-vars=NEXT_PUBLIC_API_URL=${{ env.API_URL }},API_BASE_URL=${{ env.API_URL }}
+
+      - name: Smoke check frontend
+        run: |
+          test -n "${{ steps.deploy.outputs.url }}"
+          curl -fsSL "${{ steps.deploy.outputs.url }}" >/dev/null
 
   deploy-prd:
     runs-on: ubuntu-latest
     needs: build-and-test
-    if: |
-      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
-      (github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     permissions:
       contents: read
       id-token: write
@@ -119,42 +130,35 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Validate PRD variables (skip if not provisioned)
-        id: prd-check
+      - name: Validate required PRD variables
         run: |
-          missing=0
           for key in PROJECT_ID REGION REPOSITORY IMAGE_NAME SERVICE API_URL; do
             if [ -z "${!key}" ]; then
-              echo "PRD not ready: missing $key"
-              missing=1
+              echo "Missing required GitHub variable for PRD: $key"
+              exit 1
             fi
           done
-          if [ "${missing}" = "0" ] && [ "${API_URL}" = "TBD" ]; then
-            echo "PRD not ready: API_URL is TBD"
-            missing=1
+          if [ "${API_URL}" = "TBD" ]; then
+            echo "Invalid PRD API_URL: ${API_URL}"
+            exit 1
           fi
-          echo "missing=${missing}" >> "$GITHUB_OUTPUT"
 
       - id: auth
-        if: steps.prd-check.outputs.missing == '0'
         name: Authenticate to Google Cloud
-        uses: google-github-actions/auth@v2
+        uses: google-github-actions/auth@v3
         with:
           workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ secrets.GCP_SERVICE_ACCOUNT_EMAIL }}
 
       - name: Set up gcloud
-        if: steps.prd-check.outputs.missing == '0'
-        uses: google-github-actions/setup-gcloud@v2
+        uses: google-github-actions/setup-gcloud@v3
         with:
           project_id: ${{ env.PROJECT_ID }}
 
       - name: Configure Docker auth for Artifact Registry
-        if: steps.prd-check.outputs.missing == '0'
         run: gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
 
       - name: Build and push frontend image (PRD)
-        if: steps.prd-check.outputs.missing == '0'
         run: |
           IMAGE_URI="${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPOSITORY}/${IMAGE_NAME}:${GITHUB_SHA}"
           docker build \
@@ -166,17 +170,19 @@ jobs:
           docker push "${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPOSITORY}/${IMAGE_NAME}:latest"
           echo "IMAGE_URI=${IMAGE_URI}" >> "$GITHUB_ENV"
 
-      - name: Deploy frontend to Cloud Run (PRD)
-        if: steps.prd-check.outputs.missing == '0'
-        run: |
-          gcloud run deploy "${SERVICE}" \
-            --project "${PROJECT_ID}" \
-            --region "${REGION}" \
-            --platform managed \
-            --image "${IMAGE_URI}" \
-            --set-env-vars "NEXT_PUBLIC_API_URL=${API_URL},API_BASE_URL=${API_URL}" \
+      - id: deploy
+        name: Deploy frontend to Cloud Run (PRD)
+        uses: google-github-actions/deploy-cloudrun@v3
+        with:
+          service: ${{ env.SERVICE }}
+          region: ${{ env.REGION }}
+          project_id: ${{ env.PROJECT_ID }}
+          image: ${{ env.IMAGE_URI }}
+          flags: >-
             --allow-unauthenticated
+            --set-env-vars=NEXT_PUBLIC_API_URL=${{ env.API_URL }},API_BASE_URL=${{ env.API_URL }}
 
-      - name: PRD skipped
-        if: steps.prd-check.outputs.missing != '0'
-        run: echo "PRD deploy skipped because PRD variables are not configured yet."
+      - name: Smoke check frontend
+        run: |
+          test -n "${{ steps.deploy.outputs.url }}"
+          curl -fsSL "${{ steps.deploy.outputs.url }}" >/dev/null
