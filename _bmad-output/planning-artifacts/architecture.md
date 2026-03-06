@@ -2,91 +2,95 @@
 stepsCompleted: [1, 2, 3, 4, 5, 6, 7, 8]
 lastStep: 8
 status: 'complete'
-completedAt: '2026-03-03'
+completedAt: '2026-03-05'
 inputDocuments: [product-brief-ai-finance-app-2026-03-02.md, prd.md, ux-design-specification.md]
 workflowType: 'architecture'
 project_name: 'ai-finance-app'
 user_name: 'Alex'
-date: '2026-03-03'
+date: '2026-03-05'
+rewriteReason: 'PRD atualizado: Firebase Auth + Firestore, remoção PostgreSQL/Redis/JWT, 2 workspaces, Panda Video API + Zoom'
 ---
 
 # Architecture Decision Document
 
-_This document builds collaboratively through step-by-step discovery. Sections are appended as we work through each architectural decision together._
+_Reescrita completa baseada no PRD atualizado (2026-03-05). Mudanças estruturais: Firebase Auth + Firestore substitui PostgreSQL/Redis/JWT, monorepo reduzido para 2 workspaces (frontend + backend), educação via Panda Video API + Zoom._
 
 ## Project Context Analysis
 
 ### Requirements Overview
 
 **Requisitos Funcionais:**
-59 FRs organizados em 9 domínios funcionais. O core arquitetural gira em torno do ecossistema de agentes de IA (FR7-FR15) com dois modos de operação (FR16-FR19) e aprendizado individual adaptativo (FR20-FR23). Suportado por infraestrutura de autenticação delegada ao Hotmart (FR1-FR6), dashboard de performance com real-time (FR24-FR28), educação integrada com streaming ao vivo (FR29-FR35), gamificação transversal (FR36-FR42), input operacional batch (FR43-FR46) e painel administrativo com CRUD de agentes (FR47-FR59).
+54 FRs organizados em 9 dominios funcionais. O core arquitetural gira em torno da infraestrutura de consumo de agentes de IA (FR7-FR11) provisionados no Google Agent Engine por time externo. Modos de operacao (FR12-FR15) e aprendizado adaptativo (FR16-FR19) sao Phase 2. Suportado por autenticacao Firebase Auth + Hotmart webhooks (FR1-FR6), dashboard de performance (FR20-FR24), educacao integrada com Panda Video + Zoom (FR25-FR31), gamificacao transversal (FR32-FR38), input operacional batch (FR39-FR42), painel administrativo (FR43-FR46), suporte e compliance (FR47-FR54).
 
-Implicações arquiteturais:
-- Agentes de IA são o coração do sistema — extensibilidade e resiliência são críticos
-- Admin cadastra agentes dinamicamente — arquitetura de plugins/registry necessária
-- Dois modos de operação (autônomo/guiado) exigem pipelines de dados distintos
-- Dados fluem de múltiplas fontes (agentes, operador, Hotmart) para múltiplos consumidores (dashboards, aprendizado, gamificação)
+Implicacoes arquiteturais:
+- Firebase Auth + Firestore como stack unica de backend — simplifica infra, elimina ORM e migrations
+- Agentes de IA consumidos (nao construidos) — plataforma precisa de registry + camada de integracao com Agent Engine
+- Panda Video API para videos gravados + Zoom para aulas ao vivo — duas integracoes externas de educacao
+- Admin cadastra agentes dinamicamente — registry em Firestore com CRUD
+- Dados fluem de multiplas fontes (operador, Hotmart, Panda Video) para multiplos consumidores (dashboards, gamificacao)
 
-**Requisitos Não-Funcionais:**
-- **Performance:** FCP < 2s, TTI < 4s, dashboard < 3s, WebSocket < 500ms, API < 1s
-- **Segurança:** TLS 1.3, AES-256, JWT + refresh, RBAC 4 roles, validação webhooks Hotmart, rate limiting, CSRF/XSS/SQLi prevention
-- **Escalabilidade:** 10.000 usuários simultâneos, suporte a 10x sem redesign, milhares de WebSockets
-- **Confiabilidade:** 99.9% uptime, zero data loss, failover automático, degradação graciosa por agente
-- **Compliance:** LGPD completo, CNPI/CVM (auditoria), logs imutáveis, disclaimer obrigatório
-- **Acessibilidade:** WCAG 2.1 nível A
+**Requisitos Nao-Funcionais:**
+- **Performance:** FCP < 2s, TTI < 4s, dashboard < 3s, WebSocket < 500ms, API < 1s, Lighthouse > 70
+- **Seguranca:** TLS 1.3, AES-256 em repouso, Firebase Auth com custom claims, RBAC 4 roles, validacao webhooks Hotmart, rate limiting, CSRF/XSS prevention
+- **Escalabilidade:** 10.000 usuarios simultaneos, suporte a 10x sem redesign, milhares de WebSockets, Firestore com design de colecoes otimizado
+- **Confiabilidade:** 99.9% uptime, zero data loss, failover automatico, degradacao graciosa por agente
+- **Compliance:** LGPD completo, CNPI/CVM (auditoria), logs imutaveis, disclaimer obrigatorio
+- **Acessibilidade:** WCAG 2.1 nivel A
 
 **Escala & Complexidade:**
 
-- Domínio primário: Full-stack (SPA + API + AI Agents + Real-time + Batch processing)
-- Nível de complexidade: Alto
-- Componentes arquiteturais estimados: ~12-15 (auth, API gateway, agent orchestrator, agent registry, WebSocket server, user service, gamification engine, education CMS, operator panel, admin panel, audit logger, notification service, analytics/learning pipeline, file storage)
+- Dominio primario: Full-stack (SPA + API + Firebase + Agent Engine + Real-time + Batch processing)
+- Nivel de complexidade: Alto
+- Componentes arquiteturais estimados: ~10-12 (auth, API, agent registry, agent integration, WebSocket, gamification engine, education service, operator panel, admin panel, audit logger, file storage)
 
 ### Technical Constraints & Dependencies
 
-- **Google Agent Engine:** Agentes ADK deployados externamente — comunicação via API, necessita circuit breaker e timeout handling
+- **Google Agent Engine:** Agentes ADK provisionados externamente por time dedicado — comunicacao via SDK Python, necessita circuit breaker e timeout handling
 - **Hotmart:** Billing 100% externo — plataforma depende de webhooks para provisionamento. Sem Hotmart, sem acesso
-- **Nelogica:** Input manual via operador no MVP — sem API direta. Dados são batch, não real-time
-- **Aulas ao vivo:** Plataforma externa via iFrame — dependência de terceiro para streaming
-- **Chat de suporte:** Widget de terceiro embeddado — dependência externa
-- **Horários de operação:** B3 (10h-17h) + cripto 24/7 — sistema precisa operar em dois regimes
+- **Firebase Auth:** Autenticacao gerenciada — custom claims para RBAC, provisionamento via webhook Hotmart
+- **Firebase Firestore:** Banco de dados principal — NoSQL document-based, security rules para isolamento por usuario
+- **Panda Video:** API para videos gravados — listagem, organizacao por categorias, embed do player. Dependencia externa
+- **Zoom:** Aulas ao vivo — link/embed de sala. Admin cadastra links na plataforma
+- **Nelogica:** Input manual via operador no MVP — sem API direta. Dados sao batch, nao real-time
+- **Chat de suporte:** Widget de terceiro embeddado — dependencia externa
+- **Horarios de operacao:** B3 (10h-17h) + cripto 24/7 — sistema precisa operar em dois regimes
 
 ### Cross-Cutting Concerns Identified
 
-1. **Auditoria & Compliance:** Logs imutáveis de todas as recomendações dos agentes (timestamp, input, decisão, justificativa, resultado). Permeia agentes, modos de operação e aprendizado
-2. **RBAC:** 4 roles com permissões segregadas cruzam toda a aplicação — cada endpoint, cada tela, cada ação
-3. **LGPD:** Consentimento, retenção, exclusão e portabilidade afetam todos os módulos que armazenam dados do trader
-4. **Gamificação:** Eventos de XP são gerados por agentes, educação, acesso diário — engine transversal que escuta ações de múltiplos módulos
-5. **Aprendizado Individual:** Pipeline de dados que consome informações de operações, recomendações, erros e comportamento do trader de todos os módulos
-6. **Degradação Graciosa:** Falha em um agente não pode afetar os demais. Falha na educação não pode afetar dashboard. Isolamento é arquitetural
-7. **Real-time vs Batch:** WebSocket para páginas de agentes, polling/refresh para dados do operador — dois padrões de atualização coexistentes
+1. **Auditoria & Compliance:** Colecao `audit_logs` append-only no Firestore com todas as recomendacoes dos agentes (timestamp, input, decisao, justificativa, resultado). Permeia agentes, modos de operacao e aprendizado
+2. **RBAC:** 4 roles via Firebase Auth custom claims cruzam toda a aplicacao — cada endpoint, cada tela, cada acao
+3. **LGPD:** Consentimento, retencao, exclusao e portabilidade afetam todos os modulos que armazenam dados do trader
+4. **Gamificacao:** Eventos de XP sao gerados por educacao, acesso diario, exploracao de agentes — engine transversal que escuta acoes de multiplos modulos
+5. **Degradacao Graciosa:** Falha em um agente nao pode afetar os demais. Falha na educacao nao pode afetar dashboard. Isolamento e arquitetural
+6. **Real-time vs Batch:** WebSocket para paginas de agentes, polling/refresh para dados do operador — dois padroes de atualizacao coexistentes
 
 ## Starter Template Evaluation
 
 ### Primary Technology Domain
 
-Full-stack split (Next.js frontend + FastAPI backend + ADK agents) baseado nos requisitos do projeto: SPA com real-time, API Python para integração nativa com ADK, PostgreSQL para dados financeiros e compliance.
+Full-stack split (Next.js frontend + FastAPI backend) baseado nos requisitos do projeto: SPA com real-time, API Python para integracao nativa com Agent Engine SDK, Firebase (Auth + Firestore) como backend-as-a-service para dados e autenticacao.
 
 ### Technical Preferences
 
-- **Backend:** Python (FastAPI) — escolha natural pela integração nativa com ADK
-- **Database:** PostgreSQL (Cloud SQL no GCP)
-- **Experiência do time:** Alta
-- **Deploy:** GitHub Actions CI/CD → Google Cloud Run
-- **Cloud:** GCP (Cloud Run + Cloud SQL + Agent Engine)
+- **Backend:** Python (FastAPI) — integracao nativa com Agent Engine SDK (Python)
+- **Database:** Firebase Firestore (NoSQL, managed, serverless)
+- **Auth:** Firebase Auth (managed, custom claims)
+- **Experiencia do time:** Alta
+- **Deploy:** GitHub Actions CI/CD -> Google Cloud Run
+- **Cloud:** GCP (Cloud Run + Firebase + Agent Engine)
 
 ### Starter Options Considered
 
-| Starter | Prós | Contras | Decisão |
+| Starter | Pros | Contras | Decisao |
 |---------|------|---------|---------|
-| Full Stack FastAPI Template (oficial) | Backend production-ready, SQLModel, JWT, pytest, GitHub Actions | Frontend é React puro (não Next.js), Docker Compose (não Cloud Run) | Inspiração para backend |
 | create-next-app + shadcn init | Setup oficial, Next.js 16, TypeScript, Tailwind 4, shadcn/ui | Sem backend — apenas frontend | Adotado para frontend |
-| adk create | Setup oficial ADK, estrutura padrão para Agent Engine | Scaffold mínimo | Adotado para agentes |
-| ChadNext | Next.js 15 + shadcn + Prisma + LuciaAuth | Versão antiga do Next.js, auth não compatível (usamos Hotmart/JWT) | Descartado |
+| FastAPI scaffold manual | Backend production-ready, async, tipado | Sem ORM necessario (Firestore SDK direto) | Adotado para backend |
+| Firebase + Next.js (full-stack) | Tudo integrado | Lock-in total, menos controle no backend | Descartado — backend Python necessario para Agent Engine |
 
-### Selected Starter: Abordagem Monorepo com 3 Starters
+### Selected Starter: Monorepo com 2 Workspaces
 
 **Rationale:**
-A natureza do projeto exige três domínios tecnológicos distintos (frontend SPA, API Python, agentes IA) com ciclos de deploy independentes. Cada camada usa o starter oficial da sua tecnologia, garantindo manutenibilidade e compatibilidade. Cloud Run suporta deploy independente de cada serviço.
+O projeto exige dois dominios tecnologicos distintos (frontend SPA, API Python) com ciclos de deploy independentes. Firebase substitui a necessidade de um terceiro workspace de banco de dados/infra. Agentes sao consumidos via Agent Engine (time externo), nao construidos — eliminando o workspace `agents/`. Cloud Run suporta deploy independente de cada servico.
 
 **Initialization Commands:**
 
@@ -95,18 +99,11 @@ A natureza do projeto exige três domínios tecnológicos distintos (frontend SP
 npx create-next-app@latest frontend --typescript --tailwind --eslint --app --src-dir
 cd frontend && npx shadcn@latest init
 
-# Backend (FastAPI + SQLModel)
+# Backend (FastAPI + Firebase Admin SDK)
 mkdir -p backend/app
-# Estrutura inspirada no full-stack-fastapi-template:
-# app/main.py, app/api/, app/models/, app/core/, app/services/
-# Dependências: fastapi, sqlmodel, alembic, pyjwt, pytest, uvicorn
-
-# Agentes (ADK Python)
-cd agents && adk create agent-analise-tecnica
-adk create agent-fluxo-volume
-adk create agent-estatistica
-adk create agent-execucao
-adk create agent-gestao-risco
+# Estrutura:
+# app/main.py, app/api/, app/core/, app/services/
+# Dependencias: fastapi, firebase-admin, google-cloud-aiplatform, tenacity, pytest, uvicorn
 ```
 
 **Architectural Decisions Provided by Starters:**
@@ -114,183 +111,266 @@ adk create agent-gestao-risco
 **Language & Runtime:**
 - Frontend: TypeScript 5 + React 19 + Next.js 16 (App Router)
 - Backend: Python 3.12+ + FastAPI 0.135+ + Uvicorn
-- Agentes: Python 3.12+ + Google ADK
 
 **Styling Solution:**
-- Tailwind CSS 4 + shadcn/ui (dark theme default, customizável)
+- Tailwind CSS 4 + shadcn/ui (dark theme default, customizavel)
 
 **Build Tooling:**
 - Frontend: Turbopack (Next.js 16 built-in)
 - Backend: Docker + uvicorn
-- CI/CD: GitHub Actions → Cloud Run deploy
+- CI/CD: GitHub Actions -> Cloud Run deploy
 
 **Testing Framework:**
-- Frontend: Jest/Vitest + React Testing Library
+- Frontend: Vitest + React Testing Library
 - Backend: pytest + httpx (async test client)
-- Agentes: pytest + ADK testing utilities
 
 **Code Organization:**
-- Monorepo com 3 workspaces independentes
+- Monorepo com 2 workspaces independentes
 - Frontend: App Router (app/), components/, lib/, hooks/
-- Backend: app/api/ (routes), app/models/ (SQLModel), app/core/ (config, security), app/services/ (business logic)
-- Agentes: um diretório por agente com agent.py + tools + configs
+- Backend: app/api/ (routes), app/core/ (config, security), app/services/ (business logic)
 
 **Development Experience:**
 - Frontend: Hot reload via Turbopack, TypeScript strict mode
 - Backend: Hot reload via uvicorn --reload, type hints
-- Agentes: `adk web` para teste local com UI
 
-**Note:** Inicialização do projeto usando estes comandos será a primeira story de implementação.
+**Note:** Inicializacao do projeto usando estes comandos sera a primeira story de implementacao.
 
 ## Core Architectural Decisions
 
 ### Decision Priority Analysis
 
 **Critical Decisions (Block Implementation):**
-- Data architecture: PostgreSQL (Cloud SQL) + SQLModel + Alembic + Redis (Memorystore)
-- Auth: Hotmart webhooks → JWT + refresh tokens
-- API: REST (FastAPI nativo) + WebSocket nativo FastAPI
+- Data architecture: Firebase Firestore + Firebase Auth (custom claims)
+- Auth: Hotmart webhooks -> Firebase Auth user creation + custom claims para RBAC
+- API: REST (FastAPI) + WebSocket nativo FastAPI
 - Frontend: Next.js 16 + TanStack Query + Zustand
-- Deploy: GitHub Actions → Cloud Run (DEV + PROD)
+- Deploy: GitHub Actions -> Cloud Run (DEV + PROD)
 
 **Important Decisions (Shape Architecture):**
-- Audit logs em tabela dedicada PostgreSQL (compliance/queryable)
-- File storage via GCS
-- Backend ↔ Agent Engine via SDK Python
+- Audit logs em colecao dedicada Firestore (append-only, compliance)
+- File storage via Firebase Storage (PDFs, planilhas da biblioteca)
+- Backend <-> Agent Engine via SDK Python
 - Secrets via Google Secret Manager
+- Panda Video API para videos gravados
+- Zoom links/embeds para aulas ao vivo
 
 **Deferred Decisions (Post-MVP):**
-- CDN para assets estáticos (avaliar após métricas de performance)
-- Redis Cluster (escalar se necessário, Memorystore padrão suficiente para MVP)
-- Observability avançada (APM, distributed tracing)
+- CDN para assets estaticos (avaliar apos metricas de performance)
+- Redis/Memorystore para caching (se Firestore nao atender latencia)
+- Observability avancada (APM, distributed tracing)
 
 ### Data Architecture
 
-| Decisão | Escolha | Versão | Rationale |
-|---------|---------|--------|-----------|
-| Database | PostgreSQL | Cloud SQL (latest) | Dados financeiros estruturados, compliance LGPD, transações ACID |
-| ORM | SQLModel | latest | Integração nativa FastAPI + Pydantic, type-safe |
-| Migrations | Alembic | latest | Padrão para SQLModel/SQLAlchemy, versionamento de schema |
-| Caching | Redis | Memorystore (Redis 7.2) | Sessões, cache de dados de mercado, rate limiting |
-| Audit logs | Tabela dedicada PostgreSQL | — | Logs imutáveis e queryáveis (compliance CNPI/CVM), INSERT-only, sem UPDATE/DELETE |
-| File storage | Google Cloud Storage (GCS) | — | PDFs, planilhas da biblioteca educacional, escalável, integração nativa GCP |
+| Decisao | Escolha | Rationale |
+|---------|---------|-----------|
+| Database | Firebase Firestore | NoSQL document-based, serverless, auto-scaling, security rules nativas, SDK para Python e JS |
+| Auth | Firebase Auth | Managed auth, custom claims para RBAC, integracao nativa com Firestore security rules |
+| Audit logs | Colecao dedicada Firestore | Documentos append-only (nunca update/delete), query por user_id + agent_id + timestamp |
+| File storage | Firebase Storage | PDFs, planilhas da biblioteca educacional, integrado com Firebase Auth para controle de acesso |
+| Caching | Firestore in-memory (SDK) | Cache local do SDK Firestore para leituras frequentes. Redis/Memorystore se necessario post-MVP |
+| Session/tokens | Firebase Auth tokens | ID tokens gerenciados pelo Firebase, custom claims para roles, refresh automatico |
 
-**Modelo de dados — implicações:**
-- Tabelas por domínio: users, subscriptions, assessments, agent_configs, recommendations, operations, gamification, education
-- Tabela de audit_logs: append-only, particionada por data, índices em user_id + agent_id + timestamp
-- Isolamento de dados financeiros por usuário (row-level security ou filtro via aplicação)
+**Modelo de dados — colecoes Firestore:**
+
+```
+users/{userId}
+  - email, displayName, role, traderLevel, xp, rank, streak, createdAt, updatedAt
+  - assessmentCompleted, termsAccepted, hotmartSubscriptionId
+  /subscriptions/{subId} - hotmart data, status, dates
+
+agent_configs/{agentId}
+  - name, description, type, markets[], status (active/inactive)
+  - engineEndpoint, config{}, createdAt, updatedAt, createdBy
+
+audit_logs/{logId}
+  - userId, agentId, action, inputData, decision, justification, result
+  - timestamp, requestId
+  (append-only — NUNCA update ou delete)
+
+operations/{operationId}
+  - userId, asset, market, entryPrice, exitPrice, volume, pnl
+  - operatorId, createdAt, validatedAt
+
+recommendations/{recId}
+  - userId, agentId, type, content, confidence, feedback
+  - createdAt, status
+
+education_live_classes/{classId}
+  - title, professor, category, zoomLink, scheduledAt, duration
+  - traderLevel, status, createdBy
+
+education_videos/{videoId}
+  - title, description, category, subject, traderLevel
+  - pandaVideoId, pandaVideoUrl, thumbnailUrl
+  - createdAt, createdBy
+
+education_materials/{materialId}
+  - title, description, category, traderLevel
+  - fileUrl (Firebase Storage), fileType (pdf/xlsx), fileSize
+  - createdAt, createdBy
+
+gamification_missions/{missionId}
+  - title, description, xpReward, type (daily/weekly)
+  - criteria{}, isActive, createdBy
+
+users/{userId}/gamification_progress/{progressId}
+  - missionId, completed, completedAt, xpEarned
+
+users/{userId}/xp_events/{eventId}
+  - source, action, xpAmount, timestamp
+
+leaderboard/{period}
+  - rankings[]: {userId, displayName, xp, rank, position}
+  - updatedAt
+```
+
+**Firestore Security Rules (principios):**
+- Cada usuario le/escreve apenas seus proprios dados
+- `audit_logs`: apenas backend (Admin SDK) escreve; ninguem deleta
+- `agent_configs`: apenas role admin escreve
+- `education_*`: apenas role admin escreve, traders leem
+- `operations`: apenas role operador escreve, traders leem seus proprios dados
+- Rate limiting via Cloud Functions ou middleware backend
 
 ### Authentication & Security
 
-| Decisão | Escolha | Rationale |
+| Decisao | Escolha | Rationale |
 |---------|---------|-----------|
-| Auth source | Hotmart webhooks (compra/cancelamento/vencimento) | Billing delegado, sem registro próprio |
-| Token strategy | JWT (access token 15min) + Refresh token (7 dias, httpOnly cookie) | Segurança + UX sem re-login constante |
-| Webhook validation | Assinatura HMAC do Hotmart | Prevenir falsificação de webhooks |
-| Encryption at rest | AES-256 (Cloud SQL encryption) | Dados financeiros sensíveis |
-| Encryption in transit | TLS 1.3 | Padrão de segurança |
-| RBAC | 4 roles: trader, operador, admin, suporte | Decorator/middleware no FastAPI, verificação por endpoint |
-| Rate limiting | Redis-based (Memorystore) | Proteção contra abuso, por IP + por usuário |
-| LGPD | Consentimento explícito, soft-delete com retenção, endpoint de exclusão/portabilidade | Compliance obrigatório |
+| Auth provider | Firebase Auth | Managed, SDKs oficiais Python/JS, custom claims, integracao Firestore |
+| User provisioning | Hotmart webhook -> backend cria user via Firebase Admin SDK | Compra no Hotmart = conta criada automaticamente |
+| RBAC | Firebase Auth custom claims (role: trader/operador/admin/suporte) | Propagado automaticamente no ID token, verificavel no frontend e backend |
+| Token strategy | Firebase ID tokens (1h auto-refresh) | Gerenciado pelo SDK, sem implementacao manual de JWT/refresh |
+| Webhook validation | Assinatura HMAC do Hotmart | Prevenir falsificacao de webhooks |
+| Encryption at rest | Firestore encryption (Google-managed) | Dados financeiros sensiveis, encryption transparente |
+| Encryption in transit | TLS 1.3 | Padrao de seguranca |
+| Rate limiting | Middleware FastAPI (in-memory ou Firestore counters) | Protecao contra abuso, por IP + por usuario |
+| LGPD | Consentimento explicito, soft-delete com retencao, endpoint de exclusao/portabilidade | Compliance obrigatorio |
+
+**Fluxo de autenticacao:**
+
+```
+1. Usuario compra no Hotmart
+2. Hotmart envia webhook POST /api/v1/webhooks/hotmart
+3. Backend valida assinatura HMAC
+4. Backend cria usuario no Firebase Auth (email + senha temporaria)
+5. Backend seta custom claims: {role: "trader", subscription: "active"}
+6. Backend cria documento em users/{userId} no Firestore
+7. Email enviado ao usuario com credenciais
+8. Usuario faz login via Firebase Auth (frontend SDK)
+9. Frontend recebe ID token com custom claims
+10. Todas as requests ao backend incluem ID token no header Authorization
+11. Backend verifica token via Firebase Admin SDK + checa custom claims
+```
 
 ### API & Communication Patterns
 
-| Decisão | Escolha | Rationale |
+| Decisao | Escolha | Rationale |
 |---------|---------|-----------|
-| API style | REST | FastAPI nativo, OpenAPI docs automático, padrão do time |
-| WebSocket | FastAPI nativo (Starlette WebSockets) | Páginas de agentes — real-time sem lib externa |
-| Backend ↔ Agent Engine | SDK Python do Agent Engine | Comunicação direta, type-safe, circuit breaker via tenacity |
-| API docs | Swagger/OpenAPI (FastAPI auto-generated) | Zero esforço, sempre atualizado |
-| Error handling | Respostas padronizadas JSON: `{detail, code, status}` | Consistência, facilidade de parsing no frontend |
-| Serialization | Pydantic v2 (via FastAPI/SQLModel) | Validação + serialização unificada |
+| API style | REST | FastAPI nativo, OpenAPI docs automatico, padrao do time |
+| WebSocket | FastAPI nativo (Starlette WebSockets) | Paginas de agentes — real-time sem lib externa |
+| Backend <-> Agent Engine | SDK Python (google-cloud-aiplatform) | Comunicacao direta, type-safe, circuit breaker via tenacity |
+| Backend <-> Firestore | Firebase Admin SDK (Python) | Acesso server-side com privilegios admin, sem security rules |
+| Frontend <-> Firestore | Firebase JS SDK (leituras real-time) | Listeners para updates de dashboard e gamificacao |
+| Backend <-> Panda Video | REST API (httpx) | Listagem e gestao de videos gravados |
+| API docs | Swagger/OpenAPI (FastAPI auto-generated) | Zero esforco, sempre atualizado |
+| Error handling | Respostas padronizadas JSON: `{detail, code, status}` | Consistencia, facilidade de parsing no frontend |
+| Serialization | Pydantic v2 (via FastAPI) | Validacao + serializacao unificada |
+
+**Nota sobre acesso ao Firestore:**
+- **Backend (Python):** Firebase Admin SDK — bypassa security rules, acesso total. Usado para writes criticos (audit logs, operacoes, webhooks)
+- **Frontend (JS):** Firebase JS SDK — respeitando security rules. Usado para reads real-time (dashboard, gamificacao, perfil)
+- **Writes do frontend:** Sempre via API REST (backend valida e escreve no Firestore). Frontend NUNCA escreve diretamente no Firestore
 
 ### Frontend Architecture
 
-| Decisão | Escolha | Versão | Rationale |
+| Decisao | Escolha | Versao | Rationale |
 |---------|---------|--------|-----------|
-| Framework | Next.js (App Router) | 16.1 | SSR/SSG para performance, SPA-like com App Router |
-| Server state | TanStack Query | 5.x | Cache, invalidação, background refetch para dados da API REST |
-| Client state | Zustand | 5.x | Estado local leve (tema, UI state, preferências), minimal boilerplate |
-| Styling | Tailwind CSS + shadcn/ui | Tailwind 4, shadcn latest | Design system consistente, dark theme, componentes acessíveis |
-| Forms | React Hook Form + Zod | latest | Validação type-safe, performance, integração com shadcn/ui |
-| Real-time | WebSocket nativo (useEffect + useRef) | — | Páginas de agentes apenas, sem lib pesada |
-| Icons | Lucide React | latest | Padrão do shadcn/ui |
+| Framework | Next.js (App Router) | 16 | SSR/SSG para performance, SPA-like com App Router |
+| Server state | TanStack Query | 5.x | Cache, invalidacao, background refetch para dados da API REST |
+| Client state | Zustand | 5.x | Estado local leve (tema, UI state, preferencias), minimal boilerplate |
+| Real-time state | Firebase JS SDK (onSnapshot) | latest | Listeners Firestore para dashboard e gamificacao em real-time |
+| Styling | Tailwind CSS + shadcn/ui | Tailwind 4, shadcn latest | Design system consistente, dark theme, componentes acessiveis |
+| Forms | React Hook Form + Zod | latest | Validacao type-safe, performance, integracao com shadcn/ui |
+| Real-time (agentes) | WebSocket nativo (useEffect + useRef) | — | Paginas de agentes apenas, sem lib pesada |
+| Video player | Panda Video embed | — | Player gerenciado pela Panda Video, embed via iframe/SDK |
+| Icons | Lucide React | latest | Padrao do shadcn/ui |
+| Auth | Firebase JS SDK (onAuthStateChanged) | latest | Login, logout, token management automatico |
 
 ### Infrastructure & Deployment
 
-| Decisão | Escolha | Rationale |
+| Decisao | Escolha | Rationale |
 |---------|---------|-----------|
-| Cloud | GCP | Agent Engine nativo, Cloud Run, Cloud SQL, Memorystore, GCS |
-| Compute | Cloud Run (2 serviços: frontend + backend) | Serverless, auto-scaling, pay-per-use |
-| Database | Cloud SQL (PostgreSQL) | Managed, backup automático, alta disponibilidade |
-| Cache | Cloud Memorystore (Redis 7.2) | Managed, baixa latência, mesmo VPC |
-| File storage | Google Cloud Storage | PDFs, planilhas, escalável |
-| Secrets | Google Secret Manager | Chaves API, JWT secret, Hotmart webhook secret |
-| CI/CD | GitHub Actions | 2 pipelines: frontend + backend, deploy automático |
-| Environments | DEV + PROD | Mínimo viável, DEV para testes, PROD para produção |
-| Monitoring | Cloud Monitoring + Cloud Logging | Nativo GCP, sem custo adicional de ferramentas |
-| DNS/SSL | Cloud Run managed HTTPS | TLS automático |
+| Cloud | GCP + Firebase | Agent Engine nativo, Cloud Run, Firebase (Auth + Firestore + Storage) |
+| Compute | Cloud Run (2 servicos: frontend + backend) | Serverless, auto-scaling, pay-per-use |
+| Database | Firebase Firestore | Managed, serverless, auto-scaling, security rules |
+| Auth | Firebase Auth | Managed, custom claims, SDKs oficiais |
+| File storage | Firebase Storage | PDFs, planilhas, integrado com Firebase Auth |
+| Secrets | Google Secret Manager | Chaves API (Hotmart, Panda Video), webhook secrets |
+| CI/CD | GitHub Actions | 2 pipelines: frontend + backend, deploy automatico |
+| Environments | DEV + PROD | Projetos Firebase separados (dev/prod), Cloud Run separado |
+| Monitoring | Cloud Monitoring + Cloud Logging | Nativo GCP, sem custo adicional |
+| DNS/SSL | Cloud Run managed HTTPS | TLS automatico |
 
 ### Decision Impact Analysis
 
 **Implementation Sequence:**
-1. Infra base (Cloud SQL, Memorystore, GCS, Secret Manager)
-2. Backend FastAPI (auth, models, API REST, WebSocket)
-3. Frontend Next.js (setup, shadcn, auth flow, routing)
-4. Agentes ADK (scaffold, deploy Agent Engine)
-5. Integração frontend ↔ backend ↔ agentes
+1. Firebase setup (Auth + Firestore + Storage + Security Rules)
+2. Backend FastAPI (auth middleware, Firestore integration, API REST)
+3. Frontend Next.js (setup, shadcn, Firebase Auth, routing)
+4. Integracao frontend <-> backend (TanStack Query + Firebase real-time)
+5. Integracoes externas (Hotmart webhooks, Panda Video API, Zoom)
 6. CI/CD GitHub Actions
 
 **Cross-Component Dependencies:**
-- Auth permeia tudo: Hotmart → backend (JWT) → frontend (token) → RBAC em cada endpoint
-- Redis é usado por: auth (sessions), rate limiting, cache de dados de mercado
-- Audit logs são escritos por: agentes (recomendações), backend (ações admin), operator panel (input dados)
-- Gamificação escuta eventos de: agentes, educação, login diário — precisa de event bus interno (ou service layer)
-- TanStack Query no frontend depende de API REST padronizada no backend
+- Auth permeia tudo: Hotmart -> backend (Firebase Admin SDK) -> frontend (Firebase JS SDK) -> custom claims em cada endpoint
+- Firestore e compartilhado: backend escreve (Admin SDK), frontend le (JS SDK com security rules)
+- Audit logs sao escritos por: agent_service (recomendacoes), admin actions, operator panel (input dados)
+- Gamificacao escuta eventos de: educacao, login diario, exploracao de agentes — service layer no backend
+- TanStack Query no frontend para API REST; Firebase onSnapshot para real-time
 
 ## Implementation Patterns & Consistency Rules
 
 ### Pattern Categories Defined
 
-**22 áreas de conflito potencial identificadas** onde agentes de IA poderiam fazer escolhas diferentes. Padrões definidos abaixo garantem consistência.
+**20 areas de conflito potencial identificadas** onde agentes de IA poderiam fazer escolhas diferentes. Padroes definidos abaixo garantem consistencia.
 
 ### Naming Patterns
 
-**Database Naming Conventions:**
-- Tabelas: `snake_case` plural → `users`, `audit_logs`, `agent_configs`, `daily_missions`
-- Colunas: `snake_case` → `user_id`, `created_at`, `is_active`
-- Foreign keys: `{tabela_singular}_id` → `user_id`, `agent_config_id`
-- Índices: `ix_{tabela}_{colunas}` → `ix_users_email`, `ix_audit_logs_user_id_created_at`
-- Constraints: `uq_{tabela}_{coluna}` (unique), `ck_{tabela}_{regra}` (check)
+**Firestore Collection/Document Naming:**
+- Colecoes: `snake_case` plural -> `users`, `audit_logs`, `agent_configs`, `education_videos`
+- Campos de documentos: `snake_case` -> `user_id`, `created_at`, `is_active`
+- Subcollections: `snake_case` -> `users/{id}/xp_events`, `users/{id}/gamification_progress`
+- Document IDs: auto-generated (Firestore) para entidades, `userId` para documentos de perfil
 
 **API Naming Conventions:**
 - Base path: `/api/v1/`
-- Endpoints: plural, kebab-case → `/api/v1/users`, `/api/v1/agent-configs`, `/api/v1/audit-logs`
-- Route params: `{id}` → `/api/v1/users/{id}`
-- Query params: `snake_case` → `?page_size=20&sort_by=created_at`
+- Endpoints: plural, kebab-case -> `/api/v1/users`, `/api/v1/agent-configs`, `/api/v1/audit-logs`
+- Route params: `{id}` -> `/api/v1/users/{id}`
+- Query params: `snake_case` -> `?page_size=20&sort_by=created_at`
 - Headers custom: `X-Request-Id`, `X-User-Role`
-- JSON fields: `snake_case` em toda a API → `user_id`, `created_at`, `is_active`
+- JSON fields: `snake_case` em toda a API -> `user_id`, `created_at`, `is_active`
 
 **Backend Code Naming (Python):**
-- Funções/variáveis: `snake_case` → `get_user_by_id`, `validate_webhook`
-- Classes: `PascalCase` → `UserService`, `AgentConfig`, `AuditLogRepository`
-- Constantes: `UPPER_SNAKE_CASE` → `MAX_RETRY_COUNT`, `JWT_EXPIRATION_MINUTES`
-- Arquivos/módulos: `snake_case` → `user_service.py`, `agent_config.py`
-- Routers FastAPI: `{dominio}_router.py` → `users_router.py`, `agents_router.py`
+- Funcoes/variaveis: `snake_case` -> `get_user_by_id`, `validate_webhook`
+- Classes: `PascalCase` -> `UserService`, `AgentConfig`, `AuditLogService`
+- Constantes: `UPPER_SNAKE_CASE` -> `MAX_RETRY_COUNT`, `PANDA_VIDEO_API_URL`
+- Arquivos/modulos: `snake_case` -> `user_service.py`, `agent_config.py`
+- Routers FastAPI: `{dominio}_router.py` -> `users_router.py`, `agents_router.py`
 
 **Frontend Code Naming (TypeScript):**
-- Componentes: `PascalCase` → `AgentCard.tsx`, `PerformanceDashboard.tsx`
-- Hooks: `camelCase` com prefix `use` → `useAgentData.ts`, `useWebSocket.ts`
-- Utilitários: `camelCase` → `formatCurrency.ts`, `parseApiResponse.ts`
-- Variáveis/funções: `camelCase` → `getUserData`, `isLoading`
-- Pastas: `kebab-case` → `agent-cards/`, `performance-dashboard/`
-- Types/Interfaces: `PascalCase` → `User`, `AgentConfig`, `ApiResponse<T>`
-- Constantes: `UPPER_SNAKE_CASE` → `API_BASE_URL`, `WS_RECONNECT_INTERVAL`
+- Componentes: `PascalCase` -> `AgentCard.tsx`, `PerformanceDashboard.tsx`
+- Hooks: `camelCase` com prefix `use` -> `useAgentData.ts`, `useWebSocket.ts`
+- Utilitarios: `camelCase` -> `formatCurrency.ts`, `parseApiResponse.ts`
+- Variaveis/funcoes: `camelCase` -> `getUserData`, `isLoading`
+- Pastas: `kebab-case` -> `agent-cards/`, `performance-dashboard/`
+- Types/Interfaces: `PascalCase` -> `User`, `AgentConfig`, `ApiResponse<T>`
+- Constantes: `UPPER_SNAKE_CASE` -> `API_BASE_URL`, `WS_RECONNECT_INTERVAL`
 
-**Conversão snake_case ↔ camelCase:**
-- Interceptor no frontend (TanStack Query) converte automaticamente `snake_case` (API) → `camelCase` (JS) nas responses
-- Interceptor converte `camelCase` (JS) → `snake_case` (API) nos requests
-- Nenhuma conversão manual nos componentes
+**Conversao snake_case <-> camelCase:**
+- Interceptor no frontend (TanStack Query) converte automaticamente `snake_case` (API) -> `camelCase` (JS) nas responses
+- Interceptor converte `camelCase` (JS) -> `snake_case` (API) nos requests
+- Nenhuma conversao manual nos componentes
+- Firebase JS SDK retorna campos como estao no Firestore (snake_case) — interceptor no hook converte
 
 ### Structure Patterns
 
@@ -301,39 +381,56 @@ backend/
 │   ├── main.py                 # FastAPI app, middleware, startup
 │   ├── api/
 │   │   ├── v1/
-│   │   │   ├── users_router.py
-│   │   │   ├── agents_router.py
-│   │   │   ├── education_router.py
-│   │   │   ├── gamification_router.py
-│   │   │   ├── operator_router.py
-│   │   │   ├── admin_router.py
-│   │   │   └── webhooks_router.py
-│   │   └── deps.py             # Dependencies (auth, db session)
-│   ├── models/                 # SQLModel models
-│   │   ├── user.py
-│   │   ├── agent_config.py
-│   │   ├── recommendation.py
-│   │   ├── audit_log.py
-│   │   └── ...
-│   ├── schemas/                # Pydantic request/response schemas
-│   │   ├── user.py
-│   │   └── ...
-│   ├── services/               # Business logic
-│   │   ├── user_service.py
-│   │   ├── agent_service.py
-│   │   ├── gamification_service.py
-│   │   └── ...
-│   ├── core/
-│   │   ├── config.py           # Settings via pydantic-settings
-│   │   ├── security.py         # JWT, hashing, RBAC
-│   │   ├── redis.py            # Redis client
-│   │   └── exceptions.py       # Custom exceptions
-│   └── utils/                  # Helpers puros
-├── tests/
-│   ├── api/
+│   │   │   ├── __init__.py
+│   │   │   ├── users_router.py        # FR1-FR6: auth, profile, LGPD
+│   │   │   ├── agents_router.py       # FR7-FR11: agent registry, interaction
+│   │   │   ├── dashboard_router.py    # FR20-FR24: performance, historico
+│   │   │   ├── education_router.py    # FR25-FR31: aulas, videos, biblioteca
+│   │   │   ├── gamification_router.py # FR32-FR38: XP, missoes, ranking
+│   │   │   ├── operator_router.py     # FR39-FR42: input Nelogica
+│   │   │   ├── admin_router.py        # FR43-FR46: CRUD, metricas
+│   │   │   ├── support_router.py      # FR47-FR49: suporte
+│   │   │   └── webhooks_router.py     # Hotmart webhooks
+│   │   ├── deps.py                    # get_current_user, require_role
+│   │   └── websocket.py              # WebSocket endpoints (agentes)
 │   ├── services/
-│   └── conftest.py
-├── alembic/                    # Migrations
+│   │   ├── __init__.py
+│   │   ├── auth_service.py           # Firebase Auth, Hotmart webhook processing
+│   │   ├── user_service.py
+│   │   ├── agent_service.py          # Agent Engine SDK integration
+│   │   ├── dashboard_service.py
+│   │   ├── education_service.py      # Panda Video API + Zoom + materiais
+│   │   ├── gamification_service.py   # XP engine, events
+│   │   ├── operator_service.py
+│   │   ├── audit_service.py          # Logging imutavel (Firestore)
+│   │   └── file_service.py           # Firebase Storage upload/download
+│   ├── core/
+│   │   ├── __init__.py
+│   │   ├── config.py                 # pydantic-settings
+│   │   ├── security.py               # Firebase token verification, RBAC
+│   │   ├── firebase.py               # Firebase Admin SDK initialization
+│   │   ├── exceptions.py             # AppException, NotFoundError, etc.
+│   │   ├── middleware.py             # Error handler, request_id, logging
+│   │   └── response.py              # Wrapper helpers: success(), error()
+│   └── schemas/
+│       ├── __init__.py
+│       ├── common.py                 # ApiResponse, PaginatedResponse, ErrorResponse
+│       ├── user.py
+│       ├── agent.py
+│       ├── education.py
+│       ├── gamification.py
+│       └── operator.py
+├── tests/
+│   ├── conftest.py                   # Fixtures: firebase mock, client, auth
+│   ├── api/
+│   │   ├── test_users.py
+│   │   ├── test_agents.py
+│   │   ├── test_webhooks.py
+│   │   └── ...
+│   └── services/
+│       ├── test_auth_service.py
+│       ├── test_gamification_service.py
+│       └── ...
 ├── requirements.txt
 └── Dockerfile
 ```
@@ -343,63 +440,147 @@ backend/
 frontend/
 ├── src/
 │   ├── app/                    # Next.js App Router
-│   │   ├── (auth)/             # Route group: pages autenticadas
-│   │   │   ├── dashboard/
-│   │   │   ├── agents/[id]/
-│   │   │   ├── education/
-│   │   │   └── layout.tsx
-│   │   ├── (admin)/            # Route group: admin panel
-│   │   ├── (operator)/         # Route group: operator panel
+│   │   ├── globals.css
+│   │   ├── layout.tsx           # Root layout (providers, theme, Firebase init)
 │   │   ├── login/
-│   │   └── layout.tsx
+│   │   │   └── page.tsx         # Login page (Firebase Auth)
+│   │   ├── onboarding/
+│   │   │   ├── terms/
+│   │   │   │   └── page.tsx     # Termos de uso + disclaimer
+│   │   │   ├── password/
+│   │   │   │   └── page.tsx     # Troca de senha
+│   │   │   └── assessment/
+│   │   │       └── page.tsx     # Assessment de nivel
+│   │   ├── (auth)/
+│   │   │   ├── layout.tsx       # Auth layout (header, nav tabs)
+│   │   │   ├── dashboard/
+│   │   │   │   └── page.tsx     # Dashboard principal
+│   │   │   ├── agents/
+│   │   │   │   ├── page.tsx     # Lista de agentes (registry)
+│   │   │   │   └── [id]/
+│   │   │   │       └── page.tsx # Pagina dedicada do agente
+│   │   │   ├── education/
+│   │   │   │   ├── page.tsx     # Capital School
+│   │   │   │   ├── live/
+│   │   │   │   │   └── page.tsx # Aulas ao vivo (Zoom embed/link)
+│   │   │   │   ├── videos/
+│   │   │   │   │   └── page.tsx # Videos gravados (Panda Video)
+│   │   │   │   └── library/
+│   │   │   │       └── page.tsx # Biblioteca (PDFs, planilhas)
+│   │   │   ├── profile/
+│   │   │   │   └── page.tsx     # Perfil + LGPD (exclusao, portabilidade)
+│   │   │   └── support/
+│   │   │       └── page.tsx     # Chat de suporte
+│   │   ├── (operator)/
+│   │   │   ├── layout.tsx       # Operator layout
+│   │   │   └── panel/
+│   │   │       └── page.tsx     # Input dados Nelogica
+│   │   └── (admin)/
+│   │       ├── layout.tsx       # Admin layout
+│   │       ├── dashboard/
+│   │       │   └── page.tsx     # Metricas (MRR, churn, etc.)
+│   │       ├── agents/
+│   │       │   └── page.tsx     # CRUD registry agentes de IA
+│   │       ├── education/
+│   │       │   └── page.tsx     # CRUD aulas (Zoom), videos (Panda Video), biblioteca
+│   │       ├── gamification/
+│   │       │   └── page.tsx     # Config missoes, desafios, XP
+│   │       └── users/
+│   │           └── page.tsx     # Gestao de usuarios
 │   ├── components/
-│   │   ├── ui/                 # shadcn/ui components
-│   │   ├── agent-card/
-│   │   ├── performance-dashboard/
-│   │   ├── narrative-summary/
-│   │   └── ...
+│   │   ├── ui/                  # shadcn/ui components
+│   │   │   ├── button.tsx
+│   │   │   ├── card.tsx
+│   │   │   ├── dialog.tsx
+│   │   │   ├── skeleton.tsx
+│   │   │   ├── toast.tsx
+│   │   │   └── ...
+│   │   ├── layout/
+│   │   │   ├── Header.tsx
+│   │   │   ├── NavTabs.tsx
+│   │   │   └── ErrorBoundary.tsx
+│   │   ├── agent/
+│   │   │   ├── AgentCard.tsx
+│   │   │   ├── AgentPage.tsx
+│   │   │   ├── AgentChat.tsx
+│   │   │   └── AgentStatus.tsx
+│   │   ├── dashboard/
+│   │   │   ├── NarrativeSummary.tsx
+│   │   │   ├── PerformanceDashboard.tsx
+│   │   │   └── TradeRecommendation.tsx
+│   │   ├── gamification/
+│   │   │   ├── GamificationSidebar.tsx
+│   │   │   ├── XpBar.tsx
+│   │   │   ├── StreakTracker.tsx
+│   │   │   ├── DailyMissions.tsx
+│   │   │   ├── WeeklyChallenges.tsx
+│   │   │   └── Leaderboard.tsx
+│   │   ├── education/
+│   │   │   ├── CapitalSchoolSection.tsx
+│   │   │   ├── LiveClassCard.tsx
+│   │   │   ├── VideoPlayer.tsx
+│   │   │   ├── WeeklySchedule.tsx
+│   │   │   └── MaterialLibrary.tsx
+│   │   ├── operator/
+│   │   │   └── OperatorPanel.tsx
+│   │   └── admin/
+│   │       ├── AdminPanel.tsx
+│   │       ├── AgentRegistryCrud.tsx
+│   │       ├── EducationCrud.tsx
+│   │       └── MetricsDashboard.tsx
 │   ├── hooks/
+│   │   ├── use-auth.ts          # Firebase Auth state
 │   │   ├── use-agent-data.ts
 │   │   ├── use-websocket.ts
-│   │   └── use-auth.ts
+│   │   ├── use-gamification.ts  # Firestore real-time listener
+│   │   ├── use-dashboard.ts     # Firestore real-time listener
+│   │   └── use-education.ts
 │   ├── lib/
-│   │   ├── api-client.ts       # Fetch wrapper + snake↔camel
-│   │   ├── utils.ts
+│   │   ├── api-client.ts       # Fetch wrapper + snake<->camel + Firebase token
+│   │   ├── firebase.ts         # Firebase JS SDK initialization
+│   │   ├── websocket-client.ts  # WebSocket manager
+│   │   ├── utils.ts            # formatCurrency, formatDate, etc.
 │   │   └── constants.ts
-│   ├── stores/                 # Zustand stores
-│   │   ├── auth-store.ts
-│   │   └── ui-store.ts
+│   ├── stores/
+│   │   ├── auth-store.ts       # Zustand: user, role
+│   │   └── ui-store.ts         # Zustand: theme, sidebar, modais
 │   └── types/
-│       ├── api.ts              # API response types
+│       ├── api.ts              # ApiResponse<T>, PaginatedResponse<T>
 │       ├── user.ts
-│       └── agent.ts
+│       ├── agent.ts
+│       ├── education.ts
+│       └── gamification.ts
 ├── __tests__/
 │   ├── components/
+│   │   ├── agent/
+│   │   ├── dashboard/
+│   │   └── gamification/
 │   ├── hooks/
 │   └── lib/
 ├── public/
+│   └── assets/
 └── Dockerfile
 ```
 
 ### Format Patterns
 
-**API Response Wrapper (padrão obrigatório):**
+**API Response Wrapper (padrao obrigatorio):**
 
 ```json
 // Sucesso
 {
     "data": { ... },
     "meta": {
-        "timestamp": "2026-03-03T10:30:00Z",
+        "timestamp": "2026-03-05T10:30:00Z",
         "request_id": "uuid"
     }
 }
 
-// Sucesso com lista + paginação
+// Sucesso com lista + paginacao
 {
     "data": [ ... ],
     "meta": {
-        "timestamp": "2026-03-03T10:30:00Z",
+        "timestamp": "2026-03-05T10:30:00Z",
         "request_id": "uuid",
         "pagination": {
             "page": 1,
@@ -418,12 +599,12 @@ frontend/
         "field": null
     },
     "meta": {
-        "timestamp": "2026-03-03T10:30:00Z",
+        "timestamp": "2026-03-05T10:30:00Z",
         "request_id": "uuid"
     }
 }
 
-// Erro de validação
+// Erro de validacao
 {
     "error": {
         "code": "VALIDATION_ERROR",
@@ -433,105 +614,112 @@ frontend/
         ]
     },
     "meta": {
-        "timestamp": "2026-03-03T10:30:00Z",
+        "timestamp": "2026-03-05T10:30:00Z",
         "request_id": "uuid"
     }
 }
 ```
 
-**HTTP Status Codes (padrão):**
+**HTTP Status Codes (padrao):**
 - `200` — Sucesso (GET, PUT, PATCH)
 - `201` — Criado (POST)
-- `204` — Sem conteúdo (DELETE)
-- `400` — Erro de validação
-- `401` — Não autenticado
-- `403` — Não autorizado (RBAC)
-- `404` — Não encontrado
+- `204` — Sem conteudo (DELETE)
+- `400` — Erro de validacao
+- `401` — Nao autenticado
+- `403` — Nao autorizado (RBAC)
+- `404` — Nao encontrado
 - `409` — Conflito
 - `422` — Erro de processamento
 - `429` — Rate limit excedido
 - `500` — Erro interno
-- `503` — Serviço indisponível (agente fora)
+- `503` — Servico indisponivel (agente fora)
 
 **Data Formats:**
-- Datas: ISO 8601 com timezone → `2026-03-03T10:30:00Z`
-- Moeda: Centavos (int) internamente, formatação no frontend → `3820` = R$ 38,20
-- Percentuais: Decimal → `0.73` = 73%
-- IDs: UUID v4 para entidades públicas, auto-increment para internas
+- Datas: ISO 8601 com timezone -> `2026-03-05T10:30:00Z`
+- Moeda: Centavos (int) internamente, formatacao no frontend -> `3820` = R$ 38,20
+- Percentuais: Decimal -> `0.73` = 73%
+- IDs: Firestore auto-generated IDs para entidades, Firebase Auth UID para usuarios
 - Booleans: `true`/`false` (nunca `1`/`0`)
-- Nulls: Campos ausentes = não incluir no JSON (nunca `"field": null` a menos que semântico)
+- Nulls: Campos ausentes = nao incluir no JSON (nunca `"field": null` a menos que semantico)
 
 ### Communication Patterns
 
-**Event System (interno — gamificação, aprendizado):**
-- Naming: `snake_case` com `{domínio}.{ação}` → `agent.recommendation_created`, `education.class_attended`, `gamification.xp_earned`
-- Payload padrão:
+**Event System (interno — gamificacao):**
+- Naming: `snake_case` com `{dominio}.{acao}` -> `education.video_watched`, `education.class_attended`, `gamification.xp_earned`, `agent.registry_explored`
+- Payload padrao:
 ```json
 {
-    "event": "agent.recommendation_created",
-    "user_id": "uuid",
-    "timestamp": "2026-03-03T10:30:00Z",
+    "event": "education.video_watched",
+    "user_id": "firebase-uid",
+    "timestamp": "2026-03-05T10:30:00Z",
     "data": { ... }
 }
 ```
-- Implementação: Service layer síncrono no MVP (sem message broker). Serviço de gamificação chamado após ações relevantes
+- Implementacao: Service layer sincrono no MVP (sem message broker). Servico de gamificacao chamado apos acoes relevantes
 
 **WebSocket Messages (agentes):**
 - Formato: JSON com `type` + `payload`
 ```json
-{"type": "agent_thinking", "payload": {"agent_id": "uuid", "status": "processing"}}
-{"type": "agent_response", "payload": {"agent_id": "uuid", "content": "...", "confidence": 0.73}}
-{"type": "agent_error", "payload": {"agent_id": "uuid", "code": "TIMEOUT", "detail": "..."}}
+{"type": "agent_thinking", "payload": {"agent_id": "id", "status": "processing"}}
+{"type": "agent_response", "payload": {"agent_id": "id", "content": "...", "confidence": 0.73}}
+{"type": "agent_error", "payload": {"agent_id": "id", "code": "TIMEOUT", "detail": "..."}}
 ```
 
-**State Management (Zustand):**
-- Um store por domínio: `auth-store.ts`, `ui-store.ts`
-- Pattern: actions dentro do store, nunca mutação direta
-- TanStack Query para todo server state — Zustand apenas para client state (tema, sidebar, modais)
+**State Management (Zustand + Firebase):**
+- Zustand: apenas client state (tema, sidebar, modais)
+- TanStack Query: server state via API REST
+- Firebase onSnapshot: real-time state (dashboard, gamificacao, perfil)
+- Pattern: actions dentro do store, nunca mutacao direta
 
 ### Process Patterns
 
 **Error Handling:**
-- Backend: Custom exceptions (`AppException`, `NotFoundError`, `ForbiddenError`) → middleware converte para wrapper padrão
-- Frontend: Error boundaries por seção (dashboard, agents, education) — falha isolada
-- Agentes indisponíveis: retorno `503` com fallback UI ("Agente temporariamente indisponível")
-- Nunca expor stack traces ao usuário
+- Backend: Custom exceptions (`AppException`, `NotFoundError`, `ForbiddenError`) -> middleware converte para wrapper padrao
+- Frontend: Error boundaries por secao (dashboard, agents, education) — falha isolada
+- Agentes indisponiveis: retorno `503` com fallback UI ("Agente temporariamente indisponivel")
+- Panda Video indisponivel: fallback UI ("Videos temporariamente indisponiveis")
+- Nunca expor stack traces ao usuario
 
 **Loading States:**
 - TanStack Query gerencia loading/error/success automaticamente
 - Skeleton loading (shadcn `Skeleton`) para componentes
-- Progress indicator para interações com agentes (latência variável)
+- Progress indicator para interacoes com agentes (latencia variavel)
 - Nunca tela em branco — sempre skeleton ou spinner
 
 **Retry Patterns:**
-- Backend → Agent Engine: 3 retries com backoff exponencial (tenacity)
-- Frontend → Backend: TanStack Query retry (3x, backoff)
-- Hotmart webhooks: Hotmart faz retry próprio; backend idempotente via `request_id`
+- Backend -> Agent Engine: 3 retries com backoff exponencial (tenacity)
+- Backend -> Panda Video API: 2 retries com backoff
+- Frontend -> Backend: TanStack Query retry (3x, backoff)
+- Hotmart webhooks: Hotmart faz retry proprio; backend idempotente via `request_id`
 
 **Authentication Flow:**
-- Access token expirado → refresh automático (interceptor)
-- Refresh token expirado → redirect para login
-- Webhook Hotmart invalida subscription → próximo request retorna `403`
+- Firebase ID token expirado -> SDK faz refresh automatico
+- Subscription cancelada (webhook Hotmart) -> custom claim atualizado -> proximo request retorna `403`
+- Frontend: `onAuthStateChanged` listener mantem estado sincronizado
 
 ### Enforcement Guidelines
 
 **Todos os agentes de IA DEVEM:**
-1. Seguir naming conventions por camada (Python snake_case, TypeScript camelCase)
+1. Seguir naming conventions por camada (Python snake_case, TypeScript camelCase, Firestore snake_case)
 2. Usar o wrapper padronizado em TODAS as respostas da API
 3. Colocar testes na pasta `tests/` (backend) ou `__tests__/` (frontend), nunca co-located
-4. Usar SQLModel para models, Pydantic para schemas, nunca dicts raw
-5. Usar TanStack Query para server state, Zustand apenas para client state
-6. Implementar error boundaries por seção no frontend
-7. Logar todas as ações dos agentes na tabela `audit_logs`
-8. Verificar RBAC em todo endpoint via dependency injection
+4. Usar Pydantic para schemas de request/response, nunca dicts raw
+5. Usar TanStack Query para server state via API, Firebase onSnapshot para real-time, Zustand apenas para client state
+6. Implementar error boundaries por secao no frontend
+7. Logar todas as acoes dos agentes na colecao `audit_logs` via `audit_service`
+8. Verificar RBAC em todo endpoint via Firebase token + custom claims (dependency injection)
+9. Frontend NUNCA escreve diretamente no Firestore — sempre via API REST
+10. Usar Firebase Admin SDK no backend para todas as operacoes Firestore
 
 **Anti-Patterns (PROIBIDOS):**
-- `any` no TypeScript (usar types explícitos)
-- SQL raw sem parameterização (sempre SQLModel/SQLAlchemy)
-- `console.log` em produção (usar logger estruturado)
-- State global mutável (usar Zustand ou TanStack Query)
+- `any` no TypeScript (usar types explicitos)
+- Firestore queries sem indice (criar indices compostos necessarios)
+- `console.log` em producao (usar logger estruturado)
+- State global mutavel (usar Zustand ou TanStack Query)
 - Retornar resposta sem wrapper na API
-- Armazenar secrets em código ou .env commitado
+- Armazenar secrets em codigo ou .env commitado
+- Frontend escrevendo diretamente no Firestore (sempre via backend API)
+- Deletar ou atualizar documentos em `audit_logs`
 
 ## Project Structure & Boundaries
 
@@ -556,123 +744,14 @@ ai-finance-app/
 │   ├── .env.local                   # (gitignored)
 │   ├── Dockerfile
 │   ├── src/
-│   │   ├── app/
-│   │   │   ├── globals.css
-│   │   │   ├── layout.tsx           # Root layout (providers, theme)
-│   │   │   ├── login/
-│   │   │   │   └── page.tsx         # Login page
-│   │   │   ├── onboarding/
-│   │   │   │   ├── terms/
-│   │   │   │   │   └── page.tsx     # Termos de uso + disclaimer
-│   │   │   │   ├── password/
-│   │   │   │   │   └── page.tsx     # Troca de senha
-│   │   │   │   └── assessment/
-│   │   │   │       └── page.tsx     # Assessment de nível
-│   │   │   ├── (auth)/
-│   │   │   │   ├── layout.tsx       # Auth layout (header, nav tabs)
-│   │   │   │   ├── dashboard/
-│   │   │   │   │   └── page.tsx     # Dashboard principal
-│   │   │   │   ├── agents/
-│   │   │   │   │   ├── page.tsx     # Lista de agentes
-│   │   │   │   │   └── [id]/
-│   │   │   │   │       └── page.tsx # Página dedicada do agente
-│   │   │   │   ├── education/
-│   │   │   │   │   ├── page.tsx     # Capital School
-│   │   │   │   │   ├── live/
-│   │   │   │   │   │   └── page.tsx # Aula ao vivo (iFrame)
-│   │   │   │   │   ├── recordings/
-│   │   │   │   │   │   └── page.tsx # Gravações
-│   │   │   │   │   └── library/
-│   │   │   │   │       └── page.tsx # Biblioteca (PDFs, planilhas)
-│   │   │   │   ├── profile/
-│   │   │   │   │   └── page.tsx     # Perfil + LGPD (exclusão, portabilidade)
-│   │   │   │   └── support/
-│   │   │   │       └── page.tsx     # Chat de suporte
-│   │   │   ├── (operator)/
-│   │   │   │   ├── layout.tsx       # Operator layout
-│   │   │   │   └── panel/
-│   │   │   │       └── page.tsx     # Input dados Nelogica
-│   │   │   └── (admin)/
-│   │   │       ├── layout.tsx       # Admin layout
-│   │   │       ├── dashboard/
-│   │   │       │   └── page.tsx     # Métricas (MRR, churn, etc.)
-│   │   │       ├── agents/
-│   │   │       │   └── page.tsx     # CRUD agentes de IA
-│   │   │       ├── education/
-│   │   │       │   └── page.tsx     # CRUD aulas, biblioteca
-│   │   │       ├── gamification/
-│   │   │       │   └── page.tsx     # Config missões, desafios, XP
-│   │   │       └── users/
-│   │   │           └── page.tsx     # Gestão de usuários
-│   │   ├── components/
-│   │   │   ├── ui/                  # shadcn/ui (auto-generated)
-│   │   │   │   ├── button.tsx
-│   │   │   │   ├── card.tsx
-│   │   │   │   ├── dialog.tsx
-│   │   │   │   ├── skeleton.tsx
-│   │   │   │   ├── toast.tsx
-│   │   │   │   └── ...
-│   │   │   ├── layout/
-│   │   │   │   ├── Header.tsx
-│   │   │   │   ├── NavTabs.tsx
-│   │   │   │   └── ErrorBoundary.tsx
-│   │   │   ├── agent/
-│   │   │   │   ├── AgentCard.tsx
-│   │   │   │   ├── AgentPage.tsx
-│   │   │   │   ├── AgentChat.tsx
-│   │   │   │   └── AgentStatus.tsx
-│   │   │   ├── dashboard/
-│   │   │   │   ├── NarrativeSummary.tsx
-│   │   │   │   ├── PerformanceDashboard.tsx
-│   │   │   │   └── TradeRecommendation.tsx
-│   │   │   ├── gamification/
-│   │   │   │   ├── GamificationSidebar.tsx
-│   │   │   │   ├── XpBar.tsx
-│   │   │   │   ├── StreakTracker.tsx
-│   │   │   │   ├── DailyMissions.tsx
-│   │   │   │   ├── WeeklyChallenges.tsx
-│   │   │   │   └── Leaderboard.tsx
-│   │   │   ├── education/
-│   │   │   │   ├── CapitalSchoolSection.tsx
-│   │   │   │   ├── LiveClassCard.tsx
-│   │   │   │   ├── WeeklySchedule.tsx
-│   │   │   │   └── MaterialLibrary.tsx
-│   │   │   ├── operator/
-│   │   │   │   └── OperatorPanel.tsx
-│   │   │   └── admin/
-│   │   │       ├── AdminPanel.tsx
-│   │   │       ├── AgentCrud.tsx
-│   │   │       └── MetricsDashboard.tsx
+│   │   ├── app/                     # (ver Structure Patterns acima)
+│   │   ├── components/              # (ver Structure Patterns acima)
 │   │   ├── hooks/
-│   │   │   ├── use-auth.ts
-│   │   │   ├── use-agent-data.ts
-│   │   │   ├── use-websocket.ts
-│   │   │   ├── use-gamification.ts
-│   │   │   └── use-dashboard.ts
 │   │   ├── lib/
-│   │   │   ├── api-client.ts       # Fetch wrapper + snake↔camel interceptor
-│   │   │   ├── websocket-client.ts  # WebSocket manager
-│   │   │   ├── auth.ts             # JWT helpers, token storage
-│   │   │   ├── utils.ts            # formatCurrency, formatDate, etc.
-│   │   │   └── constants.ts
 │   │   ├── stores/
-│   │   │   ├── auth-store.ts       # Zustand: user, tokens
-│   │   │   └── ui-store.ts         # Zustand: theme, sidebar, modais
 │   │   └── types/
-│   │       ├── api.ts              # ApiResponse<T>, PaginatedResponse<T>
-│   │       ├── user.ts
-│   │       ├── agent.ts
-│   │       ├── education.ts
-│   │       └── gamification.ts
 │   ├── __tests__/
-│   │   ├── components/
-│   │   │   ├── agent/
-│   │   │   ├── dashboard/
-│   │   │   └── gamification/
-│   │   ├── hooks/
-│   │   └── lib/
 │   └── public/
-│       └── assets/
 │
 ├── backend/
 │   ├── requirements.txt
@@ -680,125 +759,25 @@ ai-finance-app/
 │   ├── .env.example
 │   ├── .env                         # (gitignored)
 │   ├── app/
-│   │   ├── main.py                  # FastAPI app, CORS, middleware
-│   │   ├── api/
-│   │   │   ├── v1/
-│   │   │   │   ├── __init__.py
-│   │   │   │   ├── users_router.py        # FR1-FR6: auth, profile, LGPD
-│   │   │   │   ├── agents_router.py       # FR7-FR15: agent interaction
-│   │   │   │   ├── operations_router.py   # FR16-FR19: modos autônomo/guiado
-│   │   │   │   ├── learning_router.py     # FR20-FR23: aprendizado adaptativo
-│   │   │   │   ├── dashboard_router.py    # FR24-FR28: performance, histórico
-│   │   │   │   ├── education_router.py    # FR29-FR35: aulas, biblioteca
-│   │   │   │   ├── gamification_router.py # FR36-FR42: XP, missões, ranking
-│   │   │   │   ├── operator_router.py     # FR43-FR46: input Nelogica
-│   │   │   │   ├── admin_router.py        # FR47-FR51: CRUD, métricas
-│   │   │   │   ├── support_router.py      # FR52-FR54: suporte
-│   │   │   │   └── webhooks_router.py     # Hotmart webhooks
-│   │   │   ├── deps.py                    # get_db, get_current_user, require_role
-│   │   │   └── websocket.py              # WebSocket endpoints (agentes)
-│   │   ├── models/
-│   │   │   ├── __init__.py
-│   │   │   ├── user.py                   # User, Subscription
-│   │   │   ├── agent_config.py           # AgentConfig
-│   │   │   ├── recommendation.py         # Recommendation, Operation
-│   │   │   ├── audit_log.py              # AuditLog (append-only)
-│   │   │   ├── assessment.py             # Assessment, AssessmentResult
-│   │   │   ├── education.py              # LiveClass, Recording, Material
-│   │   │   ├── gamification.py           # XpEvent, Mission, Challenge, Rank
-│   │   │   └── operator_data.py          # NelogicaInput
-│   │   ├── schemas/
-│   │   │   ├── __init__.py
-│   │   │   ├── common.py                 # ApiResponse, PaginatedResponse, ErrorResponse
-│   │   │   ├── user.py
-│   │   │   ├── agent.py
-│   │   │   ├── education.py
-│   │   │   ├── gamification.py
-│   │   │   └── operator.py
+│   │   ├── main.py
+│   │   ├── api/                     # (ver Structure Patterns acima)
 │   │   ├── services/
-│   │   │   ├── __init__.py
-│   │   │   ├── user_service.py
-│   │   │   ├── auth_service.py           # JWT, Hotmart webhook processing
-│   │   │   ├── agent_service.py          # Agent Engine SDK integration
-│   │   │   ├── operation_service.py      # Modos autônomo/guiado
-│   │   │   ├── learning_service.py       # Aprendizado individual
-│   │   │   ├── dashboard_service.py
-│   │   │   ├── education_service.py
-│   │   │   ├── gamification_service.py   # XP engine, events
-│   │   │   ├── operator_service.py
-│   │   │   ├── audit_service.py          # Logging imutável
-│   │   │   └── file_service.py           # GCS upload/download
 │   │   ├── core/
-│   │   │   ├── __init__.py
-│   │   │   ├── config.py                 # pydantic-settings
-│   │   │   ├── security.py               # JWT encode/decode, RBAC decorators
-│   │   │   ├── redis.py                  # Redis client (Memorystore)
-│   │   │   ├── database.py               # SQLModel engine, session
-│   │   │   ├── exceptions.py             # AppException, NotFoundError, etc.
-│   │   │   ├── middleware.py             # Error handler, request_id, logging
-│   │   │   └── response.py              # Wrapper helpers: success(), error()
-│   │   └── utils/
-│   │       ├── __init__.py
-│   │       └── helpers.py
-│   ├── tests/
-│   │   ├── conftest.py                   # Fixtures: db, client, auth
-│   │   ├── api/
-│   │   │   ├── test_users.py
-│   │   │   ├── test_agents.py
-│   │   │   ├── test_webhooks.py
-│   │   │   └── ...
-│   │   └── services/
-│   │       ├── test_auth_service.py
-│   │       ├── test_gamification_service.py
-│   │       └── ...
-│   └── alembic/
-│       ├── alembic.ini
-│       ├── env.py
-│       └── versions/
+│   │   └── schemas/
+│   └── tests/
 │
-├── agents/
-│   ├── README.md
-│   ├── shared/                          # Utilitários compartilhados entre agentes
-│   │   ├── __init__.py
-│   │   ├── market_data.py              # Acesso a dados de mercado
-│   │   ├── user_profile.py             # Perfil e histórico do trader
-│   │   └── audit.py                    # Logging padronizado
-│   ├── agent-analise-tecnica/
-│   │   ├── agent.py                    # ADK agent definition
-│   │   ├── tools.py                    # Tools do agente
-│   │   ├── config.yaml
-│   │   └── tests/
-│   ├── agent-fluxo-volume/
-│   │   ├── agent.py
-│   │   ├── tools.py
-│   │   ├── config.yaml
-│   │   └── tests/
-│   ├── agent-estatistica/
-│   │   ├── agent.py
-│   │   ├── tools.py
-│   │   ├── config.yaml
-│   │   └── tests/
-│   ├── agent-execucao/
-│   │   ├── agent.py
-│   │   ├── tools.py
-│   │   ├── config.yaml
-│   │   └── tests/
-│   └── agent-gestao-risco/
-│       ├── agent.py
-│       ├── tools.py
-│       ├── config.yaml
-│       └── tests/
+├── firebase/
+│   ├── firestore.rules              # Security rules
+│   ├── firestore.indexes.json       # Composite indexes
+│   └── storage.rules                # Firebase Storage rules
 │
 └── infra/
-    ├── cloud-sql/
-    │   └── init.sql                    # Schema inicial (se necessário)
     ├── cloud-run/
     │   ├── frontend-service.yaml
     │   └── backend-service.yaml
     └── scripts/
         ├── deploy-frontend.sh
-        ├── deploy-backend.sh
-        └── deploy-agents.sh
+        └── deploy-backend.sh
 ```
 
 ### Architectural Boundaries
@@ -807,69 +786,74 @@ ai-finance-app/
 
 | Boundary | Responsabilidade | Acesso |
 |----------|-----------------|--------|
-| `/api/v1/webhooks/` | Hotmart → provisionamento | Público (validação HMAC) |
+| `/api/v1/webhooks/` | Hotmart -> provisionamento | Publico (validacao HMAC) |
 | `/api/v1/users/`, `/api/v1/dashboard/` | Trader endpoints | RBAC: trader |
-| `/api/v1/agents/`, `/api/v1/operations/` | Interação com agentes | RBAC: trader |
-| `/api/v1/education/`, `/api/v1/gamification/` | Educação e gamificação | RBAC: trader |
+| `/api/v1/agents/` | Registry e interacao com agentes | RBAC: trader |
+| `/api/v1/education/` | Aulas, videos, materiais | RBAC: trader |
+| `/api/v1/gamification/` | XP, missoes, ranking | RBAC: trader |
 | `/api/v1/operator/` | Input dados Nelogica | RBAC: operador |
-| `/api/v1/admin/` | CRUD, métricas, gestão | RBAC: admin |
-| `/api/v1/support/` | Histórico do trader | RBAC: suporte |
-| `ws://api/v1/agents/{id}/stream` | WebSocket agentes | RBAC: trader (JWT no handshake) |
+| `/api/v1/admin/` | CRUD, metricas, gestao | RBAC: admin |
+| `/api/v1/support/` | Historico do trader | RBAC: suporte |
+| `ws://api/v1/agents/{id}/stream` | WebSocket agentes | RBAC: trader (Firebase token no handshake) |
 
 **Service Boundaries (Backend):**
-- `auth_service` → Única camada que fala com Hotmart e gerencia JWT
-- `agent_service` → Única camada que fala com Agent Engine SDK (circuit breaker aqui)
-- `file_service` → Única camada que fala com GCS
-- `audit_service` → Chamado por todos os services que precisam logar (injeção de dependência)
-- `gamification_service` → Chamado por agent_service, education_service, user_service após eventos relevantes
+- `auth_service` -> Unica camada que fala com Firebase Auth Admin SDK e processa Hotmart webhooks
+- `agent_service` -> Unica camada que fala com Agent Engine SDK (circuit breaker aqui)
+- `education_service` -> Unica camada que fala com Panda Video API
+- `file_service` -> Unica camada que fala com Firebase Storage
+- `audit_service` -> Chamado por todos os services que precisam logar (injecao de dependencia)
+- `gamification_service` -> Chamado por education_service, user_service apos eventos relevantes
 
 **Data Boundaries:**
-- Cada service acessa apenas seus próprios models via SQLModel session
-- Nunca acesso direto ao banco entre services — sempre via service layer
-- Redis: auth_service (sessions), agent_service (cache), core/middleware (rate limiting)
-- GCS: file_service exclusivo (upload, download, presigned URLs)
+- Backend escreve no Firestore via Admin SDK (bypassa security rules)
+- Frontend le do Firestore via JS SDK (security rules aplicadas)
+- Frontend NUNCA escreve no Firestore diretamente — sempre via API REST -> backend
+- Cada service acessa apenas suas proprias colecoes Firestore
+- Firebase Storage: file_service exclusivo (upload, download, signed URLs)
 
 ### Requirements to Structure Mapping
 
 | FR Category | Backend Router | Backend Service | Frontend Route | Frontend Components |
 |-------------|---------------|-----------------|----------------|-------------------|
 | FR1-FR6 Onboarding/Auth | `users_router`, `webhooks_router` | `auth_service`, `user_service` | `/login`, `/onboarding/*` | Login, Terms, Assessment |
-| FR7-FR15 Agentes IA | `agents_router` | `agent_service`, `audit_service` | `/agents`, `/agents/[id]` | AgentCard, AgentPage, AgentChat |
-| FR16-FR19 Modos Operação | `operations_router` | `operation_service` | `/dashboard` | TradeRecommendation, NarrativeSummary |
-| FR20-FR23 Aprendizado | `learning_router` | `learning_service` | `/dashboard` | PerformanceDashboard |
-| FR24-FR28 Dashboard | `dashboard_router` | `dashboard_service` | `/dashboard` | PerformanceDashboard, NarrativeSummary |
-| FR29-FR35 Educação | `education_router` | `education_service`, `file_service` | `/education/*` | CapitalSchoolSection, LiveClassCard |
-| FR36-FR42 Gamificação | `gamification_router` | `gamification_service` | Sidebar (todas) | GamificationSidebar, XpBar, Missions |
-| FR43-FR46 Operador | `operator_router` | `operator_service` | `/panel` | OperatorPanel |
-| FR47-FR51 Admin | `admin_router` | Todos os services | `/admin/*` | AdminPanel, AgentCrud, MetricsDashboard |
-| FR52-FR54 Suporte | `support_router` | `user_service` | `/support` | Chat widget (terceiro) |
-| FR55-FR59 RBAC/LGPD | `deps.py`, `middleware.py` | `auth_service`, `core/security` | Middleware Next.js | — |
+| FR7-FR11 Registry Agentes | `agents_router` | `agent_service`, `audit_service` | `/agents`, `/agents/[id]` | AgentCard, AgentPage, AgentChat |
+| FR20-FR24 Dashboard | `dashboard_router` | `dashboard_service` | `/dashboard` | PerformanceDashboard, NarrativeSummary |
+| FR25-FR31 Educacao | `education_router` | `education_service`, `file_service` | `/education/*` | CapitalSchoolSection, VideoPlayer, LiveClassCard |
+| FR32-FR38 Gamificacao | `gamification_router` | `gamification_service` | Sidebar (todas) | GamificationSidebar, XpBar, Missions |
+| FR39-FR42 Operador | `operator_router` | `operator_service` | `/panel` | OperatorPanel |
+| FR43-FR46 Admin | `admin_router` | Todos os services | `/admin/*` | AdminPanel, AgentRegistryCrud, EducationCrud |
+| FR47-FR49 Suporte | `support_router` | `user_service` | `/support` | Chat widget (terceiro) |
+| FR50-FR54 RBAC/LGPD | `deps.py`, `middleware.py` | `auth_service`, `core/security` | Middleware Next.js | — |
 
 ### Integration Points
 
 **Internal Communication:**
 ```
-Frontend → Backend: REST API (TanStack Query) + WebSocket (agentes)
-Backend → Agent Engine: SDK Python (agent_service.py)
-Backend → Redis: Cache, sessions, rate limiting (core/redis.py)
-Backend → Cloud SQL: SQLModel sessions (core/database.py)
-Backend → GCS: File upload/download (file_service.py)
+Frontend -> Backend: REST API (TanStack Query) + WebSocket (agentes)
+Frontend -> Firestore: Real-time listeners (Firebase JS SDK) para dashboard e gamificacao
+Backend -> Firestore: CRUD via Firebase Admin SDK
+Backend -> Firebase Auth: User management via Admin SDK
+Backend -> Agent Engine: SDK Python (agent_service.py)
+Backend -> Panda Video: REST API (education_service.py)
+Backend -> Firebase Storage: File upload/download (file_service.py)
 ```
 
 **External Integrations:**
 ```
-Hotmart → Backend: Webhooks POST /api/v1/webhooks/hotmart (compra/cancelamento/vencimento)
-Plataforma aulas → Frontend: iFrame embed (education/live)
-Chat suporte → Frontend: Widget JS embed (support)
+Hotmart -> Backend: Webhooks POST /api/v1/webhooks/hotmart (compra/cancelamento/vencimento)
+Panda Video -> Backend: REST API para listagem e gestao de videos gravados
+Zoom -> Frontend: Link/embed de sala ao vivo (admin cadastra link)
+Chat suporte -> Frontend: Widget JS embed (support)
 ```
 
 **Data Flow:**
 ```
-Hotmart webhook → auth_service → user criado → assessment → dashboard
-Trader → agente (WebSocket) → agent_service → Agent Engine SDK → response → audit_log → dashboard
-Operador → operator_service → dados Nelogica → dashboard todos os traders + learning_service
-Ação do trader → gamification_service → XP + missões + ranking
-Admin → CRUD agentes/educação → agent_configs/education tables → reflete para traders
+Hotmart webhook -> auth_service -> Firebase Auth user criado -> assessment -> dashboard
+Trader -> agente (WebSocket) -> agent_service -> Agent Engine SDK -> response -> audit_logs -> dashboard
+Operador -> operator_service -> dados Nelogica -> Firestore -> dashboard todos os traders
+Acao do trader -> gamification_service -> XP + missoes + ranking -> Firestore -> real-time update
+Admin -> CRUD agentes/educacao -> Firestore -> reflete para traders
+Admin -> Panda Video API -> gestao de videos -> education_videos collection
 ```
 
 ### Development Workflow
@@ -882,111 +866,122 @@ cd frontend && npm run dev
 # Backend (porta 8000)
 cd backend && uvicorn app.main:app --reload
 
-# Agentes (porta 8080 — teste local)
-cd agents/agent-analise-tecnica && adk web
+# Firebase Emulators (Auth + Firestore + Storage)
+firebase emulators:start
 ```
 
 **Build & Deploy (GitHub Actions):**
 ```
-Push to main → GitHub Actions →
-  ├── frontend-ci-cd.yml → Build Next.js → Docker → Cloud Run (frontend)
-  └── backend-ci-cd.yml → Lint + Test → Docker → Cloud Run (backend)
+Push to main -> GitHub Actions ->
+  ├── frontend-ci-cd.yml -> Build Next.js -> Docker -> Cloud Run (frontend)
+  └── backend-ci-cd.yml -> Lint + Test -> Docker -> Cloud Run (backend)
 
-Agents: Deploy manual ou pipeline separado → Agent Engine
+Firebase rules: Deploy via firebase deploy --only firestore:rules,storage
 ```
 
 ## Architecture Validation Results
 
-### Coherence Validation ✅
+### Coherence Validation
 
-**Decision Compatibility:** Todas as tecnologias escolhidas são compatíveis. Next.js 16 (React 19) + TanStack Query 5 + Zustand 5 no frontend. FastAPI 0.135+ + SQLModel + Alembic + Redis 7.2 no backend. ADK Python nos agentes. GCP (Cloud Run + Cloud SQL + Memorystore + GCS + Agent Engine) como plataforma unificada. Sem conflitos de versão ou runtime.
+**Decision Compatibility:** Todas as tecnologias escolhidas sao compativeis. Next.js 16 (React 19) + TanStack Query 5 + Zustand 5 + Firebase JS SDK no frontend. FastAPI 0.135+ + Firebase Admin SDK + google-cloud-aiplatform no backend. Firebase (Auth + Firestore + Storage) como plataforma unificada de dados. GCP (Cloud Run + Firebase + Agent Engine) como infra. Sem conflitos de versao ou runtime.
 
-**Pattern Consistency:** Padrões de naming seguem convenções idiomáticas de cada linguagem (snake_case Python, camelCase TypeScript) com interceptor automático na fronteira. Wrapper de API padronizado, testes separados, RBAC por dependency injection — tudo alinhado com as decisões tecnológicas.
+**Pattern Consistency:** Padroes de naming seguem convencoes idiomaticas de cada linguagem (snake_case Python, camelCase TypeScript, snake_case Firestore) com interceptor automatico na fronteira. Wrapper de API padronizado, testes separados, RBAC via Firebase custom claims — tudo alinhado com as decisoes tecnologicas.
 
-**Structure Alignment:** Monorepo com 3 workspaces independentes (frontend, backend, agents) suporta deploy independente via Cloud Run. Estrutura de diretórios mapeia 1:1 com as 9 categorias de FR. Boundaries claros entre services impedem acoplamento.
+**Structure Alignment:** Monorepo com 2 workspaces independentes (frontend, backend) + pasta firebase para rules. Deploy independente via Cloud Run. Estrutura de diretorios mapeia com as categorias de FR. Boundaries claros entre services impedem acoplamento.
 
-### Requirements Coverage Validation ✅
+### Requirements Coverage Validation
 
-**Functional Requirements Coverage:** 59/59 FRs mapeados para routers, services e componentes específicos. Cada FR tem localização exata na estrutura do projeto.
+**Functional Requirements Coverage:** 54 FRs mapeados para routers, services e componentes especificos. Cada FR tem localizacao exata na estrutura do projeto. FRs 12-19 (Phase 2) tem infraestrutura preparada mas nao implementados.
 
-**Non-Functional Requirements Coverage:** Todos os NFRs endereçados: performance (SSR, cache, async), segurança (TLS 1.3, AES-256, JWT, RBAC, rate limiting), escalabilidade (Cloud Run auto-scaling), confiabilidade (Cloud SQL HA, degradação graciosa), compliance (LGPD endpoints, audit logs, CNPI/CVM auditoria), acessibilidade (shadcn/ui WCAG 2.1 A).
+**Non-Functional Requirements Coverage:** Todos os NFRs enderecados: performance (SSR, Firestore cache, async), seguranca (TLS 1.3, Firebase Auth, custom claims, RBAC), escalabilidade (Cloud Run auto-scaling, Firestore auto-scaling), confiabilidade (Firebase managed, degradacao graciosa), compliance (LGPD endpoints, audit logs), acessibilidade (shadcn/ui WCAG 2.1 A).
 
-### Implementation Readiness Validation ✅
+### Implementation Readiness Validation
 
-**Decision Completeness:** Todas as decisões críticas documentadas com versões verificadas via web search. Stack completa especificada. Nenhuma decisão ambígua ou incompleta.
+**Decision Completeness:** Todas as decisoes criticas documentadas. Stack completa especificada. Nenhuma decisao ambigua ou incompleta. Firebase elimina necessidade de gerenciar banco, auth e storage separadamente.
 
-**Structure Completeness:** Árvore de diretórios completa com ~120 arquivos/pastas especificados. Cada arquivo tem comentário indicando sua responsabilidade. Mapeamento FR → arquivo é explícito.
+**Structure Completeness:** Arvore de diretorios completa. Cada arquivo tem comentario indicando sua responsabilidade. Mapeamento FR -> arquivo e explicito.
 
-**Pattern Completeness:** 22 áreas de conflito potencial identificadas e resolvidas. Exemplos concretos para API wrapper, naming, events, WebSocket messages. Anti-patterns documentados. Guidelines de enforcement claras.
+**Pattern Completeness:** 20 areas de conflito potencial identificadas e resolvidas. Exemplos concretos para API wrapper, naming, events, WebSocket messages. Anti-patterns documentados. Guidelines de enforcement claras.
 
 ### Gap Analysis Results
 
-| # | Gap | Prioridade | Resolução |
+| # | Gap | Prioridade | Resolucao |
 |---|-----|-----------|-----------|
-| 1 | Backup/restore strategy | Importante | Cloud SQL automated daily backups + point-in-time recovery |
-| 2 | Health checks | Importante | `/api/v1/health` endpoint → Cloud Run probes |
-| 3 | Logging estruturado | Nice-to-have | structlog JSON → Cloud Logging |
+| 1 | Firestore backup strategy | Importante | Firebase automatic daily backups + point-in-time recovery (Blaze plan) |
+| 2 | Health checks | Importante | `/api/v1/health` endpoint -> Cloud Run probes |
+| 3 | Logging estruturado | Nice-to-have | structlog JSON -> Cloud Logging |
 | 4 | CORS policy | Importante | FastAPI CORSMiddleware, origins = frontend URL |
-| 5 | API versioning strategy | Nice-to-have | /api/v1/ definido, v2 via novo router |
+| 5 | Firebase Emulators setup | Importante | Emulators para dev local (Auth + Firestore + Storage) |
+| 6 | Firestore composite indexes | Importante | Definir em firestore.indexes.json para queries compostas |
+| 7 | Panda Video API rate limits | Nice-to-have | Caching de listagem de videos no backend |
 
-Nenhum gap crítico. Gaps importantes são detalhes de implementação resolvíveis na primeira story.
+Nenhum gap critico. Gaps importantes sao detalhes de implementacao resolviveis na primeira story.
 
 ### Architecture Completeness Checklist
 
-**✅ Requirements Analysis**
-- [x] Project context thoroughly analyzed (59 FRs, 5 jornadas, 4 roles)
+**Requirements Analysis**
+- [x] Project context thoroughly analyzed (54 FRs, 5 jornadas, 4 roles)
 - [x] Scale and complexity assessed (Alta, Full-stack, 10K users)
-- [x] Technical constraints identified (Hotmart, Nelogica, Agent Engine, iFrame, chat widget)
-- [x] Cross-cutting concerns mapped (7 concerns: auditoria, RBAC, LGPD, gamificação, aprendizado, degradação, real-time)
+- [x] Technical constraints identified (Hotmart, Nelogica, Agent Engine, Panda Video, Zoom)
+- [x] Cross-cutting concerns mapped (6 concerns: auditoria, RBAC, LGPD, gamificacao, degradacao, real-time)
 
-**✅ Architectural Decisions**
-- [x] Critical decisions documented with versions (Next.js 16.1, FastAPI 0.135, TanStack Query 5.x, Zustand 5.x, Redis 7.2)
-- [x] Technology stack fully specified (frontend, backend, agents, infra)
-- [x] Integration patterns defined (REST, WebSocket, SDK, webhooks, iFrame)
-- [x] Performance considerations addressed (cache, async, SSR, auto-scaling)
+**Architectural Decisions**
+- [x] Critical decisions documented (Firebase Auth + Firestore, FastAPI, Next.js 16, Cloud Run)
+- [x] Technology stack fully specified (frontend, backend, Firebase, infra)
+- [x] Integration patterns defined (REST, WebSocket, Firebase SDK, Panda Video API, Zoom, webhooks)
+- [x] Performance considerations addressed (Firestore cache, async, SSR, auto-scaling)
 
-**✅ Implementation Patterns**
-- [x] Naming conventions established (database, API, Python, TypeScript)
-- [x] Structure patterns defined (backend, frontend, agents)
+**Implementation Patterns**
+- [x] Naming conventions established (Firestore, API, Python, TypeScript)
+- [x] Structure patterns defined (backend, frontend)
 - [x] Communication patterns specified (events, WebSocket messages, state management)
 - [x] Process patterns documented (error handling, loading, retry, auth flow)
 
-**✅ Project Structure**
-- [x] Complete directory structure defined (~120 files/pastas)
+**Project Structure**
+- [x] Complete directory structure defined
 - [x] Component boundaries established (API, service, data boundaries)
-- [x] Integration points mapped (5 internal, 3 external)
-- [x] Requirements to structure mapping complete (59 FRs → routers, services, components)
+- [x] Integration points mapped (7 internal, 4 external)
+- [x] Requirements to structure mapping complete (54 FRs -> routers, services, components)
 
 ### Architecture Readiness Assessment
 
 **Overall Status:** READY FOR IMPLEMENTATION
 
-**Confidence Level:** Alta — baseada em stack madura, padrões claros e cobertura completa de requisitos.
+**Confidence Level:** Alta — baseada em stack madura (Firebase + FastAPI + Next.js), padroes claros e cobertura completa de requisitos.
 
 **Key Strengths:**
-- Stack 100% GCP — integração nativa, sem gerenciamento multi-cloud
-- Python backend + ADK agents = mesma linguagem, compartilhamento de código
-- Padrões detalhados com exemplos concretos previnem inconsistência entre agentes de IA
-- Mapeamento explícito FR → arquivo facilita implementação por stories
-- Wrapper API padronizado + interceptor snake↔camel elimina ambiguidade na fronteira
+- Firebase elimina complexidade de gerenciar banco, auth, storage e migrations separadamente
+- Stack 100% GCP/Firebase — integracao nativa, sem gerenciamento multi-cloud
+- 2 workspaces (vs 3 anterior) — simplifica CI/CD e desenvolvimento
+- Panda Video API + Zoom substituem solucao generica de iFrame — integracoes explicitas e controlaveis
+- Backend Python possibilita integracao nativa com Agent Engine SDK
+- Padroes detalhados com exemplos concretos previnem inconsistencia entre agentes de IA
+- Mapeamento explicito FR -> arquivo facilita implementacao por stories
+- Frontend le Firestore em real-time (onSnapshot) sem polling
+
+**Simplificacoes vs arquitetura anterior:**
+- Removido: PostgreSQL, SQLModel, Alembic, Redis/Memorystore, JWT manual, refresh tokens
+- Adicionado: Firebase Auth, Firestore, Firebase Storage, Firebase Security Rules, Panda Video API
+- Reduzido: 3 workspaces -> 2 workspaces (agentes consumidos, nao construidos)
 
 **Areas for Future Enhancement:**
-- Message broker (Pub/Sub) para eventos — MVP usa service layer síncrono
-- CDN para assets estáticos — avaliar após métricas de performance
+- Message broker (Pub/Sub) para eventos — MVP usa service layer sincrono
+- Redis/Memorystore para caching — se Firestore nao atender latencia em escala
 - APM e distributed tracing — quando escala justificar
-- Redis Cluster — se Memorystore standard atingir limite
+- Cloud Functions para processamento assincrono (ex: recalculo de leaderboard)
 
 ### Implementation Handoff
 
 **AI Agent Guidelines:**
-- Seguir todas as decisões arquiteturais exatamente como documentadas
-- Usar padrões de implementação consistentemente em todos os componentes
+- Seguir todas as decisoes arquiteturais exatamente como documentadas
+- Usar padroes de implementacao consistentemente em todos os componentes
 - Respeitar estrutura do projeto e boundaries
-- Consultar este documento para qualquer dúvida arquitetural
+- Frontend NUNCA escreve no Firestore diretamente — sempre via API REST
+- Consultar este documento para qualquer duvida arquitetural
 
 **First Implementation Priority:**
-1. Inicializar monorepo com `create-next-app`, FastAPI scaffold, e `adk create`
-2. Configurar CI/CD (GitHub Actions → Cloud Run)
-3. Setup infra (Cloud SQL, Memorystore, GCS, Secret Manager)
-4. Implementar auth (Hotmart webhooks → JWT)
-
+1. Firebase setup (projeto, Auth, Firestore, Storage, Security Rules, Emulators)
+2. Backend FastAPI (Firebase Admin SDK init, auth middleware, health check)
+3. Frontend Next.js (setup, shadcn, Firebase JS SDK, auth flow)
+4. Hotmart webhook integration (provisionamento de usuarios)
+5. CI/CD GitHub Actions (frontend + backend -> Cloud Run)

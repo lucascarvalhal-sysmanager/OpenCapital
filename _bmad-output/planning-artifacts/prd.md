@@ -1,5 +1,5 @@
 ---
-stepsCompleted: [step-01-init, step-02-discovery, step-02b-vision, step-02c-executive-summary, step-03-success, step-04-journeys, step-05-domain, step-06-innovation, step-07-project-type, step-08-scoping, step-09-functional, step-10-nonfunctional, step-11-polish]
+stepsCompleted: [step-01-init, step-02-discovery, step-02b-vision, step-02c-executive-summary, step-03-success, step-04-journeys, step-05-domain, step-06-innovation, step-07-project-type, step-08-scoping, step-09-functional, step-10-nonfunctional, step-11-polish, step-e-01-discovery, step-e-02-review, step-e-03-edit]
 inputDocuments: [product-brief-ai-finance-app-2026-03-02.md]
 workflowType: 'prd'
 documentCounts:
@@ -14,6 +14,14 @@ classification:
   complexity: high
   projectContext: greenfield
   billing: Hotmart (external) - webhooks for purchase/cancellation/expiration
+  database: Firebase (Firestore)
+  auth: Firebase Auth
+lastEdited: '2026-03-05'
+editHistory:
+  - date: '2026-03-05'
+    changes: 'Educação redefinida: Panda Video (API) para vídeos gravados + Zoom para aulas ao vivo. Atualização de FR25-FR31, Integration Requirements, MVP Capabilities, journeys e Web App Architecture'
+  - date: '2026-03-03'
+    changes: 'Desacoplamento de agentes (consumo vs construção), migração Firebase (Auth + Firestore), remoção Redis, épicos 4/5 movidos para Phase 2'
 ---
 
 # Product Requirements Document - ai-finance-app
@@ -25,7 +33,7 @@ classification:
 
 O ai-finance-app é uma plataforma web B2C de inteligência artificial para o mercado financeiro brasileiro que transforma traders em investidores. O produto resolve uma falha estrutural do mercado: plataformas de trading oferecem ferramentas sem orientação, cursos ensinam teoria sem suporte na execução, e bots automatizam entradas sem otimizar saídas. O resultado é um ciclo de perda e desistência que afeta massivamente quem entra na bolsa.
 
-A plataforma integra agentes de IA especializados (cadastráveis via admin) desenvolvidos em ADK com deploy no Google Agent Engine. Opera em dois modos: autônomo (IA executa, trader observa) e guiado ("faça isso agora"). O sistema aprende com o histórico individual do trader, identifica padrões de erro e ajusta risco dinamicamente. Educação integrada via aulas ao vivo, gravações e biblioteca de materiais (PDFs, planilhas). Gamificação com XP, ranks, streaks, missões e leaderboard impulsiona engajamento. Mercados MVP: B3 (ações), índice e cripto.
+A plataforma consome agentes de IA especializados provisionados no Google Agent Engine, desenvolvidos por um time dedicado e versionados na pasta `agents/`. No MVP, a plataforma entrega a infraestrutura completa de consumo: registry de agentes, interface de interação, logs de auditoria e feedback — pronta para operar quando os agentes forem entregues. Educação integrada via vídeos gravados (Panda Video), aulas ao vivo (Zoom) e biblioteca de materiais (PDFs, planilhas). Gamificação com XP, ranks, streaks, missões e leaderboard impulsiona engajamento. Mercados suportados: B3 (ações), índice e cripto.
 
 Modelo B2C com assinatura de R$ 299/mês via Hotmart. Metas: 10.000 usuários no 2º trimestre, R$ 5M MRR, churn 3-5%, performance da carteira recomendada 1.5x CDI.
 
@@ -33,7 +41,7 @@ Modelo B2C com assinatura de R$ 299/mês via Hotmart. Metas: 10.000 usuários no
 
 O diferencial não é a automação — é o **resultado que surpreende**. Os agentes entregam análises e execuções que o trader sozinho não pensaria, com resultados acima do esperado. Enquanto concorrentes tratam IA como ferramenta auxiliar (alertas, indicadores), o ai-finance-app posiciona a IA como **operador principal**. O trader deixa de operar e passa a investir — seu dia a dia se resume a observar ganhos e aportar mais capital.
 
-Nenhuma solução conhecida no mercado brasileiro ou global combina educação embeddada + agentes de IA autônomos + operação automatizada + aprendizado individual em uma única plataforma comercial B2C para traders. É a primeira plataforma comercial que entrega agentes de IA como funcionalidade core para operação financeira.
+Nenhuma solução conhecida no mercado brasileiro ou global combina educação embeddada + agentes de IA autônomos + operação automatizada em uma única plataforma comercial B2C para traders. É a primeira plataforma comercial que posiciona agentes de IA como funcionalidade core para operação financeira. Os agentes são desenvolvidos por um time dedicado e consumidos pela plataforma via Agent Engine.
 
 **Posicionamento competitivo:**
 - **Mercado brasileiro:** Não existe plataforma B2C com agentes de IA agenticos para operação financeira
@@ -49,7 +57,9 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 | Complexidade | Alta — mercado regulado, dados sensíveis, risco real de capital |
 | Contexto | Greenfield — produto novo, construção do zero |
 | Billing | Hotmart (externo) — webhooks compra/cancelamento/vencimento |
-| Stack de IA | ADK + Google Agent Engine |
+| Stack de IA | ADK + Google Agent Engine (consumo — agentes desenvolvidos por time separado, versionados em `agents/`) |
+| Banco de dados | Firebase (Firestore) |
+| Autenticação | Firebase Auth |
 | Dados operacionais | Input manual de resultados do bot Nelogica via operador |
 | Timeline | 1 semana (desenvolvimento via agentes de IA) |
 | SEO | Não aplicável — produto fechado com login obrigatório |
@@ -76,12 +86,13 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 
 ### Technical Success
 
-- **Acertividade dos agentes:** >= 70%
+- **Infraestrutura de agentes:** Registry, interface de interação, auditoria e feedback prontos para consumo dos agentes quando entregues pelo time dedicado
+- **Acertividade dos agentes:** >= 70% (dependência externa — time de agentes)
 - **Feedback loop:** Sistema de feedback integrado para medir qualidade percebida dos agentes
-- **Aprendizado adaptativo:** Melhoria mensurável na personalização por usuário ao longo do tempo
 - **Disponibilidade:** 99.9% uptime — B3 (10h-17h) + 24/7 cripto
 - **Hotmart:** Webhooks funcionando com < 5min de latência para provisionamento
 - **Input Nelogica:** Interface de operador funcional com validação de dados
+- **Firebase:** Auth e Firestore operacionais com security rules configuradas
 
 ### Measurable Outcomes
 
@@ -97,36 +108,36 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 
 ## Product Scope & Phased Development
 
-### MVP — Full-Feature (Phase 1)
+### MVP — Plataforma + Infraestrutura de Agentes (Phase 1)
 
-**Filosofia:** Ship everything, iterate fast. O diferencial está no ecossistema completo — entregar parcialmente diluiria a proposta de valor. Sem cortes de funcionalidade.
+**Filosofia:** Entregar a plataforma completa com toda a infraestrutura pronta para consumo dos agentes. Os agentes de IA são desenvolvidos por um time dedicado em paralelo e provisionados no Agent Engine. A plataforma foca em: autenticação, educação, gamificação, operação, administração e a camada de consumo/registry de agentes.
 
 **Desenvolvimento:** Via agentes de IA. Timeline: 1 semana.
 
-**Todas as 5 jornadas mapeadas suportadas** (Lucas/Iniciante, Carla/Frustrada, Ricardo/Operador, Admin/Sócios, Suporte/Edge Case).
-
 **Capabilities do MVP:**
 
-1. **Plataforma SPA** com autenticação via Hotmart (webhooks compra/cancelamento/vencimento)
-2. **Agentes de IA cadastráveis** (ADK + Google Agent Engine): MVP inclui análise técnica, fluxo/volume, estatística histórica, execução inteligente, gestão de risco adaptativa — admin pode cadastrar novos agentes
-3. **Modo autônomo** — IA opera, trader observa (dados do bot Nelogica via input manual)
-4. **Modo guiado** — "faça isso agora" com explicação e probabilidade histórica
-5. **3 mercados:** B3 (ações), índice, cripto
-6. **Aprendizado individual adaptativo** — personalização por trader, identificação de padrões de erro
-7. **Dashboard de performance** com comparativo vs CDI
-8. **Assessment inicial** de nível do trader (iniciante/intermediário/avançado)
-9. **Educação integrada** — aulas ao vivo com "Entrar na Sala", gravações, grade da semana, biblioteca de materiais (PDFs, planilhas), vídeos embeddados, conteúdo contextual por nível
-10. **Gamificação** — sistema de XP, ranks (Trader → Analista), streaks diários, missões do dia, desafios da semana, leaderboard/ranking semanal
-11. **Painel do operador** — input manual de dados Nelogica com validação
-12. **Painel admin** — CRUD conteúdo, CRUD agentes de IA (cadastro/configuração), métricas de negócio (MRR, churn, assinantes, engajamento)
-13. **Chat de suporte** embeddado
-14. **RBAC** — 4 roles (trader, operador, admin, suporte)
-15. **Auditoria** — logs imutáveis de todas as recomendações dos agentes
-16. **LGPD** — consentimento, retenção, exclusão, portabilidade
-17. **Termos de uso** — disclaimer de risco, aceite obrigatório
+1. **Plataforma SPA** com autenticação via Firebase Auth + provisionamento via webhooks Hotmart (compra/cancelamento/vencimento)
+2. **Registry de agentes de IA** — cadastro, visualização e gerenciamento de agentes provisionados no Agent Engine. Admin cadastra informações dos agentes (nome, descrição, tipo, mercados, configurações). Agentes desenvolvidos por time separado
+3. **Infraestrutura de comunicação com Agent Engine** — camada de integração pronta (circuit breaker, timeout, retry, logs) para quando agentes estiverem operacionais
+4. **3 mercados suportados:** B3 (ações), índice, cripto (estrutura de dados pronta)
+5. **Dashboard de performance** com comparativo vs CDI
+6. **Assessment inicial** de nível do trader (iniciante/intermediário/avançado)
+7. **Educação integrada** — vídeos gravados via Panda Video (API) organizados por assuntos/categorias, aulas ao vivo via Zoom (link/embed), grade da semana, biblioteca de materiais (PDFs, planilhas), conteúdo filtrado por nível
+8. **Gamificação** — sistema de XP, ranks (Trader → Analista), streaks diários, missões do dia, desafios da semana, leaderboard/ranking semanal
+9. **Painel do operador** — input manual de dados Nelogica com validação
+10. **Painel admin** — CRUD conteúdo, CRUD registry de agentes de IA, métricas de negócio (MRR, churn, assinantes, engajamento)
+11. **Chat de suporte** embeddado
+12. **RBAC** — 4 roles (trader, operador, admin, suporte)
+13. **Auditoria** — infraestrutura de logs imutáveis pronta para recomendações dos agentes
+14. **LGPD** — consentimento, retenção, exclusão, portabilidade
+15. **Termos de uso** — disclaimer de risco, aceite obrigatório
 
 ### Growth (Phase 2)
 
+- **Agentes de IA operacionais** — agentes entregues pelo time dedicado, consumidos pela plataforma
+- **Modo autônomo** — IA opera, trader observa (requer agentes operacionais)
+- **Modo guiado** — "faça isso agora" com explicação e probabilidade histórica (requer agentes operacionais)
+- **Aprendizado individual adaptativo** — personalização por trader, identificação de padrões de erro (requer agentes + histórico)
 - Marketplace de agentes financeiros (traders experientes publicam e monetizam agentes)
 - Integração direta API Nelogica
 - Tiers premium
@@ -146,13 +157,13 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 
 **Cena de Abertura:** Lucas, 28 anos, CLT, vê um anúncio no Instagram sobre multiplicar dinheiro com IA. Nunca operou na bolsa. Paga R$ 299 no Hotmart.
 
-**Ação Crescente:** Recebe email com credenciais. Acessa a plataforma, faz o assessment — classificado como iniciante. Sistema configura modo autônomo. Dashboard limpo com comparativo vs CDI, ecossistema de IAs, e sua jornada (rank Trader, 0 XP). Acessa aulas ao vivo na Capital School e materiais da biblioteca enquanto a IA trabalha. Completa missões do dia e ganha XP.
+**Ação Crescente:** Recebe email com credenciais. Acessa a plataforma, faz o assessment — classificado como iniciante. Dashboard limpo com comparativo vs CDI, ecossistema de IAs (registry com agentes cadastrados), e sua jornada (rank Trader, 0 XP). Acessa aulas ao vivo via Zoom e vídeos gravados na biblioteca Panda Video. Explora materiais de apoio (PDFs, planilhas). Completa missões do dia e ganha XP.
 
-**Clímax:** Dia 15. Dashboard mostra: carteira +2.3% enquanto CDI está em +0.8%. O agente de execução fez 12 operações que ele jamais teria pensado. "Isso é real."
+**Clímax:** Dia 15. Dashboard mostra resultados das operações registradas pelo operador: carteira +2.3% enquanto CDI está em +0.8%. "Isso é real."
 
-**Resolução:** Após 30 dias, 1.5x CDI. Nenhuma decisão emocional. Começa a aportar mais capital. De operador estressado, virou investidor tranquilo.
+**Resolução:** Após 30 dias, 1.5x CDI. Começa a aportar mais capital. De operador estressado, virou investidor tranquilo. Quando agentes de IA estiverem operacionais (Phase 2), a experiência será ainda mais autônoma.
 
-**Requisitos revelados:** Integração Hotmart → provisionamento automático, assessment de nível, modo autônomo, dashboard vs CDI, educação (aulas ao vivo, gravações, biblioteca), gamificação (XP, missões, rank), notificações de resultado.
+**Requisitos revelados:** Integração Hotmart → provisionamento automático, assessment de nível, dashboard vs CDI, educação (aulas ao vivo, gravações, biblioteca), gamificação (XP, missões, rank), registry de agentes.
 
 ---
 
@@ -160,13 +171,13 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 
 **Cena de Abertura:** Carla, 35 anos, já perdeu R$ 15.000 em cursos e operações. Usa TradingView, conhece candlestick, mas o emocional sabota. A um passo de desistir.
 
-**Ação Crescente:** Paga no Hotmart, assessment — intermediária. Modo guiado. O agente diz: "Compre PETR4 a R$ 38.20, stop R$ 37.50, alvo R$ 39.80 — probabilidade histórica 73%". Carla executa.
+**Ação Crescente:** Paga no Hotmart, assessment — intermediária. Acessa a plataforma, explora o ecossistema de agentes e os materiais educacionais. Acompanha o dashboard com os resultados do operador. Engaja com gamificação e aulas ao vivo.
 
-**Clímax:** Após 3 semanas, o agente de gestão de risco mostra: "Você segura posições perdedoras 40% mais tempo que o recomendado. Ajustamos o stop automaticamente." Carla percebe que o sistema vê o que ela não conseguia ver.
+**Clímax:** Com a educação integrada e o acompanhamento via dashboard, Carla começa a entender seus erros. Quando os agentes estiverem operacionais (Phase 2), o modo guiado e a gestão de risco adaptativa potencializarão sua recuperação.
 
-**Resolução:** Em 60 dias, taxa de acerto sobe de 45% para 68%. Confiança recuperada. O sistema corrigiu padrões de erro que anos de curso não resolveram.
+**Resolução:** A plataforma oferece educação e visibilidade desde o dia 1. Com os agentes (Phase 2), a experiência completa — modo guiado, identificação de padrões de erro, ajuste de risco — transformará sua operação.
 
-**Requisitos revelados:** Modo guiado com recomendações explícitas e probabilidade, gestão de risco adaptativa, identificação de padrões de erro, histórico individual.
+**Requisitos revelados:** Dashboard de performance, educação integrada, gamificação. Phase 2: modo guiado com recomendações e probabilidade, gestão de risco adaptativa, identificação de padrões de erro.
 
 ---
 
@@ -176,11 +187,11 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 
 **Ação Crescente:** Mercado abre às 10h. Ricardo executa operações via bot. Ao longo do dia registra resultados — entradas, saídas, ativos, volumes, P&L. Acessa o painel do operador no ai-finance-app.
 
-**Clímax:** Insere resultados na interface. Sistema valida dados (valores, ativos, timestamps). Dados alimentam dashboards de todos os traders e sistema de aprendizado dos agentes.
+**Clímax:** Insere resultados na interface. Sistema valida dados (valores, ativos, timestamps). Dados alimentam dashboards de todos os traders.
 
-**Resolução:** Traders veem resultados atualizados. IA usa dados para refinar recomendações. Ciclo diário.
+**Resolução:** Traders veem resultados atualizados. Dados ficam disponíveis para consumo futuro pelos agentes (Phase 2). Ciclo diário.
 
-**Requisitos revelados:** Painel de input com formulário, validação de dados, processamento batch, integração com dashboards e sistema de aprendizado.
+**Requisitos revelados:** Painel de input com formulário, validação de dados, processamento batch, integração com dashboards.
 
 ---
 
@@ -188,19 +199,19 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 
 **Cena de Abertura:** Alex e sócios gerenciam a plataforma: cadastro de agentes de IA, aulas ao vivo, materiais da biblioteca, monitoramento de métricas e catálogo de produtos.
 
-**Ação Crescente:** Painel admin. Cadastra um novo agente de IA com nome, descrição, capabilities e configurações. Agenda aulas ao vivo na grade da semana. Faz upload de PDFs e planilhas para a biblioteca. Configura exibição por nível de trader. Verifica métricas: assinantes, churn, MRR, engajamento.
+**Ação Crescente:** Painel admin. Cadastra informações de um novo agente de IA no registry (nome, descrição, tipo, mercados, configurações) — o agente em si é provisionado no Agent Engine pelo time de agentes. Agenda aulas ao vivo via Zoom na grade da semana. Gerencia vídeos gravados via Panda Video API (categorias, assuntos). Faz upload de PDFs e planilhas para a biblioteca. Configura exibição por nível de trader. Verifica métricas: assinantes, churn, MRR, engajamento.
 
-**Clímax:** Dashboard mostra churn em 4.8% — perto do limite. Investiga: traders de cripto saindo. Identifica necessidade de ajuste nos agentes de cripto. Ação antes da crise.
+**Clímax:** Dashboard mostra churn em 4.8% — perto do limite. Investiga: traders de cripto saindo. Ação antes da crise.
 
 **Resolução:** Visibilidade completa + controle de conteúdo = plataforma saudável e responsiva.
 
-**Requisitos revelados:** CRUD agentes de IA, CRUD aulas ao vivo/gravações, CRUD biblioteca (PDFs, planilhas), CRUD cursos/produtos, dashboard de métricas, gestão de conteúdo por nível, alertas de métricas.
+**Requisitos revelados:** CRUD registry de agentes de IA, CRUD aulas ao vivo/gravações, CRUD biblioteca (PDFs, planilhas), CRUD cursos/produtos, dashboard de métricas, gestão de conteúdo por nível, alertas de métricas.
 
 ---
 
 ### Jornada 5: Rafael — Edge Case (Problema e Suporte)
 
-**Cena de Abertura:** Rafael opera no modo guiado. Agente recomenda operação em mini-índice. Executa, mas resultado não aparece no dashboard.
+**Cena de Abertura:** Rafael acompanha seus resultados no dashboard. Nota que uma operação registrada pelo operador não aparece nos dados.
 
 **Ação Crescente:** Chat de suporte embeddado. Descreve problema. Atendente acessa histórico e identifica que o operador ainda não inseriu dados do dia.
 
@@ -216,10 +227,10 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 
 | Jornada | Capabilities Reveladas |
 |---------|----------------------|
-| Lucas (Iniciante) | Integração Hotmart, assessment, modo autônomo, dashboard vs CDI, educação (aulas ao vivo, biblioteca), gamificação (XP, missões, rank) |
-| Carla (Frustrada) | Modo guiado com probabilidade, gestão de risco adaptativa, identificação de padrões de erro |
-| Ricardo (Operador) | Painel de input, validação, processamento batch, integração dashboards + IA |
-| Admin (Sócios) | Painel admin, CRUD agentes IA, CRUD aulas/biblioteca, CRUD conteúdo, dashboard métricas, alertas |
+| Lucas (Iniciante) | Integração Hotmart, assessment, dashboard vs CDI, educação (aulas ao vivo, biblioteca), gamificação (XP, missões, rank), registry de agentes |
+| Carla (Frustrada) | Dashboard de performance, educação integrada, gamificação. Phase 2: modo guiado, gestão de risco adaptativa, padrões de erro |
+| Ricardo (Operador) | Painel de input, validação, processamento batch, integração dashboards |
+| Admin (Sócios) | Painel admin, CRUD registry agentes IA, CRUD aulas/biblioteca, CRUD conteúdo, dashboard métricas, alertas |
 | Rafael (Edge Case) | Chat suporte embeddado, histórico do usuário, transparência de atualização |
 
 ## Domain-Specific Requirements
@@ -245,9 +256,12 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 | Integração | Detalhes |
 |-----------|----------|
 | Hotmart | Webhooks compra/cancelamento/vencimento → provisionamento e revogação. KYC delegado. Validação de assinatura |
-| Nelogica | Input manual via operador (MVP). Dados alimentam dashboards e aprendizado dos agentes |
-| Google Agent Engine | Deploy agentes ADK. Comunicação segura, timeout handling, circuit breaker |
-| Plataforma de aulas ao vivo | Embed de sala ao vivo (streaming) + gravações via iFrame |
+| Nelogica | Input manual via operador (MVP). Dados alimentam dashboards dos traders |
+| Google Agent Engine | Consumo de agentes provisionados (desenvolvidos por time externo). Comunicação segura, timeout handling, circuit breaker. Infraestrutura pronta no MVP |
+| Firebase Auth | Autenticação de usuários, custom claims para RBAC, provisionamento via webhook Hotmart |
+| Firebase Firestore | Banco de dados principal. Security rules para isolamento de dados por usuário |
+| Panda Video | API para vídeos gravados — listagem, organização por categorias, embed do player |
+| Zoom | Aulas ao vivo — link/embed de sala, sem streaming próprio |
 | Biblioteca de materiais | Upload/download de PDFs e planilhas — storage próprio |
 | Chat de suporte | Widget de terceiro embeddado |
 
@@ -262,85 +276,80 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 - FR5: Assessment inicial classifica nível (iniciante/intermediário/avançado)
 - FR6: Ambiente configurado automaticamente baseado no assessment
 
-### Agentes de IA
+### Registry e Infraestrutura de Agentes de IA
 
-- FR7: Plataforma exibe ecossistema de agentes de IA cadastrados, com status (ativo/inativo), descrição e ação principal
-- FR8: Análise técnica automatizada de ativos via agente especializado
-- FR9: Leitura inteligente de fluxo de ordens e volume via agente especializado
-- FR10: Análise de padrões históricos e probabilidades via agente especializado
-- FR11: Recomendações otimizadas de entrada e saída via agente de execução
-- FR12: Risco ajustado dinamicamente via agente de gestão de risco adaptativa
-- FR13: Cada agente opera de forma especializada por tipo de operação e mercado (B3, índice, cripto)
-- FR14: Logs de todas as recomendações com timestamp, input data, decisão, justificativa e resultado
-- FR15: Feedback do trader sobre qualidade das recomendações
+- FR7: Plataforma exibe registry de agentes de IA cadastrados, com status (ativo/inativo), descrição, tipo e mercados suportados
+- FR8: Admin cadastra, edita, ativa/desativa e remove informações de agentes no registry (nome, descrição, tipo, mercados, configurações)
+- FR9: Infraestrutura de comunicação com Agent Engine pronta (circuit breaker, timeout, retry, logs) para consumo dos agentes quando provisionados
+- FR10: Logs de todas as recomendações com timestamp, input data, decisão, justificativa e resultado (infraestrutura pronta para quando agentes operarem)
+- FR11: Feedback do trader sobre qualidade das recomendações (infraestrutura pronta)
 
-### Modos de Operação
+### Modos de Operação (Phase 2 — requer agentes operacionais)
 
-- FR16: Modo autônomo — IA executa, trader observa
-- FR17: Modo guiado — IA recomenda ação específica com explicação, trader executa
-- FR18: Alternância entre modo autônomo e guiado
-- FR19: Recomendações do modo guiado incluem probabilidade histórica de acerto
+- FR12: Modo autônomo — IA executa, trader observa
+- FR13: Modo guiado — IA recomenda ação específica com explicação, trader executa
+- FR14: Alternância entre modo autônomo e guiado
+- FR15: Recomendações do modo guiado incluem probabilidade histórica de acerto
 
-### Aprendizado Individual Adaptativo
+### Aprendizado Individual Adaptativo (Phase 2 — requer agentes + histórico)
 
-- FR20: Sistema aprende com histórico individual de operações de cada trader
-- FR21: Identificação de padrões de erro recorrentes por trader
-- FR22: Ajuste personalizado de estratégias de risco baseado em comportamento individual
-- FR23: Evolução progressiva das recomendações ao longo do tempo
+- FR16: Sistema aprende com histórico individual de operações de cada trader
+- FR17: Identificação de padrões de erro recorrentes por trader
+- FR18: Ajuste personalizado de estratégias de risco baseado em comportamento individual
+- FR19: Evolução progressiva das recomendações ao longo do tempo
 
 ### Dashboard & Performance
 
-- FR24: Dashboard com comparativo de carteira vs CDI
-- FR25: Taxa de acertividade das recomendações dos agentes
-- FR26: Histórico de operações e resultados
-- FR27: Evolução de nível/rank do trader com barra de progressão e XP
-- FR28: Dados em tempo real via WebSocket nas páginas de interação com agentes
+- FR20: Dashboard com comparativo de carteira vs CDI
+- FR21: Taxa de acertividade das recomendações dos agentes (dados disponíveis quando agentes operarem)
+- FR22: Histórico de operações e resultados
+- FR23: Evolução de nível/rank do trader com barra de progressão e XP
+- FR24: Dados em tempo real via WebSocket nas páginas de interação com agentes
 
 ### Educação Integrada
 
-- FR29: Trader acessa aulas ao vivo com botão "Entrar na Sala" durante horário programado
-- FR30: Trader acessa gravações de aulas anteriores
-- FR31: Trader visualiza grade da semana com todas as aulas programadas (categoria, professor, horário, duração)
-- FR32: Trader acessa biblioteca de materiais (PDFs, planilhas Excel) para download
-- FR33: Admin configura conteúdo educacional por nível do trader (iniciante/intermediário/avançado)
-- FR34: Admin cadastra, edita e remove aulas ao vivo (título, professor, categoria, horário, duração)
-- FR35: Admin faz upload e gerencia materiais da biblioteca (PDFs, planilhas)
+- FR25: Trader acessa aulas ao vivo via Zoom (link/embed) durante horário programado
+- FR26: Trader acessa vídeos gravados via Panda Video, organizados por assuntos e categorias
+- FR27: Trader visualiza grade da semana com todas as aulas ao vivo programadas (categoria, professor, horário, duração)
+- FR28: Trader acessa biblioteca de materiais (PDFs, planilhas Excel) para download
+- FR29: Admin configura conteúdo educacional por nível do trader (iniciante/intermediário/avançado)
+- FR30: Admin cadastra, edita e remove aulas ao vivo (Zoom) e gerencia vídeos gravados (Panda Video API) — título, professor, categoria, horário, duração
+- FR31: Admin faz upload e gerencia materiais da biblioteca (PDFs, planilhas)
 
 ### Gamificação
 
-- FR36: Trader acumula XP ao completar ações na plataforma (usar IAs, assistir aulas, analisar gráficos)
-- FR37: Trader progride em ranks (Trader → Analista → níveis superiores) baseado em XP acumulado
-- FR38: Trader mantém streak de dias consecutivos de acesso com indicador visual
-- FR39: Trader recebe missões diárias com recompensas de XP (ex: "Usar uma IA hoje", "Ver aula", "Analisar gráfico")
-- FR40: Trader recebe desafios semanais com recompensas maiores de XP (ex: "Usar 5 IAs diferentes", "7 dias de sequência")
-- FR41: Trader visualiza ranking semanal (leaderboard) com posição entre os Top 50 usuários
-- FR42: Admin configura missões diárias, desafios semanais e regras de XP
+- FR32: Trader acumula XP ao completar ações na plataforma (assistir aulas, explorar agentes, analisar gráficos)
+- FR33: Trader progride em ranks (Trader → Analista → níveis superiores) baseado em XP acumulado
+- FR34: Trader mantém streak de dias consecutivos de acesso com indicador visual
+- FR35: Trader recebe missões diárias com recompensas de XP (ex: "Ver aula", "Explorar agente", "Analisar gráfico")
+- FR36: Trader recebe desafios semanais com recompensas maiores de XP (ex: "7 dias de sequência", "Explorar 3 agentes")
+- FR37: Trader visualiza ranking semanal (leaderboard) com posição entre os Top 50 usuários
+- FR38: Admin configura missões diárias, desafios semanais e regras de XP
 
 ### Input de Dados Operacionais
 
-- FR43: Operador insere resultados do bot Nelogica via formulário dedicado
-- FR44: Validação de dados inseridos (valores, ativos, timestamps)
-- FR45: Dados integrados nos dashboards de todos os traders
-- FR46: Dados alimentam aprendizado dos agentes
+- FR39: Operador insere resultados do bot Nelogica via formulário dedicado
+- FR40: Validação de dados inseridos (valores, ativos, timestamps)
+- FR41: Dados integrados nos dashboards de todos os traders
+- FR42: Dados disponíveis para consumo futuro pelos agentes (Phase 2)
 
 ### Painel Administrativo
 
-- FR47: Admin cadastra, edita, ativa/desativa e remove agentes de IA na plataforma (nome, descrição, tipo, configurações)
-- FR48: Admin gerencia catálogo de cursos e produtos
-- FR49: Dashboard de métricas (MRR, churn, assinantes, engajamento, DAU/MAU)
-- FR50: Alertas quando métricas atingem limites críticos
-- FR51: Visualização e gestão de usuários
+- FR43: Admin gerencia catálogo de cursos e produtos
+- FR44: Dashboard de métricas (MRR, churn, assinantes, engajamento, DAU/MAU)
+- FR45: Alertas quando métricas atingem limites críticos
+- FR46: Visualização e gestão de usuários
 
 ### Suporte & Acesso
 
-- FR52: Chat de suporte embeddado
-- FR53: Suporte acessa histórico de operações e recomendações do trader
-- FR54: Status de atualização de dados visível ao trader
-- FR55: RBAC com 4 roles (trader, operador, admin, suporte)
-- FR56: Consentimento explícito para coleta de dados (LGPD)
-- FR57: Direito de exclusão de dados pessoais (LGPD)
-- FR58: Portabilidade de dados (LGPD)
-- FR59: Criptografia de dados financeiros em trânsito e em repouso
+- FR47: Chat de suporte embeddado
+- FR48: Suporte acessa histórico de operações e recomendações do trader
+- FR49: Status de atualização de dados visível ao trader
+- FR50: RBAC com 4 roles (trader, operador, admin, suporte) via Firebase Auth custom claims
+- FR51: Consentimento explícito para coleta de dados (LGPD)
+- FR52: Direito de exclusão de dados pessoais (LGPD)
+- FR53: Portabilidade de dados (LGPD)
+- FR54: Criptografia de dados financeiros em trânsito e em repouso
 
 ## Non-Functional Requirements
 
@@ -359,12 +368,12 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 ### Security
 
 - **Criptografia:** TLS 1.3 em trânsito, AES-256 em repouso para dados financeiros
-- **Autenticação:** JWT com expiração + refresh token seguro
+- **Autenticação:** Firebase Auth com tokens gerenciados e custom claims para RBAC
 - **RBAC:** 4 roles com permissões estritamente segregadas
 - **Auditoria:** Logs imutáveis de recomendações dos agentes e ações administrativas
 - **LGPD:** Consentimento, exclusão, portabilidade, política de retenção
 - **Webhooks Hotmart:** Validação de assinatura para prevenir falsificação
-- **Proteção:** Rate limiting, CSRF, XSS prevention, SQL injection prevention
+- **Proteção:** Rate limiting, CSRF, XSS prevention, validação de input
 - **Isolamento:** Dados financeiros individuais nunca expostos a outros usuários
 
 ### Scalability
@@ -372,8 +381,8 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 - **Capacidade inicial:** 10.000 usuários simultâneos (pico abertura mercado 10h)
 - **Crescimento:** Arquitetura suporta 10x sem redesign
 - **WebSocket:** Milhares de conexões simultâneas nas páginas de agentes
-- **Agentes:** Google Agent Engine gerencia escalabilidade — plataforma suporta chamadas concorrentes
-- **Banco de dados:** Projetado para crescimento de dados de operações e histórico individual
+- **Agentes:** Google Agent Engine gerencia escalabilidade dos agentes (dependência externa) — plataforma suporta chamadas concorrentes
+- **Banco de dados:** Firestore com design de coleções otimizado para crescimento de dados de operações e histórico
 
 ### Reliability
 
@@ -396,9 +405,9 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 - **SPA:** Framework frontend moderno, navegação sem reload
 - **Real-time:** WebSocket/SSE apenas nas páginas de interação com agentes
 - **Browser:** Chrome (últimas 2 versões) como target primário
-- **Autenticação:** JWT/session com provisionamento via webhook Hotmart
+- **Autenticação:** Firebase Auth com provisionamento via webhook Hotmart e custom claims para RBAC
 - **State management:** Gerenciamento complexo (dados de mercado, estado dos agentes, perfil do trader)
-- **Embeds:** iFrame para vídeos, widget de terceiro para chat de suporte
+- **Embeds:** Panda Video player (vídeos gravados), Zoom (aulas ao vivo), widget de terceiro para chat de suporte
 
 ## Risk Analysis
 
@@ -406,9 +415,9 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 
 | Risco | Prob. | Impacto | Mitigação |
 |-------|-------|---------|-----------|
-| Scope vs timeline (1 semana para MVP completo) | Alta | Alto | Desenvolvimento com agentes de IA acelera drasticamente. Priorizar features críticas se necessário |
-| 5 agentes de IA com qualidade no dia 1 | Média | Alto | ADK + Google Agent Engine como stack confiável. Começar pelos mais simples, iterar |
-| Aprendizado individual sem dados no lançamento | Alta | Médio | Performance inicial mais genérica, melhora com uso |
+| Scope vs timeline (1 semana para MVP plataforma) | Alta | Alto | Escopo focado em plataforma + infraestrutura de agentes. Desenvolvimento com agentes de IA acelera drasticamente |
+| Dependência do time de agentes para entrega | Alta | Alto | Plataforma funciona sem agentes (educação, gamificação, dashboard). Agentes são incrementais |
+| Integração Firebase (Auth + Firestore) | Baixa | Médio | Firebase é stack madura com SDKs oficiais para Python e JS. Documentação extensa |
 | Integração Hotmart (3 webhooks) | Baixa | Alto | Webhooks padrão Hotmart, bem documentados. Retry automático + monitoramento |
 | Dados do operador incorretos | Média | Alto | Validação rigorosa no input, revisão antes de publicação, rollback |
 | Indisponibilidade durante pregão | Baixa | Alto | SLA 99.9%, monitoramento, alertas, failover automático |
@@ -426,8 +435,8 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 | Risco | Mitigação |
 |-------|-----------|
 | Produto completo sem validação de mercado | Marketing agressivo pós-lançamento, feedback loop rápido, iteração baseada em dados |
-| Acertividade agentes < 70% | Modo guiado como safety net — trader mantém controle enquanto agentes evoluem |
-| Aprendizado individual não converge | Aceitar como limitação do MVP, monitorar e iterar |
+| Acertividade agentes < 70% (Phase 2) | Plataforma entrega valor via educação e dashboard independente dos agentes. Modo guiado como safety net quando agentes operarem |
+| Agentes atrasam entrega | Plataforma é funcional sem agentes — educação, gamificação, dashboard e operador operam independentemente |
 | Resistência da comunidade trading | Posicionamento intencional — produto para quem quer resultado, não para quem gosta de operar |
 | Mercado copia o modelo | First-mover advantage + dados individuais acumulados = moat crescente |
 
