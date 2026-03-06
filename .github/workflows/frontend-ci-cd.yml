@@ -51,7 +51,7 @@ jobs:
       IMAGE_NAME: ${{ vars.GCP_FRONTEND_IMAGE_NAME }}
       SERVICE: ${{ vars.GCP_CLOUD_RUN_FRONTEND_SERVICE_DEV }}
       API_URL: ${{ vars.GCP_BACKEND_URL_DEV }}
-      RUNTIME_SA: ${{ vars.GCP_CLOUD_RUN_RUNTIME_SA }}
+      RUNTIME_SA: ${{ vars.GCP_CLOUD_RUN_FRONTEND_RUNTIME_SA }}
     steps:
       - uses: actions/checkout@v4
 
@@ -129,7 +129,7 @@ jobs:
       IMAGE_NAME: ${{ vars.GCP_FRONTEND_IMAGE_NAME }}
       SERVICE: ${{ vars.GCP_CLOUD_RUN_FRONTEND_SERVICE_PRD }}
       API_URL: ${{ vars.GCP_BACKEND_URL_PRD }}
-      RUNTIME_SA: ${{ vars.GCP_CLOUD_RUN_RUNTIME_SA }}
+      RUNTIME_SA: ${{ vars.GCP_CLOUD_RUN_FRONTEND_RUNTIME_SA }}
     steps:
       - uses: actions/checkout@v4
 
