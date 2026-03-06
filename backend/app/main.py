@@ -1,0 +1,59 @@
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from starlette.responses import JSONResponse
+
+from app.api.v1.health_router import router as health_router
+from app.core.config import get_settings
+from app.core.exceptions import AppException
+from app.core.middleware import RequestContextMiddleware, setup_logging
+from app.core.response import error_response
+
+settings = get_settings()
+setup_logging(settings.log_level)
+
+app = FastAPI(title=settings.app_name)
+
+allow_origins = [settings.frontend_url]
+if settings.app_env.lower() == "production" and "*" in allow_origins:
+    raise RuntimeError("CORS wildcard is forbidden in production")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=allow_origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+app.add_middleware(RequestContextMiddleware)
+
+
+@app.middleware("http")
+async def security_headers_middleware(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "same-origin"
+    response.headers["X-XSS-Protection"] = "1; mode=block"
+    return response
+
+
+@app.exception_handler(AppException)
+async def app_exception_handler(request: Request, exc: AppException):
+    request_id = getattr(request.state, "request_id", None)
+    body, status_code = error_response(
+        code=exc.code,
+        detail=exc.detail,
+        field=exc.field,
+        request_id=request_id,
+        status_code=exc.status_code,
+    )
+    return JSONResponse(content=body, status_code=status_code)
+
+
+if settings.app_env.lower() != "production":
+    @app.get("/api/v1/error-test")
+    async def error_test(_: Request):
+        raise AppException(code="TEST_ERROR", detail="Controlled error", status_code=400)
+
+
+app.include_router(health_router)

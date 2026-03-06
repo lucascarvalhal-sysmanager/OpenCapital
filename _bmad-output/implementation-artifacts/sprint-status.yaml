@@ -41,8 +41,8 @@ story_location: _bmad-output/implementation-artifacts
 
 development_status:
   # Epic 1: Fundacao, Autenticacao & Onboarding
-  epic-1: backlog
-  1-1-setup-do-projeto-e-infraestrutura-base: backlog
+  epic-1: in-progress
+  1-1-setup-do-projeto-e-infraestrutura-base: review
   1-2-ci-cd-e-deploy-cloud-run: backlog
   1-3-autenticacao-firebase-e-rbac: backlog
   1-4-webhooks-hotmart-provisionamento-e-revogacao: backlog
