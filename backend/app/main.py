@@ -2,10 +2,12 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.responses import JSONResponse
 
+from app.api.v1.auth_router import router as auth_router
 from app.api.v1.health_router import router as health_router
 from app.core.config import get_settings
 from app.core.exceptions import AppException
 from app.core.middleware import RequestContextMiddleware, setup_logging
+from app.core.rate_limit import RateLimitMiddleware
 from app.core.response import error_response
 
 settings = get_settings()
@@ -25,10 +27,34 @@ app.add_middleware(
     allow_headers=["*"],
 )
 app.add_middleware(RequestContextMiddleware)
+app.add_middleware(RateLimitMiddleware, settings=settings)
 
 
 @app.middleware("http")
 async def security_headers_middleware(request: Request, call_next):
+    if request.method in {"POST", "PUT", "PATCH", "DELETE"} and request.url.path.startswith("/api/v1"):
+        if not request.url.path.startswith("/api/v1/webhooks"):
+            origin = request.headers.get("Origin")
+            if origin != settings.frontend_url:
+                request_id = getattr(request.state, "request_id", None)
+                body, status_code = error_response(
+                    code="CSRF_FAILED",
+                    detail="Invalid or missing Origin header",
+                    request_id=request_id,
+                    status_code=403,
+                )
+                return JSONResponse(content=body, status_code=status_code)
+
+            if request.headers.get("cookie") and not request.headers.get("X-CSRF-Token"):
+                request_id = getattr(request.state, "request_id", None)
+                body, status_code = error_response(
+                    code="CSRF_FAILED",
+                    detail="Missing X-CSRF-Token header",
+                    request_id=request_id,
+                    status_code=403,
+                )
+                return JSONResponse(content=body, status_code=status_code)
+
     response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
@@ -57,3 +83,4 @@ if settings.app_env.lower() != "production":
 
 
 app.include_router(health_router)
+app.include_router(auth_router)

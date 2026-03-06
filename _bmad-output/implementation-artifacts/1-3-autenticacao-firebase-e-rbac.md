@@ -1,6 +1,6 @@
 # Story 1.3: Autenticacao Firebase e RBAC
 
-Status: ready-for-dev
+Status: review
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -28,32 +28,32 @@ so that eu acesse apenas as funcionalidades permitidas para meu perfil.
 
 ## Tasks / Subtasks
 
-- [ ] Frontend auth foundation (AC: 1, 2, 3)
-- [ ] Instalar e configurar Firebase JS SDK no frontend (`src/lib/firebase.ts`)
-  - [ ] Configurar `getAuth` e inicializacao unica do app Firebase
-  - [ ] Criar hook/store de auth (`use-auth.ts` + store Zustand)
-  - [ ] Implementar login page em `src/app/login/page.tsx`
-- [ ] Proteger rotas com convencao Next.js 16 (AC: 4)
-  - [ ] Criar `frontend/src/proxy.ts` (nao `middleware.ts`)
-  - [ ] Implementar redirects para `/login` quando sem sessao
-  - [ ] Implementar guardas por role para segmentos `(operator)` e `(admin)`
-- [ ] Backend token verification + RBAC (AC: 5, 6, 7)
-  - [ ] Criar `backend/app/core/security.py` para parse/verificacao de Bearer token
-  - [ ] Criar `backend/app/api/deps.py` com `get_current_user` e `require_role`
-  - [ ] Integrar verificacao nos routers protegidos existentes/futuros
-  - [ ] Garantir retorno `401/403` padronizado com wrapper de erro atual
-- [ ] Password onboarding flow (AC: 8)
-  - [ ] Criar pagina `src/app/onboarding/password/page.tsx`
-  - [ ] Definir flag de primeiro acesso no documento `users/{uid}` e/ou custom claim
-  - [ ] Redirecionar usuario autenticado para troca de senha quando obrigatorio
-- [ ] Hardening de seguranca (AC: 9, 10)
-  - [ ] Adicionar estrategia de rate limiting para FastAPI (por IP e por UID)
-  - [ ] Revisar CSRF para chamadas mutaveis (cookie/token strategy ou header anti-CSRF)
-  - [ ] Preservar/estender headers de seguranca ja existentes no backend
-- [ ] Testes automatizados (AC: 1-10)
-  - [ ] Backend: testes de `verify_id_token`, `require_role`, `subscription=cancelled`, `401/403`
-  - [ ] Backend: teste de rate limiting e de headers de seguranca
-  - [ ] Frontend: testes de redirect/protecao de rota por role (unit/integration)
+- [x] Frontend auth foundation (AC: 1, 2, 3)
+- [x] Instalar e configurar Firebase JS SDK no frontend (`src/lib/firebase.ts`)
+  - [x] Configurar `getAuth` e inicializacao unica do app Firebase
+  - [x] Criar hook/store de auth (`use-auth.ts` + store Zustand)
+  - [x] Implementar login page em `src/app/login/page.tsx`
+- [x] Proteger rotas com convencao Next.js 16 (AC: 4)
+  - [x] Criar `frontend/src/proxy.ts` (nao `middleware.ts`)
+  - [x] Implementar redirects para `/login` quando sem sessao
+  - [x] Implementar guardas por role para segmentos `(operator)` e `(admin)`
+- [x] Backend token verification + RBAC (AC: 5, 6, 7)
+  - [x] Criar `backend/app/core/security.py` para parse/verificacao de Bearer token
+  - [x] Criar `backend/app/api/deps.py` com `get_current_user` e `require_role`
+  - [x] Integrar verificacao nos routers protegidos existentes/futuros
+  - [x] Garantir retorno `401/403` padronizado com wrapper de erro atual
+- [x] Password onboarding flow (AC: 8)
+  - [x] Criar pagina `src/app/onboarding/password/page.tsx`
+  - [x] Definir flag de primeiro acesso no documento `users/{uid}` e/ou custom claim
+  - [x] Redirecionar usuario autenticado para troca de senha quando obrigatorio
+- [x] Hardening de seguranca (AC: 9, 10)
+  - [x] Adicionar estrategia de rate limiting para FastAPI (por IP e por UID)
+  - [x] Revisar CSRF para chamadas mutaveis (cookie/token strategy ou header anti-CSRF)
+  - [x] Preservar/estender headers de seguranca ja existentes no backend
+- [x] Testes automatizados (AC: 1-10)
+  - [x] Backend: testes de `verify_id_token`, `require_role`, `subscription=cancelled`, `401/403`
+  - [x] Backend: teste de rate limiting e de headers de seguranca
+  - [x] Frontend: testes de redirect/protecao de rota por role (unit/integration)
 
 ## Dev Notes
 
@@ -171,13 +171,49 @@ gpt-5-codex
 ### Debug Log References
 
 - Story criada via workflow `bmad-bmm-create-story`
+- `/Users/agoncalves/Dev/repos/suriel/ia-finance-app/.venv/bin/python -m pytest -q` (12 passed)
+- `/Users/agoncalves/Dev/repos/suriel/ia-finance-app/.venv/bin/python -m ruff check .` (all checks passed)
+- `npm run lint` (frontend ok)
+- `npm run type-check` (frontend ok)
+- `npm test` (frontend vitest: 6 passed)
 
 ### Completion Notes List
 
 - Story 1.3 criada com guardrails completos para Firebase Auth + RBAC.
 - Incluida orientacao especifica para Next.js 16 (`proxy.ts`) e validacao backend com Firebase Admin SDK.
 - Incluidos requisitos de testes para evitar regressao de seguranca e autorizacao.
+- Implementada camada de auth no frontend com Firebase SDK, Zustand e listener `onAuthStateChanged`.
+- Implementado `proxy.ts` com guardas de autenticacao, role (`admin`/`operador`) e redirecionamento de troca de senha obrigatoria.
+- Implementado backend de seguranca com `security.py`, `deps.py`, `auth_router.py`, rate limiting e estrategia CSRF por Origin/header.
+- Criada suite `backend/tests/test_auth_security.py` cobrindo 401/403, role guard, subscription cancelada e 429 por rate limit.
+- Criado `frontend/src/lib/route-guards.test.ts` com Vitest cobrindo redirects de auth, role e `must_change_password`.
 
 ### File List
 
 - _bmad-output/implementation-artifacts/1-3-autenticacao-firebase-e-rbac.md
+- _bmad-output/implementation-artifacts/sprint-status.yaml
+- backend/.env.example
+- backend/app/api/deps.py
+- backend/app/api/v1/auth_router.py
+- backend/app/core/config.py
+- backend/app/core/firebase.py
+- backend/app/core/rate_limit.py
+- backend/app/core/security.py
+- backend/app/main.py
+- backend/tests/test_auth_security.py
+- frontend/package-lock.json
+- frontend/package.json
+- frontend/src/app/(admin)/admin/page.tsx
+- frontend/src/app/(auth)/dashboard/page.tsx
+- frontend/src/app/(auth)/layout.tsx
+- frontend/src/app/(operator)/operator/page.tsx
+- frontend/src/app/layout.tsx
+- frontend/src/app/login/page.tsx
+- frontend/src/app/onboarding/password/page.tsx
+- frontend/src/components/auth-bootstrap.tsx
+- frontend/src/hooks/use-auth.ts
+- frontend/src/lib/api-client.ts
+- frontend/src/lib/firebase.ts
+- frontend/src/lib/route-guards.test.ts
+- frontend/src/lib/route-guards.ts
+- frontend/src/proxy.ts
