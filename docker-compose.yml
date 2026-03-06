@@ -4,14 +4,15 @@ services:
     ports:
       - "3000:3000"
     environment:
-      - NEXT_PUBLIC_API_URL=http://backend:8000
+      - NEXT_PUBLIC_API_URL=http://backend:8080
     depends_on:
       - backend
 
   backend:
     build: ./backend
     ports:
-      - "8000:8000"
+      - "8000:8080"
     environment:
       - APP_ENV=development
       - FRONTEND_URL=http://localhost:3000
+      - PORT=8080
