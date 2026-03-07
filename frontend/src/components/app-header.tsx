@@ -1,7 +1,7 @@
 "use client";
 
 import { signOut } from "firebase/auth";
-import { GraduationCap, LayoutDashboard, LogOut, Shield, Wrench } from "lucide-react";
+import { Brain, GraduationCap, LayoutDashboard, LogOut, Shield, Wrench } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 
@@ -29,6 +29,7 @@ export function AppHeader() {
       ? ([{ href: "/operator", label: "Painel Operador", icon: Wrench }] as const)
       : ([
           { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+          { href: "/agents", label: "Agentes", icon: Brain },
           { href: "/education/live", label: "Capital School", icon: GraduationCap },
         ] as const);
 

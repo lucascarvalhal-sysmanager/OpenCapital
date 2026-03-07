@@ -67,8 +67,8 @@ development_status:
 
   # Epic 5: Registry de Agentes de IA & Infraestrutura
   # PRIORIDADE: Implementar ANTES do Epic 4 (reordenado por decisao do PO em 2026-03-07)
-  epic-5: backlog
-  5-1-registry-de-agentes-visualizacao-trader: backlog
+  epic-5: in-progress
+  5-1-registry-de-agentes-visualizacao-trader: review
   5-2-admin-crud-registry-de-agentes: backlog
   5-3-infraestrutura-agent-engine: backlog
   5-4-audit-logs-e-sistema-de-feedback: backlog

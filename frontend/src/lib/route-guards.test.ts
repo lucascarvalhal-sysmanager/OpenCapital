@@ -55,6 +55,10 @@ describe("getRedirectPath", () => {
     expect(getRedirectPath("/education/live", { authToken: "token", role: "admin" })).toBe("/admin");
   });
 
+  it("redirects admin away from trader agents area", () => {
+    expect(getRedirectPath("/agents", { authToken: "token", role: "admin" })).toBe("/admin");
+  });
+
   it("forces terms onboarding before protected areas", () => {
     expect(
       getRedirectPath("/dashboard", {
@@ -123,5 +127,21 @@ describe("getRedirectPath", () => {
         assessmentCompleted: true
       })
     ).toBe("/dashboard");
+  });
+
+  it("keeps agents route accessible for authenticated trader", () => {
+    expect(
+      getRedirectPath("/agents", {
+        authToken: "token",
+        role: "trader",
+        mustChangePassword: false,
+        termsAccepted: true,
+        assessmentCompleted: true
+      })
+    ).toBeNull();
+  });
+
+  it("does not redirect authenticated user without role from dashboard (avoid redirect loop)", () => {
+    expect(getRedirectPath("/dashboard", { authToken: "token" })).toBeNull();
   });
 });

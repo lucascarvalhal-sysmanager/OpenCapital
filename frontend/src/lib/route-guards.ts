@@ -23,6 +23,7 @@ export function getRedirectPath(pathname: string, cookies: GuardCookies): string
   const isProtectedPath =
     pathname === "/" ||
     pathname.startsWith("/dashboard") ||
+    pathname.startsWith("/agents") ||
     pathname.startsWith("/education") ||
     pathname.startsWith("/admin") ||
     pathname.startsWith("/operator") ||
@@ -80,15 +81,19 @@ export function getRedirectPath(pathname: string, cookies: GuardCookies): string
     return "/dashboard";
   }
 
-  if (pathname.startsWith("/admin") && role !== "admin") {
+  if (pathname.startsWith("/admin") && role && role !== "admin") {
     return "/dashboard";
   }
 
-  if (pathname.startsWith("/operator") && role !== "operador") {
+  if (pathname.startsWith("/operator") && role && role !== "operador") {
     return "/dashboard";
   }
 
-  if ((pathname.startsWith("/dashboard") || pathname.startsWith("/education")) && role !== "trader") {
+  if (
+    (pathname.startsWith("/dashboard") || pathname.startsWith("/agents") || pathname.startsWith("/education")) &&
+    role &&
+    role !== "trader"
+  ) {
     return getHomePathByRole(role);
   }
 
