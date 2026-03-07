@@ -55,15 +55,15 @@ jobs:
       contents: read
       id-token: write
     env:
-      PROJECT_ID: ${{ vars.GCP_PROJECT_ID_DEV }}
-      REGION: ${{ vars.GCP_REGION_DEV }}
-      REPOSITORY: ${{ vars.GCP_ARTIFACT_REPOSITORY_DEV }}
+      PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+      REGION: ${{ vars.GCP_REGION }}
+      REPOSITORY: ${{ vars.GCP_ARTIFACT_REPOSITORY }}
       IMAGE_NAME: ${{ vars.GCP_BACKEND_IMAGE_NAME }}
-      SERVICE: ${{ vars.GCP_CLOUD_RUN_BACKEND_SERVICE_DEV }}
-      FRONTEND_URL: ${{ vars.GCP_FRONTEND_URL_DEV }}
+      SERVICE: ${{ vars.GCP_CLOUD_RUN_BACKEND_SERVICE }}
+      FRONTEND_URL: ${{ vars.GCP_FRONTEND_URL }}
       RUNTIME_SA: ${{ vars.GCP_CLOUD_RUN_BACKEND_RUNTIME_SA }}
-      FIREBASE_PROJECT_ID: ${{ vars.NEXT_PUBLIC_FIREBASE_PROJECT_ID_DEV }}
-      FIREBASE_STORAGE_BUCKET: ${{ vars.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET_DEV }}
+      FIREBASE_PROJECT_ID: ${{ vars.NEXT_PUBLIC_FIREBASE_PROJECT_ID }}
+      FIREBASE_STORAGE_BUCKET: ${{ vars.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET }}
     steps:
       - uses: actions/checkout@v4
 
@@ -149,15 +149,15 @@ jobs:
       contents: read
       id-token: write
     env:
-      PROJECT_ID: ${{ vars.GCP_PROJECT_ID_PRD }}
-      REGION: ${{ vars.GCP_REGION_PRD }}
-      REPOSITORY: ${{ vars.GCP_ARTIFACT_REPOSITORY_PRD }}
+      PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+      REGION: ${{ vars.GCP_REGION }}
+      REPOSITORY: ${{ vars.GCP_ARTIFACT_REPOSITORY }}
       IMAGE_NAME: ${{ vars.GCP_BACKEND_IMAGE_NAME }}
-      SERVICE: ${{ vars.GCP_CLOUD_RUN_BACKEND_SERVICE_PRD }}
-      FRONTEND_URL: ${{ vars.GCP_FRONTEND_URL_PRD }}
+      SERVICE: ${{ vars.GCP_CLOUD_RUN_BACKEND_SERVICE }}
+      FRONTEND_URL: ${{ vars.GCP_FRONTEND_URL }}
       RUNTIME_SA: ${{ vars.GCP_CLOUD_RUN_BACKEND_RUNTIME_SA }}
-      FIREBASE_PROJECT_ID: ${{ vars.NEXT_PUBLIC_FIREBASE_PROJECT_ID_PRD }}
-      FIREBASE_STORAGE_BUCKET: ${{ vars.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET_PRD }}
+      FIREBASE_PROJECT_ID: ${{ vars.NEXT_PUBLIC_FIREBASE_PROJECT_ID }}
+      FIREBASE_STORAGE_BUCKET: ${{ vars.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET }}
     steps:
       - uses: actions/checkout@v4
 
