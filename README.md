@@ -130,3 +130,13 @@ Deploy realizado exclusivamente via pipelines do GitHub Actions:
 
 - `.github/workflows/frontend-ci-cd.yml`
 - `.github/workflows/backend-ci-cd.yml`
+
+Variaveis obrigatorias para deploy (GitHub Environment Vars):
+
+- Frontend: `NEXT_PUBLIC_FIREBASE_API_KEY_*`, `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN_*`, `NEXT_PUBLIC_FIREBASE_PROJECT_ID_*`, `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET_*`, `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID_*`, `NEXT_PUBLIC_FIREBASE_APP_ID_*`
+- Backend: `FRONTEND_URL`, `FIREBASE_PROJECT_ID`, `FIREBASE_STORAGE_BUCKET`
+
+Secrets obrigatorios (GitHub/Secret Manager):
+
+- `FIREBASE_CREDENTIALS_JSON`
+- `HOTMART_WEBHOOK_SECRET` / `HOTMART_HOTTOK_SECRET`

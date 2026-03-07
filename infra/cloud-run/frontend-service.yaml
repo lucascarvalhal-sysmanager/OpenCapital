@@ -23,6 +23,18 @@ spec:
               value: https://api.example.com
             - name: API_BASE_URL
               value: https://api.example.com
+            - name: NEXT_PUBLIC_FIREBASE_API_KEY
+              value: your-firebase-api-key
+            - name: NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN
+              value: your-firebase-auth-domain
+            - name: NEXT_PUBLIC_FIREBASE_PROJECT_ID
+              value: your-firebase-project-id
+            - name: NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET
+              value: your-firebase-storage-bucket
+            - name: NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID
+              value: your-firebase-messaging-sender-id
+            - name: NEXT_PUBLIC_FIREBASE_APP_ID
+              value: your-firebase-app-id
           resources:
             limits:
               cpu: "1"
