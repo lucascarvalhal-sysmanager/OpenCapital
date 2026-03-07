@@ -64,12 +64,13 @@ jobs:
       RUNTIME_SA: ${{ vars.GCP_CLOUD_RUN_BACKEND_RUNTIME_SA }}
       FIREBASE_PROJECT_ID: ${{ vars.NEXT_PUBLIC_FIREBASE_PROJECT_ID }}
       FIREBASE_STORAGE_BUCKET: ${{ vars.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET }}
+      PANDA_VIDEO_API_BASE_URL: ${{ vars.PANDA_VIDEO_API_BASE_URL }}
     steps:
       - uses: actions/checkout@v4
 
       - name: Validate required DEV variables
         run: |
-          for key in PROJECT_ID REGION REPOSITORY IMAGE_NAME SERVICE FRONTEND_URL RUNTIME_SA FIREBASE_PROJECT_ID FIREBASE_STORAGE_BUCKET; do
+          for key in PROJECT_ID REGION REPOSITORY IMAGE_NAME SERVICE FRONTEND_URL RUNTIME_SA FIREBASE_PROJECT_ID FIREBASE_STORAGE_BUCKET PANDA_VIDEO_API_BASE_URL; do
             if [ -z "${!key}" ]; then
               echo "Missing required GitHub variable for DEV: $key"
               exit 1
@@ -118,7 +119,7 @@ jobs:
             --allow-unauthenticated
             --port=8080
             --service-account=${{ env.RUNTIME_SA }}
-            --set-env-vars=APP_ENV=production,FRONTEND_URL=${{ env.FRONTEND_URL }},FIREBASE_PROJECT_ID=${{ env.FIREBASE_PROJECT_ID }},FIREBASE_STORAGE_BUCKET=${{ env.FIREBASE_STORAGE_BUCKET }}
+            --set-env-vars=APP_ENV=production,FRONTEND_URL=${{ env.FRONTEND_URL }},FIREBASE_PROJECT_ID=${{ env.FIREBASE_PROJECT_ID }},FIREBASE_STORAGE_BUCKET=${{ env.FIREBASE_STORAGE_BUCKET }},PANDA_VIDEO_API_BASE_URL=${{ env.PANDA_VIDEO_API_BASE_URL }}
             --set-secrets=FIREBASE_CREDENTIALS_JSON=firebase-service-account:latest,HOTMART_WEBHOOK_SECRET=hotmart-webhook-secret:latest,HOTMART_HOTTOK_SECRET=hotmart-webhook-secret:latest,HOTMART_DATA_ENCRYPTION_KEY=hotmart-aes-key:latest,PANDA_VIDEO_API_KEY=panda-video-api-key:latest
 
       - name: Health check backend
@@ -158,12 +159,13 @@ jobs:
       RUNTIME_SA: ${{ vars.GCP_CLOUD_RUN_BACKEND_RUNTIME_SA }}
       FIREBASE_PROJECT_ID: ${{ vars.NEXT_PUBLIC_FIREBASE_PROJECT_ID }}
       FIREBASE_STORAGE_BUCKET: ${{ vars.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET }}
+      PANDA_VIDEO_API_BASE_URL: ${{ vars.PANDA_VIDEO_API_BASE_URL }}
     steps:
       - uses: actions/checkout@v4
 
       - name: Validate required PRD variables
         run: |
-          for key in PROJECT_ID REGION REPOSITORY IMAGE_NAME SERVICE FRONTEND_URL RUNTIME_SA FIREBASE_PROJECT_ID FIREBASE_STORAGE_BUCKET; do
+          for key in PROJECT_ID REGION REPOSITORY IMAGE_NAME SERVICE FRONTEND_URL RUNTIME_SA FIREBASE_PROJECT_ID FIREBASE_STORAGE_BUCKET PANDA_VIDEO_API_BASE_URL; do
             if [ -z "${!key}" ]; then
               echo "Missing required GitHub variable for PRD: $key"
               exit 1
@@ -212,7 +214,7 @@ jobs:
             --allow-unauthenticated
             --port=8080
             --service-account=${{ env.RUNTIME_SA }}
-            --set-env-vars=APP_ENV=production,FRONTEND_URL=${{ env.FRONTEND_URL }},FIREBASE_PROJECT_ID=${{ env.FIREBASE_PROJECT_ID }},FIREBASE_STORAGE_BUCKET=${{ env.FIREBASE_STORAGE_BUCKET }}
+            --set-env-vars=APP_ENV=production,FRONTEND_URL=${{ env.FRONTEND_URL }},FIREBASE_PROJECT_ID=${{ env.FIREBASE_PROJECT_ID }},FIREBASE_STORAGE_BUCKET=${{ env.FIREBASE_STORAGE_BUCKET }},PANDA_VIDEO_API_BASE_URL=${{ env.PANDA_VIDEO_API_BASE_URL }}
             --set-secrets=FIREBASE_CREDENTIALS_JSON=firebase-service-account:latest,HOTMART_WEBHOOK_SECRET=hotmart-webhook-secret:latest,HOTMART_HOTTOK_SECRET=hotmart-webhook-secret:latest,HOTMART_DATA_ENCRYPTION_KEY=hotmart-aes-key:latest,PANDA_VIDEO_API_KEY=panda-video-api-key:latest
 
       - name: Health check backend
