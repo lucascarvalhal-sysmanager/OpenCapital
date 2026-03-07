@@ -1,5 +1,6 @@
 # BMAD / Claude / Agents config
 _bmad
+.gemini
 .claude
 .agents
 
@@ -53,3 +54,6 @@ backend/scripts/
 *.tmp
 
 dev.db
+
+docs/reports
+docs/trades
