@@ -276,3 +276,65 @@ class EducationService:
             "source_status": source_status,
             "updated_at": datetime.now(UTC).isoformat(),
         }
+
+    @staticmethod
+    def _normalize_file_type(value: Any) -> str:
+        if isinstance(value, str):
+            normalized = value.strip().lower()
+            if normalized:
+                return normalized
+        return "unknown"
+
+    def _map_library_material(self, raw: dict[str, Any], doc_id: str) -> dict[str, Any]:
+        title = str(raw.get("title") or "").strip() or "Material sem titulo"
+        file_path = str(raw.get("file_path") or raw.get("filePath") or "").strip()
+        file_type = self._normalize_file_type(raw.get("file_type") or raw.get("fileType"))
+        file_size = self._to_int(raw.get("file_size") or raw.get("fileSize"), default=0)
+        level = self._normalize_level(raw.get("trader_level"))
+
+        return {
+            "id": doc_id,
+            "title": title,
+            "description": str(raw.get("description") or "").strip(),
+            "category": str(raw.get("category") or "").strip() or "geral",
+            "file_type": file_type,
+            "file_size": file_size if file_size > 0 else 0,
+            "file_path": file_path,
+            "trader_level": level,
+            "is_available": bool(file_path),
+        }
+
+    def list_library_materials(self, *, uid: str) -> dict[str, Any]:
+        user_level = self._resolve_user_level(uid)
+        max_level = LEVEL_ORDER[user_level]
+
+        materials: list[dict[str, Any]] = []
+        for snapshot in self.db.collection("education_materials").stream():
+            raw = snapshot.to_dict()
+            if raw.get("is_active") is False:
+                continue
+
+            level = self._normalize_level(raw.get("trader_level"))
+            if LEVEL_ORDER[level] > max_level:
+                continue
+
+            doc_id = str(raw.get("id") or getattr(snapshot, "id", "")).strip()
+            materials.append(self._map_library_material(raw, doc_id))
+
+        materials.sort(key=lambda item: (item["category"].lower(), item["title"].lower(), item["id"]))
+
+        return {
+            "materials": materials,
+            "updated_at": datetime.now(UTC).isoformat(),
+        }
+
+    def get_library_material_by_id(self, *, uid: str, material_id: str) -> dict[str, Any] | None:
+        normalized_id = material_id.strip()
+        if not normalized_id:
+            return None
+
+        materials_payload = self.list_library_materials(uid=uid)
+        for item in materials_payload["materials"]:
+            if item["id"] == normalized_id:
+                return item
+        return None

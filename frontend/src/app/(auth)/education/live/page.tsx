@@ -165,6 +165,9 @@ export default function LiveEducationPage() {
               <Link href="/education/videos" className={buttonVariants({ variant: "outline", size: "sm" })}>
                 Gravacoes
               </Link>
+              <Link href="/education/library" className={buttonVariants({ variant: "outline", size: "sm" })}>
+                Biblioteca
+              </Link>
             </div>
           </div>
 

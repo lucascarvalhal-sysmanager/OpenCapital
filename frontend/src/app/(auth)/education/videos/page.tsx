@@ -110,6 +110,9 @@ export default function RecordedVideosPage() {
               <Link href="/education/videos" className={buttonVariants({ size: "sm" })}>
                 Gravacoes
               </Link>
+              <Link href="/education/library" className={buttonVariants({ variant: "outline", size: "sm" })}>
+                Biblioteca
+              </Link>
             </div>
           </div>
 
