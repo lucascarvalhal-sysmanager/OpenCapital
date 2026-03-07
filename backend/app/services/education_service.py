@@ -3,8 +3,10 @@ from __future__ import annotations
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
+import httpx
 from firebase_admin import firestore
 
+from app.core.config import get_settings
 from app.core.firebase import get_firebase_app
 
 LEVEL_ORDER = {
@@ -17,6 +19,7 @@ LEVEL_ORDER = {
 class EducationService:
     def __init__(self, db_client=None) -> None:
         self.db = db_client or firestore.client(app=get_firebase_app())
+        self.settings = get_settings()
 
     @staticmethod
     def _now() -> datetime:
@@ -117,4 +120,159 @@ class EducationService:
             "week_start": week_start_date.isoformat(),
             "week_end": week_end_date.isoformat(),
             "classes": classes,
+        }
+
+    @staticmethod
+    def _to_int(value: Any, default: int = 0) -> int:
+        if isinstance(value, int):
+            return value
+        if isinstance(value, float):
+            return int(value)
+        if isinstance(value, str):
+            try:
+                return int(value)
+            except ValueError:
+                return default
+        return default
+
+    def _fetch_panda_videos_index(self) -> dict[str, dict[str, Any]]:
+        base_url = (self.settings.panda_video_api_base_url or "").strip().rstrip("/")
+        api_key = (self.settings.panda_video_api_key or "").strip()
+        if not base_url or not api_key:
+            raise RuntimeError("Panda Video API is not configured")
+
+        headers = {
+            "Authorization": f"Bearer {api_key}",
+            "Accept": "application/json",
+        }
+
+        response = httpx.get(f"{base_url}/videos", headers=headers, timeout=8.0)
+        response.raise_for_status()
+        payload = response.json()
+
+        if isinstance(payload, list):
+            raw_items = payload
+        elif isinstance(payload, dict):
+            raw_items = payload.get("data") or payload.get("videos") or []
+        else:
+            raw_items = []
+
+        if not isinstance(raw_items, list):
+            raw_items = []
+
+        indexed: dict[str, dict[str, Any]] = {}
+        for item in raw_items:
+            if not isinstance(item, dict):
+                continue
+            panda_video_id = (
+                item.get("id")
+                or item.get("video_id")
+                or item.get("videoId")
+                or item.get("external_id")
+                or item.get("externalId")
+            )
+            if not panda_video_id:
+                continue
+
+            panda_video_id_str = str(panda_video_id).strip()
+            status = str(item.get("status") or "").strip().lower()
+            embed_url = (
+                item.get("embed_url")
+                or item.get("embedUrl")
+                or item.get("player_url")
+                or item.get("playerUrl")
+            )
+
+            indexed[panda_video_id_str] = {
+                "is_available": status not in {"inactive", "archived", "deleted"},
+                "embed_url": str(embed_url).strip() if embed_url else "",
+                "duration_seconds": self._to_int(
+                    item.get("duration_seconds") or item.get("duration") or item.get("durationSeconds"),
+                    default=0,
+                ),
+            }
+
+        return indexed
+
+    @staticmethod
+    def _default_embed_url(panda_video_id: str) -> str:
+        return f"https://player.pandavideo.com.br/embed/?v={panda_video_id}"
+
+    def list_recorded_videos(self, *, uid: str) -> dict[str, Any]:
+        user_level = self._resolve_user_level(uid)
+        max_level = LEVEL_ORDER[user_level]
+
+        videos: list[dict[str, Any]] = []
+        for snapshot in self.db.collection("education_videos").stream():
+            raw = snapshot.to_dict()
+            if raw.get("is_active") is False:
+                continue
+
+            level = self._normalize_level(raw.get("trader_level"))
+            if LEVEL_ORDER[level] > max_level:
+                continue
+
+            panda_video_id = str(raw.get("panda_video_id") or raw.get("pandaVideoId") or "").strip()
+            doc_id = str(raw.get("id") or getattr(snapshot, "id", "")).strip()
+            videos.append(
+                {
+                    "id": doc_id,
+                    "title": str(raw.get("title") or "").strip(),
+                    "description": str(raw.get("description") or "").strip(),
+                    "category": str(raw.get("category") or "").strip(),
+                    "subject": str(raw.get("subject") or "").strip(),
+                    "thumbnail_url": str(raw.get("thumbnail_url") or raw.get("thumbnailUrl") or "").strip(),
+                    "panda_video_id": panda_video_id,
+                    "embed_url": str(raw.get("embed_url") or raw.get("embedUrl") or "").strip(),
+                    "duration_seconds": self._to_int(
+                        raw.get("duration_seconds") or raw.get("durationSeconds"),
+                        default=0,
+                    ),
+                    "trader_level": level,
+                    "is_available": False,
+                }
+            )
+
+        videos.sort(key=lambda item: (item["category"].lower(), item["title"].lower(), item["id"]))
+
+        try:
+            panda_index = self._fetch_panda_videos_index()
+        except Exception:
+            return {
+                "videos": [],
+                "source_status": "unavailable",
+                "updated_at": datetime.now(UTC).isoformat(),
+            }
+
+        matched_count = 0
+        for item in videos:
+            panda_video_id = item["panda_video_id"]
+            panda_data = panda_index.get(panda_video_id)
+            if panda_data:
+                item["is_available"] = bool(panda_data.get("is_available", True))
+                item["embed_url"] = (
+                    panda_data.get("embed_url")
+                    or item["embed_url"]
+                    or self._default_embed_url(panda_video_id)
+                )
+                duration_seconds = self._to_int(panda_data.get("duration_seconds"), default=0)
+                if duration_seconds > 0:
+                    item["duration_seconds"] = duration_seconds
+                matched_count += 1
+            elif panda_video_id:
+                item["embed_url"] = item["embed_url"] or self._default_embed_url(panda_video_id)
+
+        if not videos:
+            source_status = "ok"
+        elif matched_count == len(videos):
+            source_status = "ok"
+        elif matched_count == 0:
+            source_status = "partial"
+        else:
+            source_status = "partial"
+
+        return {
+            "videos": videos,
+            "source_status": source_status,
+            "updated_at": datetime.now(UTC).isoformat(),
         }

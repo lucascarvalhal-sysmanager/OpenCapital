@@ -14,6 +14,8 @@ class Settings(BaseSettings):
     firebase_credentials_json: str | None = None
     hotmart_webhook_secret: str | None = None
     hotmart_hottok_secret: str | None = None
+    panda_video_api_base_url: str | None = None
+    panda_video_api_key: str | None = None
     initial_credentials_email_provider: str = "stub"
     initial_credentials_email_sender: str | None = None
     rate_limit_window_seconds: int = 60

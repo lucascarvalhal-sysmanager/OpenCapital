@@ -9,7 +9,6 @@ import { WeeklySchedule } from "@/components/education/WeeklySchedule";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { apiRequest } from "@/lib/api-client";
 import type { LiveClass } from "@/components/education/LiveClassCard";
 
@@ -159,13 +158,14 @@ export default function LiveEducationPage() {
         <section className="space-y-4">
           <div className="space-y-3">
             <h1 className="text-2xl font-bold tracking-tight">Educacao ao Vivo</h1>
-            <Tabs defaultValue="live">
-              <TabsList>
-                <TabsTrigger value="inicio">Inicio</TabsTrigger>
-                <TabsTrigger value="cursos">Cursos</TabsTrigger>
-                <TabsTrigger value="live">Gravacoes</TabsTrigger>
-              </TabsList>
-            </Tabs>
+            <div className="flex flex-wrap gap-2">
+              <Link href="/education/live" className={buttonVariants({ size: "sm" })}>
+                Aulas ao vivo
+              </Link>
+              <Link href="/education/videos" className={buttonVariants({ variant: "outline", size: "sm" })}>
+                Gravacoes
+              </Link>
+            </div>
           </div>
 
           <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">

@@ -24,3 +24,13 @@ def get_live_classes(
     request_id = getattr(request.state, "request_id", None)
     data = get_education_service().list_live_classes(uid=user.uid, week_start=week_start)
     return success_response(data, request_id=request_id)
+
+
+@router.get("/videos")
+def get_recorded_videos(
+    request: Request,
+    user: UserContext = TRADER_USER_DEP,
+):
+    request_id = getattr(request.state, "request_id", None)
+    data = get_education_service().list_recorded_videos(uid=user.uid)
+    return success_response(data, request_id=request_id)
