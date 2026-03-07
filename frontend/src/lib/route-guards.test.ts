@@ -62,4 +62,40 @@ describe("getRedirectPath", () => {
       })
     ).toBe("/onboarding/assessment");
   });
+
+  it("forces assessment onboarding before dashboard when terms already accepted", () => {
+    expect(
+      getRedirectPath("/dashboard", {
+        authToken: "token",
+        role: "trader",
+        mustChangePassword: false,
+        termsAccepted: true,
+        assessmentCompleted: false
+      })
+    ).toBe("/onboarding/assessment");
+  });
+
+  it("keeps assessment route accessible while assessment is pending", () => {
+    expect(
+      getRedirectPath("/onboarding/assessment", {
+        authToken: "token",
+        role: "trader",
+        mustChangePassword: false,
+        termsAccepted: true,
+        assessmentCompleted: false
+      })
+    ).toBeNull();
+  });
+
+  it("redirects completed users away from assessment route", () => {
+    expect(
+      getRedirectPath("/onboarding/assessment", {
+        authToken: "token",
+        role: "trader",
+        mustChangePassword: false,
+        termsAccepted: true,
+        assessmentCompleted: true
+      })
+    ).toBe("/dashboard");
+  });
 });

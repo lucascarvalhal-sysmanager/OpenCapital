@@ -114,3 +114,119 @@ class UserService:
             "lgpd_consent_version": lgpd_consent_version,
             "consent_source": consent_source,
         }
+
+    def get_profile(self, uid: str) -> dict:
+        snapshot = self._user_doc(uid).get()
+        data = snapshot.to_dict() if getattr(snapshot, "exists", False) else {}
+        return {
+            "trader_level": data.get("trader_level"),
+            "assessment_completed": bool(data.get("assessment_completed", False)),
+            "assessment_completed_at": data.get("assessment_completed_at"),
+            "education_profile_level": data.get("education_profile_level"),
+            "mission_profile_level": data.get("mission_profile_level"),
+        }
+
+    @staticmethod
+    def _compute_trader_level(
+        *,
+        experience_level: str,
+        financial_knowledge: str,
+        risk_tolerance: str,
+    ) -> str:
+        score_map = {
+            "experiencia_zero": 0,
+            "alguma_experiencia": 1,
+            "experiente": 2,
+            "baixo": 0,
+            "medio": 1,
+            "alto": 2,
+            "conservador": 0,
+            "moderado": 1,
+            "agressivo": 2,
+        }
+        score = (
+            score_map[experience_level]
+            + score_map[financial_knowledge]
+            + score_map[risk_tolerance]
+        )
+        if score <= 2:
+            return "iniciante"
+        if score <= 4:
+            return "intermediario"
+        return "avancado"
+
+    def record_assessment(
+        self,
+        *,
+        uid: str,
+        experience_level: str,
+        financial_knowledge: str,
+        risk_tolerance: str,
+        assessment_version: str,
+        assessment_source: str,
+        request_id: str,
+    ) -> dict:
+        doc_ref = self._user_doc(uid)
+        snapshot = doc_ref.get()
+        existing = snapshot.to_dict() if getattr(snapshot, "exists", False) else {}
+
+        already_completed = bool(existing.get("assessment_completed", False))
+        completed_at = existing.get("assessment_completed_at")
+        now_iso = self._now_iso()
+
+        trader_level = self._compute_trader_level(
+            experience_level=experience_level,
+            financial_knowledge=financial_knowledge,
+            risk_tolerance=risk_tolerance,
+        )
+        if not completed_at:
+            completed_at = now_iso
+
+        payload = {
+            "trader_level": trader_level,
+            "assessment_completed": True,
+            "assessment_completed_at": completed_at,
+            "assessment_version": assessment_version,
+            "assessment_source": assessment_source,
+            "assessment_answers": {
+                "experience_level": experience_level,
+                "financial_knowledge": financial_knowledge,
+                "risk_tolerance": risk_tolerance,
+            },
+            "education_profile_level": trader_level,
+            "mission_profile_level": trader_level,
+            "updated_at": now_iso,
+            "updated_by_request_id": request_id,
+        }
+        doc_ref.set(payload, merge=True)
+
+        self.db.collection("audit_logs").document().set(
+            {
+                "event_type": "user_assessment_recorded",
+                "user_id": uid,
+                "trader_level": trader_level,
+                "assessment_version": assessment_version,
+                "assessment_source": assessment_source,
+                "request_id": request_id,
+                "created_at": now_iso,
+                "idempotent_retry": already_completed,
+            }
+        )
+
+        logger.info(
+            "assessment_recorded",
+            request_id=request_id,
+            user_id=uid,
+            trader_level=trader_level,
+            idempotent_retry=already_completed,
+        )
+
+        return {
+            "trader_level": trader_level,
+            "assessment_completed": True,
+            "assessment_completed_at": completed_at,
+            "education_profile_level": trader_level,
+            "mission_profile_level": trader_level,
+            "assessment_version": assessment_version,
+            "assessment_source": assessment_source,
+        }

@@ -35,6 +35,9 @@ export function getRedirectPath(pathname: string, cookies: GuardCookies): string
     if (termsAccepted === false) {
       return "/onboarding/terms";
     }
+    if (termsAccepted === true && assessmentCompleted === false) {
+      return "/onboarding/assessment";
+    }
     return "/dashboard";
   }
 
@@ -50,8 +53,21 @@ export function getRedirectPath(pathname: string, cookies: GuardCookies): string
     return "/onboarding/terms";
   }
 
+  if (
+    authToken &&
+    termsAccepted === true &&
+    assessmentCompleted === false &&
+    (pathname.startsWith("/dashboard") || pathname.startsWith("/admin") || pathname.startsWith("/operator"))
+  ) {
+    return "/onboarding/assessment";
+  }
+
   if (authToken && termsAccepted === true && pathname.startsWith("/onboarding/terms")) {
     return assessmentCompleted ? "/dashboard" : "/onboarding/assessment";
+  }
+
+  if (authToken && assessmentCompleted === true && pathname.startsWith("/onboarding/assessment")) {
+    return "/dashboard";
   }
 
   if (pathname.startsWith("/admin") && role !== "admin") {

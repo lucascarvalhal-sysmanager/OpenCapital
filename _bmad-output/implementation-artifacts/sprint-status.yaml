@@ -47,7 +47,7 @@ development_status:
   1-3-autenticacao-firebase-e-rbac: review
   1-4-webhooks-hotmart-provisionamento-e-revogacao: review
   1-5-onboarding-termos-de-uso-e-disclaimer: review
-  1-6-assessment-de-nivel-e-configuracao-do-ambiente: backlog
+  1-6-assessment-de-nivel-e-configuracao-do-ambiente: review
   epic-1-retrospective: optional
 
   # Epic 2: Dashboard do Trader & Performance
