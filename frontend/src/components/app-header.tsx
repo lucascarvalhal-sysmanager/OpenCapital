@@ -10,6 +10,7 @@ import { useAuthStore } from "@/stores/auth-store";
 import { cn } from "@/lib/utils";
 
 import { OpenCapitalLogo } from "./brand/open-capital-logo";
+import { ThemeToggle } from "./theme-toggle";
 import { Button } from "./ui/button";
 
 const NAV_ITEMS = [
@@ -74,6 +75,7 @@ export function AppHeader() {
               {email}
             </span>
           ) : null}
+          <ThemeToggle />
           <Button variant="ghost" size="sm" onClick={handleLogout}>
             <LogOut className="size-4" />
             <span className="hidden sm:inline">Sair</span>
