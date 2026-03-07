@@ -2,6 +2,8 @@
 _bmad
 .gemini
 .claude
+.gemini
+.code
 .agents
 
 # Dependencies
@@ -55,5 +57,6 @@ backend/scripts/
 
 dev.db
 
-docs/reports
-docs/trades
+# Docs 
+docs/reports/
+docs/trades/
