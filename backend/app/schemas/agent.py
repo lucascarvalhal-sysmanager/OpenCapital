@@ -1,0 +1,15 @@
+from __future__ import annotations
+
+from typing import Any
+
+from pydantic import BaseModel, Field
+
+
+class AdminAgentPayload(BaseModel):
+    name: str = Field(min_length=1)
+    description: str = Field(min_length=1)
+    type: str = Field(min_length=1)
+    markets: list[str] = Field(min_length=1)
+    status: str = Field(min_length=1)
+    engine_endpoint: str = Field(min_length=1)
+    config: dict[str, Any] = Field(default_factory=dict)

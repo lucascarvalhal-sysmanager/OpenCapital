@@ -24,6 +24,7 @@ export function AppHeader() {
       ? ([
           { href: "/admin", label: "Painel Admin", icon: Shield },
           { href: "/admin/education", label: "Educacao Admin", icon: GraduationCap },
+          { href: "/admin/agents", label: "Agentes Admin", icon: Brain },
         ] as const)
       : role === "operador"
       ? ([{ href: "/operator", label: "Painel Operador", icon: Wrench }] as const)
