@@ -34,7 +34,7 @@ def get_current_indicators(symbol: str) -> str:
         SELECT ts, open_price as open, high, low, close_price as close, volume_financial as volume
         FROM `{table_id}`
         WHERE symbol = @symbol
-          AND ts >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 5 DAY)
+          AND ts >= DATETIME_SUB(CURRENT_DATETIME(), INTERVAL 5 DAY)
         ORDER BY ts DESC
         LIMIT 150
     """
@@ -108,7 +108,7 @@ def get_key_levels(symbol: str) -> str:
                 SUM(volume_financial) as total_volume
             FROM `{table_id}`
             WHERE symbol = @symbol
-              AND ts >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 15 DAY)
+              AND ts >= DATETIME_SUB(CURRENT_DATETIME(), INTERVAL 15 DAY)
             GROUP BY price_level
         ),
         RankedLevels AS (
@@ -222,7 +222,7 @@ def get_pattern_winrate(symbol: str, pattern_name: str) -> str:
                 LEAD(close_price) OVER (ORDER BY ts) as next_close
             FROM `{table_id}`
             WHERE symbol = @symbol
-              AND ts >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 60 DAY)
+              AND ts >= DATETIME_SUB(CURRENT_DATETIME(), INTERVAL 60 DAY)
         ),
         IdentifiedPatterns AS (
             SELECT 
