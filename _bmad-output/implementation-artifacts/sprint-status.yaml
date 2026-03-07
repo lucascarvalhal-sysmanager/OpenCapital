@@ -73,6 +73,7 @@ development_status:
   5-3-infraestrutura-agent-engine: review
   5-4-audit-logs-e-sistema-de-feedback: review
   5-5-websocket-para-paginas-de-agentes: backlog
+  5-6-observabilidade-e-visualizacao-de-audit-logs: review
   epic-5-retrospective: optional
 
   # Epic 4: Gamificacao

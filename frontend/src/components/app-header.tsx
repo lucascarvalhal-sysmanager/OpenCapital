@@ -1,7 +1,7 @@
 "use client";
 
 import { signOut } from "firebase/auth";
-import { Brain, GraduationCap, LayoutDashboard, LogOut, Shield, Wrench } from "lucide-react";
+import { Brain, GraduationCap, LayoutDashboard, LogOut, ScrollText, Shield, Wrench } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 
@@ -25,6 +25,7 @@ export function AppHeader() {
           { href: "/admin", label: "Painel Admin", icon: Shield },
           { href: "/admin/education", label: "Educacao Admin", icon: GraduationCap },
           { href: "/admin/agents", label: "Agentes Admin", icon: Brain },
+          { href: "/admin/audit-logs", label: "Audit Logs", icon: ScrollText },
         ] as const)
       : role === "operador"
       ? ([{ href: "/operator", label: "Painel Operador", icon: Wrench }] as const)

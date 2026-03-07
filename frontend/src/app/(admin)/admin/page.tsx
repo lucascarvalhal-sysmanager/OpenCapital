@@ -30,6 +30,17 @@ export default function AdminPage() {
             </Link>
           </CardContent>
         </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Audit Logs</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Link href="/admin/audit-logs" className="text-sm font-medium text-primary underline-offset-4 hover:underline">
+              Ir para Audit Logs
+            </Link>
+          </CardContent>
+        </Card>
       </div>
     </main>
   );
