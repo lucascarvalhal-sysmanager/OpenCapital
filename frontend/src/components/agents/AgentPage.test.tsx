@@ -9,6 +9,7 @@ describe("AgentPage", () => {
       <AgentPage
         isLoading={false}
         error={null}
+        onRetryEngineCheck={() => {}}
         agent={{
           id: "agent-1",
           name: "News IA",
@@ -25,6 +26,7 @@ describe("AgentPage", () => {
     expect(html).toContain("Interacao e feedback");
     expect(html).toContain("janela");
     expect(html).toContain("Feedback da recomendacao");
+    expect(html).not.toContain("Tentar novamente");
   });
 
   it("renderiza fallback quando agente nao existe", () => {

@@ -38,6 +38,8 @@ export function AgentPage({
   onRetryEngineCheck,
   isCheckingEngine = false,
 }: AgentPageProps) {
+  const showRetryEngineCheck = Boolean(onRetryEngineCheck) && (isEngineUnavailable || isCheckingEngine);
+
   if (isLoading) {
     return (
       <div className="space-y-3">
@@ -95,7 +97,7 @@ export function AgentPage({
                 Este espaco sera usado para interacao em tempo real quando os agentes estiverem operacionais.
               </p>
             )}
-            {onRetryEngineCheck ? (
+            {showRetryEngineCheck ? (
               <button
                 type="button"
                 onClick={onRetryEngineCheck}
