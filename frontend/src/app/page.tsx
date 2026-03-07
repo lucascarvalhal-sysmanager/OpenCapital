@@ -2,6 +2,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Separator } from "@/components/ui/separator"
+import { OpenCapitalLogo } from "@/components/brand/open-capital-logo"
 
 const colorSwatches = [
   { name: "Capital Black", cls: "bg-capital-black", hex: "#0A0A0A" },
@@ -25,7 +26,11 @@ export default function HomePage() {
     <main className="min-h-screen p-8 max-w-5xl mx-auto space-y-12">
       {/* Hero */}
       <section className="space-y-4">
-        <h1 className="text-hero text-capital-black">OpenCapital</h1>
+        <OpenCapitalLogo
+          className="inline-flex items-center gap-3"
+          textClassName="text-hero text-capital-black"
+          markClassName="size-10 text-capital-black"
+        />
         <p className="text-body-lg text-muted-foreground">
           The infrastructure for the new financial intelligence.
         </p>
