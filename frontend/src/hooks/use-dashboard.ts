@@ -5,11 +5,13 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { apiRequest } from "../lib/api-client";
 import {
+  type DashboardAccuracyStatusData,
   type DashboardHistoryData,
   type DashboardHistoryFilters,
   type DashboardPerformanceData,
   type DashboardPeriod,
   mergeRealtimeSeries,
+  normalizeAccuracyStatusPayload,
   normalizeHistoryPayload,
   normalizeDashboardPayload
 } from "../lib/dashboard";
@@ -30,6 +32,10 @@ type RealtimeDashboardPayload = {
   };
   updated_at?: string;
 };
+
+export function getAccuracyStatusPath(): string {
+  return "/api/v1/dashboard/accuracy-status";
+}
 
 export function createHistoryQueryString(filters: DashboardHistoryFilters, page: number): string {
   const params = new URLSearchParams();
@@ -91,6 +97,9 @@ export function useDashboard() {
   const [isHistoryLoading, setIsHistoryLoading] = useState<boolean>(true);
   const [historyError, setHistoryError] = useState<string | null>(null);
   const [historyPage, setHistoryPage] = useState<number>(1);
+  const [accuracyStatus, setAccuracyStatus] = useState<DashboardAccuracyStatusData | null>(null);
+  const [isAccuracyLoading, setIsAccuracyLoading] = useState<boolean>(true);
+  const [accuracyError, setAccuracyError] = useState<string | null>(null);
 
   const fetchPerformance = useCallback(async (selectedPeriod: DashboardPeriod) => {
     const start = typeof performance !== "undefined" ? performance.now() : Date.now();
@@ -175,6 +184,36 @@ export function useDashboard() {
     void fetchHistory(historyFilters, historyPage);
   }, [historyFilters, historyPage, fetchHistory]);
 
+  const fetchAccuracyStatus = useCallback(async () => {
+    setIsAccuracyLoading(true);
+    setAccuracyError(null);
+
+    try {
+      const payload = await apiRequest<{
+        accuracy_available?: boolean;
+        accuracy_rate_pct?: number | null;
+        accuracy_sample_size?: number;
+        accuracy_formula_hint?: string;
+        last_data_update_at?: string | null;
+        stale_data?: boolean;
+        stale_threshold_hours?: number;
+        fallback_message?: string | null;
+        updated_at?: string;
+      }>(getAccuracyStatusPath());
+
+      setAccuracyStatus(normalizeAccuracyStatusPayload(payload));
+    } catch (err) {
+      setAccuracyError(err instanceof Error ? err.message : "Falha ao carregar acertividade");
+      setAccuracyStatus(null);
+    } finally {
+      setIsAccuracyLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void fetchAccuracyStatus();
+  }, [fetchAccuracyStatus]);
+
   useEffect(() => {
     if (!db) {
       return;
@@ -228,12 +267,16 @@ export function useDashboard() {
     historyPage,
     isHistoryLoading,
     historyError,
+    accuracyStatus,
+    isAccuracyLoading,
+    accuracyError,
     setHistoryFilters: (next: Partial<DashboardHistoryFilters>) => {
       setHistoryPage(1);
       setHistoryFilters((current) => ({ ...current, ...next }));
     },
     setHistoryPage,
     reload: () => fetchPerformance(period),
-    reloadHistory: () => fetchHistory(historyFilters, historyPage)
+    reloadHistory: () => fetchHistory(historyFilters, historyPage),
+    reloadAccuracyStatus: fetchAccuracyStatus
   };
 }

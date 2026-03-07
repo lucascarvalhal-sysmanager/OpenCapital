@@ -48,6 +48,18 @@ export type DashboardHistoryData = {
   updatedAt: string;
 };
 
+export type DashboardAccuracyStatusData = {
+  accuracyAvailable: boolean;
+  accuracyRatePct: number | null;
+  accuracySampleSize: number;
+  accuracyFormulaHint: string;
+  lastDataUpdateAt: string | null;
+  staleData: boolean;
+  staleThresholdHours: number;
+  fallbackMessage: string | null;
+  updatedAt: string;
+};
+
 type RawDashboardPayload = {
   kpis?: {
     total_return_pct?: number;
@@ -87,6 +99,18 @@ type RawHistoryPayload = {
     total_pages?: number;
   };
   empty_state?: boolean;
+  updated_at?: string;
+};
+
+type RawAccuracyStatusPayload = {
+  accuracy_available?: boolean;
+  accuracy_rate_pct?: number | null;
+  accuracy_sample_size?: number;
+  accuracy_formula_hint?: string;
+  last_data_update_at?: string | null;
+  stale_data?: boolean;
+  stale_threshold_hours?: number;
+  fallback_message?: string | null;
   updated_at?: string;
 };
 
@@ -149,6 +173,24 @@ export function normalizeHistoryPayload(
       totalPages: payload.pagination?.total_pages ?? 1,
     },
     emptyState: payload.empty_state ?? false,
+    updatedAt: payload.updated_at ?? new Date().toISOString(),
+  };
+}
+
+export function normalizeAccuracyStatusPayload(
+  payload: RawAccuracyStatusPayload
+): DashboardAccuracyStatusData {
+  return {
+    accuracyAvailable: payload.accuracy_available ?? false,
+    accuracyRatePct: payload.accuracy_rate_pct ?? null,
+    accuracySampleSize: payload.accuracy_sample_size ?? 0,
+    accuracyFormulaHint:
+      payload.accuracy_formula_hint ?? "acertos / recomendacoes_com_resultado * 100",
+    lastDataUpdateAt: payload.last_data_update_at ?? null,
+    staleData: payload.stale_data ?? false,
+    staleThresholdHours: payload.stale_threshold_hours ?? 24,
+    fallbackMessage:
+      payload.fallback_message ?? "Disponivel quando agentes estiverem operacionais",
     updatedAt: payload.updated_at ?? new Date().toISOString(),
   };
 }

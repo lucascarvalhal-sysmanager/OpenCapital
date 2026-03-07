@@ -48,3 +48,13 @@ def get_dashboard_history(
         page_size=page_size,
     )
     return success_response(data, request_id=request_id)
+
+
+@router.get("/accuracy-status")
+def get_dashboard_accuracy_status(
+    request: Request,
+    user: UserContext = TRADER_USER_DEP,
+):
+    request_id = getattr(request.state, "request_id", None)
+    data = get_dashboard_service().get_accuracy_status(uid=user.uid)
+    return success_response(data, request_id=request_id)

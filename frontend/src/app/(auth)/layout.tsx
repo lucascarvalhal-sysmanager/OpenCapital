@@ -1,6 +1,8 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
+import { GlobalDataUpdateStatus } from "@/components/dashboard/GlobalDataUpdateStatus";
+
 type OnboardingStatusResponse = {
   data?: {
     terms_accepted?: boolean;
@@ -52,5 +54,10 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
     redirect("/onboarding/assessment");
   }
 
-  return <>{children}</>;
+  return (
+    <>
+      <GlobalDataUpdateStatus />
+      {children}
+    </>
+  );
 }

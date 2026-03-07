@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { applyRealtimePayload, createHistoryQueryString } from "./use-dashboard";
+import { applyRealtimePayload, createHistoryQueryString, getAccuracyStatusPath } from "./use-dashboard";
 
 describe("use-dashboard helpers", () => {
   it("ignora snapshot de periodo diferente", () => {
@@ -98,5 +98,9 @@ describe("use-dashboard helpers", () => {
     expect(query).toContain("period=30d");
     expect(query).not.toContain("market=");
     expect(query).not.toContain("asset=");
+  });
+
+  it("usa endpoint dedicado para acertividade e status", () => {
+    expect(getAccuracyStatusPath()).toBe("/api/v1/dashboard/accuracy-status");
   });
 });

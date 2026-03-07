@@ -1,5 +1,7 @@
 "use client";
 
+import { AgentAccuracyCard } from "@/components/dashboard/AgentAccuracyCard";
+import { DataUpdateStatus } from "@/components/dashboard/DataUpdateStatus";
 import { OperationsHistoryTable } from "@/components/dashboard/OperationsHistoryTable";
 import { PerformanceDashboard } from "@/components/dashboard/PerformanceDashboard";
 import { useDashboard } from "@/hooks/use-dashboard";
@@ -19,11 +21,31 @@ export default function DashboardPage() {
     historyError,
     setHistoryFilters,
     setHistoryPage,
-    reloadHistory
+    reloadHistory,
+    accuracyStatus,
+    isAccuracyLoading,
+    accuracyError,
+    reloadAccuracyStatus
   } = useDashboard();
 
   return (
     <main className="mx-auto max-w-6xl space-y-6 p-6">
+      <section className="grid gap-4 lg:grid-cols-2">
+        <AgentAccuracyCard
+          data={accuracyStatus}
+          isLoading={isAccuracyLoading}
+          error={accuracyError}
+          onRetry={reloadAccuracyStatus}
+        />
+        <DataUpdateStatus
+          lastDataUpdateAt={accuracyStatus?.lastDataUpdateAt ?? null}
+          staleData={accuracyStatus?.staleData ?? false}
+          staleThresholdHours={accuracyStatus?.staleThresholdHours ?? 24}
+          isLoading={isAccuracyLoading}
+          error={accuracyError}
+        />
+      </section>
+
       <PerformanceDashboard
         data={data}
         period={period}

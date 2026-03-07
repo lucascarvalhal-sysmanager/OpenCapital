@@ -3,6 +3,7 @@
 import { FirebaseError } from "firebase/app";
 import { signInWithEmailAndPassword } from "firebase/auth";
 import { Lock, Mail } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useMemo, useState } from "react";
 
@@ -161,9 +162,9 @@ export default function LoginPage() {
             </Card>
 
             <p className="mt-6 text-center text-sm text-muted-foreground">
-              <a className="transition-colors hover:text-foreground" href="/">
+              <Link className="transition-colors hover:text-foreground" href="/">
                 ← Voltar para o site
-              </a>
+              </Link>
             </p>
           </div>
         </section>

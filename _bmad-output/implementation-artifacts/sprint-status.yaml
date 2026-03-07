@@ -53,8 +53,8 @@ development_status:
   # Epic 2: Dashboard do Trader & Performance
   epic-2: in-progress
   2-1-dashboard-principal-carteira-vs-cdi: review
-  2-2-historico-de-operacoes-e-resultados: in-progress
-  2-3-acertividade-dos-agentes-e-status-de-atualizacao: backlog
+  2-2-historico-de-operacoes-e-resultados: review
+  2-3-acertividade-dos-agentes-e-status-de-atualizacao: review
   epic-2-retrospective: optional
 
   # Epic 3: Educacao Integrada

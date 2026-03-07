@@ -59,6 +59,10 @@ class DashboardService:
         query = self.db.collection("operations").where("user_id", "==", uid)
         return [doc.to_dict() for doc in query.stream()]
 
+    def _fetch_recommendations(self, uid: str) -> list[dict[str, Any]]:
+        query = self.db.collection("recommendations").where("user_id", "==", uid)
+        return [doc.to_dict() for doc in query.stream()]
+
     @staticmethod
     def _resolve_period_start(period: str, now: datetime) -> date | None:
         if period == "7d":
@@ -271,5 +275,95 @@ class DashboardService:
                 "total_pages": total_pages,
             },
             "empty_state": empty_state,
+            "updated_at": now.isoformat(),
+        }
+
+    @staticmethod
+    def _normalize_result_token(value: Any) -> str:
+        if isinstance(value, bool):
+            return "positive" if value else "negative"
+        if isinstance(value, (int, float)):
+            if value > 0:
+                return "positive"
+            if value < 0:
+                return "negative"
+            return ""
+        if not isinstance(value, str):
+            return ""
+        return value.strip().lower()
+
+    def _extract_accuracy_outcome(self, recommendation: dict[str, Any]) -> str | None:
+        direct_fields = (
+            recommendation.get("result"),
+            recommendation.get("outcome"),
+            recommendation.get("status_result"),
+            recommendation.get("performance"),
+        )
+
+        for raw_value in direct_fields:
+            token = self._normalize_result_token(raw_value)
+            if token in {"positive", "profit", "win", "won", "success"}:
+                return "positive"
+            if token in {"negative", "loss", "lose", "failed"}:
+                return "negative"
+
+        pnl_candidates = (
+            recommendation.get("pnl"),
+            recommendation.get("p_l"),
+            recommendation.get("pnl_cents"),
+        )
+        for candidate in pnl_candidates:
+            token = self._normalize_result_token(candidate)
+            if token in {"positive", "negative"}:
+                return token
+
+        return None
+
+    def _resolve_last_data_update_at(self, operations: list[dict[str, Any]]) -> datetime | None:
+        timestamps = []
+        for operation in operations:
+            parsed = self._coerce_operation_timestamp(operation)
+            if parsed:
+                timestamps.append(parsed)
+
+        if not timestamps:
+            return None
+
+        return max(timestamps)
+
+    def get_accuracy_status(self, *, uid: str) -> dict[str, Any]:
+        now = self._now()
+        recommendations = self._fetch_recommendations(uid=uid)
+        operations = self._fetch_operations(uid=uid)
+
+        positive_count = 0
+        valid_count = 0
+        for recommendation in recommendations:
+            outcome = self._extract_accuracy_outcome(recommendation)
+            if not outcome:
+                continue
+            valid_count += 1
+            if outcome == "positive":
+                positive_count += 1
+
+        accuracy_available = valid_count > 0
+        accuracy_rate_pct = round((positive_count / valid_count) * 100, 4) if accuracy_available else None
+
+        last_data_update_at = self._resolve_last_data_update_at(operations)
+        stale_threshold_hours = 24
+        stale_data = False
+        if last_data_update_at:
+            age = now - last_data_update_at
+            stale_data = age > timedelta(hours=stale_threshold_hours)
+
+        return {
+            "accuracy_available": accuracy_available,
+            "accuracy_rate_pct": accuracy_rate_pct,
+            "accuracy_sample_size": valid_count,
+            "accuracy_formula_hint": "acertos / recomendacoes_com_resultado * 100",
+            "last_data_update_at": last_data_update_at.isoformat() if last_data_update_at else None,
+            "stale_data": stale_data,
+            "stale_threshold_hours": stale_threshold_hours,
+            "fallback_message": None if accuracy_available else "Disponivel quando agentes estiverem operacionais",
             "updated_at": now.isoformat(),
         }
