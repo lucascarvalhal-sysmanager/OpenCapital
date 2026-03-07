@@ -1,5 +1,5 @@
 import { getApps, initializeApp } from "firebase/app";
-import { getAuth } from "firebase/auth";
+import { getAuth, type Auth } from "firebase/auth";
 
 const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
@@ -10,6 +10,26 @@ const firebaseConfig = {
   appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID
 };
 
-const app = getApps().length > 0 ? getApps()[0] : initializeApp(firebaseConfig);
+function hasFirebaseConfig(): boolean {
+  return Boolean(
+    firebaseConfig.apiKey &&
+      firebaseConfig.authDomain &&
+      firebaseConfig.projectId &&
+      firebaseConfig.storageBucket &&
+      firebaseConfig.messagingSenderId &&
+      firebaseConfig.appId
+  );
+}
 
-export const auth = getAuth(app);
+function initializeFirebaseAuth(): Auth | null {
+  if (typeof window === "undefined") {
+    return null;
+  }
+  if (!hasFirebaseConfig()) {
+    return null;
+  }
+  const app = getApps().length > 0 ? getApps()[0] : initializeApp(firebaseConfig);
+  return getAuth(app);
+}
+
+export const auth = initializeFirebaseAuth();

@@ -29,6 +29,9 @@ export default function LoginPage() {
     setIsSubmitting(true);
 
     try {
+      if (!auth) {
+        throw new Error("Firebase nao configurado no frontend.");
+      }
       const credential = await signInWithEmailAndPassword(auth, email, password);
       const tokenResult = await credential.user.getIdTokenResult();
       const mustChangePassword = Boolean(tokenResult.claims.must_change_password);

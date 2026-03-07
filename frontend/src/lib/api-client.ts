@@ -7,7 +7,7 @@ type ApiOptions = {
 };
 
 export async function apiRequest<T>(path: string, options: ApiOptions = {}): Promise<T> {
-  const currentUser = auth.currentUser;
+  const currentUser = auth?.currentUser;
   const token = currentUser ? await currentUser.getIdToken() : null;
   const baseUrl = process.env.NEXT_PUBLIC_API_URL;
 

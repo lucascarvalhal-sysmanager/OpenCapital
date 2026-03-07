@@ -30,6 +30,12 @@ export default function PasswordOnboardingPage() {
     event.preventDefault();
     setError(null);
 
+    if (!auth) {
+      setError("Firebase nao configurado no frontend.");
+      router.replace("/login");
+      return;
+    }
+
     if (!auth.currentUser) {
       setError("Sessao expirada. Faça login novamente.");
       router.replace("/login");

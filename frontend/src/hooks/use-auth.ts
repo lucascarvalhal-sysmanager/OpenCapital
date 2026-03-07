@@ -20,6 +20,12 @@ export function useAuth() {
   const setLoading = useAuthStore((state) => state.setLoading);
 
   useEffect(() => {
+    if (!auth) {
+      clearAuth();
+      setLoading(false);
+      return;
+    }
+
     setLoading(true);
 
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
