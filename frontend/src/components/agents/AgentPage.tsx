@@ -7,9 +7,19 @@ type AgentPageProps = {
   agent: AgentDetail | null;
   isLoading: boolean;
   error: string | null;
+  isEngineUnavailable?: boolean;
+  onRetryEngineCheck?: () => void;
+  isCheckingEngine?: boolean;
 };
 
-export function AgentPage({ agent, isLoading, error }: AgentPageProps) {
+export function AgentPage({
+  agent,
+  isLoading,
+  error,
+  isEngineUnavailable = false,
+  onRetryEngineCheck,
+  isCheckingEngine = false,
+}: AgentPageProps) {
   if (isLoading) {
     return (
       <div className="space-y-3">
@@ -59,9 +69,25 @@ export function AgentPage({ agent, isLoading, error }: AgentPageProps) {
           <CardTitle className="text-base">Interacao em breve</CardTitle>
         </CardHeader>
         <CardContent>
-          <p className="text-sm text-muted-foreground">
-            Este espaco sera usado para interacao em tempo real quando os agentes estiverem operacionais.
-          </p>
+          <div className="space-y-3">
+            {isEngineUnavailable ? (
+              <p className="text-sm text-loss">Agente temporariamente indisponivel</p>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                Este espaco sera usado para interacao em tempo real quando os agentes estiverem operacionais.
+              </p>
+            )}
+            {onRetryEngineCheck ? (
+              <button
+                type="button"
+                onClick={onRetryEngineCheck}
+                className="inline-flex rounded-md border px-3 py-1 text-sm font-medium hover:bg-muted disabled:opacity-60"
+                disabled={isCheckingEngine}
+              >
+                {isCheckingEngine ? "Verificando..." : "Tentar novamente"}
+              </button>
+            ) : null}
+          </div>
         </CardContent>
       </Card>
     </section>

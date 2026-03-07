@@ -5,7 +5,7 @@ import { useParams } from "next/navigation";
 
 import { AgentPage } from "@/components/agents/AgentPage";
 import type { AgentDetail } from "@/components/agents/types";
-import { apiRequest } from "@/lib/api-client";
+import { ApiError, apiRequest } from "@/lib/api-client";
 
 type AgentDetailPayload = {
   agent?: AgentDetail;
@@ -17,6 +17,28 @@ export default function AgentDetailRoute() {
   const [agent, setAgent] = useState<AgentDetail | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const [isEngineUnavailable, setIsEngineUnavailable] = useState<boolean>(false);
+  const [isCheckingEngine, setIsCheckingEngine] = useState<boolean>(false);
+
+  async function checkAgentEngine(id: string) {
+    if (!id) return;
+    setIsCheckingEngine(true);
+    try {
+      await apiRequest(`/api/v1/agents/${id}/invoke`, {
+        method: "POST",
+        body: { input: "ping" },
+      });
+      setIsEngineUnavailable(false);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 503) {
+        setIsEngineUnavailable(true);
+      } else {
+        setIsEngineUnavailable(false);
+      }
+    } finally {
+      setIsCheckingEngine(false);
+    }
+  }
 
   useEffect(() => {
     if (!agentId) {
@@ -30,10 +52,12 @@ export default function AgentDetailRoute() {
     async function load() {
       setIsLoading(true);
       setError(null);
+      setIsEngineUnavailable(false);
       try {
         const payload = await apiRequest<AgentDetailPayload>(`/api/v1/agents/${agentId}`);
         if (cancelled) return;
         setAgent(payload.agent ?? null);
+        await checkAgentEngine(agentId);
       } catch (err) {
         if (cancelled) return;
         const message = err instanceof Error ? err.message : "Falha ao carregar agente";
@@ -58,7 +82,16 @@ export default function AgentDetailRoute() {
   return (
     <main className="min-h-screen">
       <div className="mx-auto max-w-4xl p-6">
-        <AgentPage agent={agent} isLoading={isLoading} error={error} />
+        <AgentPage
+          agent={agent}
+          isLoading={isLoading}
+          error={error}
+          isEngineUnavailable={isEngineUnavailable}
+          isCheckingEngine={isCheckingEngine}
+          onRetryEngineCheck={() => {
+            void checkAgentEngine(agentId);
+          }}
+        />
       </div>
     </main>
   );

@@ -1,0 +1,438 @@
+from __future__ import annotations
+
+import asyncio
+import json
+import re
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from importlib import import_module
+from time import perf_counter, sleep
+from typing import Any
+
+import structlog
+from firebase_admin import firestore
+
+from app.core.config import get_settings
+from app.core.exceptions import AppException
+from app.core.firebase import get_firebase_app
+
+logger = structlog.get_logger("agent_engine")
+
+
+class _TransientAgentEngineError(Exception):
+    """Error class used to trigger retry/circuit-breaker path."""
+
+
+@dataclass(slots=True)
+class _CircuitBreakerState:
+    failure_count: int = 0
+    open_until: datetime | None = None
+
+
+class AgentService:
+    def __init__(self, db_client=None) -> None:
+        self.db = db_client or firestore.client(app=get_firebase_app())
+        self.settings = get_settings()
+        self._breaker_by_agent: dict[str, _CircuitBreakerState] = {}
+
+    @staticmethod
+    def _now() -> datetime:
+        return datetime.now(UTC)
+
+    @staticmethod
+    def _to_float(value: Any, default: float) -> float:
+        if isinstance(value, (int, float)):
+            return float(value)
+        if isinstance(value, str):
+            try:
+                return float(value)
+            except ValueError:
+                return default
+        return default
+
+    @staticmethod
+    def _to_json_safe(value: Any) -> Any:
+        if value is None or isinstance(value, (str, int, float, bool)):
+            return value
+        if isinstance(value, dict):
+            return {str(k): AgentService._to_json_safe(v) for k, v in value.items()}
+        if isinstance(value, (list, tuple, set)):
+            return [AgentService._to_json_safe(item) for item in value]
+        if hasattr(value, "model_dump") and callable(value.model_dump):
+            try:
+                return AgentService._to_json_safe(value.model_dump())
+            except Exception:
+                return str(value)
+        if hasattr(value, "__dict__"):
+            try:
+                return AgentService._to_json_safe(vars(value))
+            except Exception:
+                return str(value)
+        try:
+            json.dumps(value)
+            return value
+        except Exception:
+            return str(value)
+
+    def _get_agent_config(self, agent_id: str) -> dict[str, Any]:
+        normalized_id = str(agent_id or "").strip()
+        if not normalized_id:
+            raise AppException(code="AGENT_NOT_FOUND", detail="Agente nao encontrado", status_code=404)
+
+        snapshot = self.db.collection("agent_configs").document(normalized_id).get()
+        if not getattr(snapshot, "exists", False):
+            raise AppException(code="AGENT_NOT_FOUND", detail="Agente nao encontrado", status_code=404)
+
+        payload = snapshot.to_dict() if hasattr(snapshot, "to_dict") else {}
+        if not isinstance(payload, dict):
+            payload = {}
+        payload.setdefault("id", normalized_id)
+        return payload
+
+    @staticmethod
+    def _is_active(agent: dict[str, Any]) -> bool:
+        return str(agent.get("status") or "").strip().lower() == "active"
+
+    @staticmethod
+    def _resolve_timeout(agent: dict[str, Any], default_timeout: float) -> float:
+        config = agent.get("config") if isinstance(agent.get("config"), dict) else {}
+        timeout_from_config = config.get("timeout_seconds") if isinstance(config, dict) else None
+        timeout = AgentService._to_float(timeout_from_config, default_timeout)
+        return timeout if timeout > 0 else default_timeout
+
+    def _is_circuit_open(self, agent_id: str) -> bool:
+        state = self._breaker_by_agent.get(agent_id)
+        if not state or not state.open_until:
+            return False
+        return self._now() < state.open_until
+
+    def _record_success(self, agent_id: str) -> None:
+        self._breaker_by_agent[agent_id] = _CircuitBreakerState()
+
+    def _record_failure_and_maybe_open(self, agent_id: str) -> None:
+        state = self._breaker_by_agent.get(agent_id, _CircuitBreakerState())
+        state.failure_count += 1
+
+        threshold = max(1, int(self.settings.agent_engine_circuit_breaker_failure_threshold))
+        if state.failure_count >= threshold:
+            cooldown = max(1, int(self.settings.agent_engine_circuit_breaker_cooldown_seconds))
+            state.open_until = self._now() + timedelta(seconds=cooldown)
+            logger.warning(
+                "agent_engine_circuit_opened",
+                agent_id=agent_id,
+                failure_count=state.failure_count,
+                open_until=state.open_until.isoformat(),
+            )
+        self._breaker_by_agent[agent_id] = state
+
+    @staticmethod
+    def _is_transient_exception(exc: Exception) -> bool:
+        if isinstance(exc, (TimeoutError, ConnectionError, _TransientAgentEngineError)):
+            return True
+
+        message = str(exc).lower()
+        keywords = ("timeout", "deadline", "temporarily unavailable", "service unavailable", "connection")
+        if any(keyword in message for keyword in keywords):
+            return True
+
+        try:
+            api_exceptions = import_module("google.api_core.exceptions")
+            transient_types = (
+                api_exceptions.DeadlineExceeded,
+                api_exceptions.ServiceUnavailable,
+                api_exceptions.TooManyRequests,
+            )
+            return isinstance(exc, transient_types)
+        except Exception:
+            return False
+
+    async def _stream_query_adk(
+        self,
+        *,
+        adk_app: Any,
+        user_id: str,
+        message: str,
+        timeout_seconds: float,
+    ) -> list[dict[str, Any]]:
+        async def _collect() -> list[dict[str, Any]]:
+            events: list[dict[str, Any]] = []
+            query_call = getattr(adk_app, "async_stream_query", None)
+            if query_call is None:
+                raise AppException(
+                    code="AGENT_ENGINE_METHOD_UNAVAILABLE",
+                    detail="Metodo async_stream_query nao disponivel no Agent Engine",
+                    status_code=500,
+                )
+
+            try:
+                iterator = query_call(user_id=user_id, message=message)
+            except TypeError:
+                try:
+                    iterator = query_call(user_id=user_id, input=message)
+                except TypeError:
+                    iterator = query_call(user_id, message)
+
+            async for event in iterator:
+                if isinstance(event, dict):
+                    events.append(event)
+                else:
+                    events.append({"event": str(event)})
+
+                # Bound payload size for API response/logging.
+                if len(events) >= 30:
+                    break
+            return events
+
+        return await asyncio.wait_for(_collect(), timeout=timeout_seconds)
+
+    def _call_agent_engine(
+        self,
+        *,
+        endpoint: str,
+        user_input: str,
+        timeout_seconds: float,
+        caller_uid: str | None,
+    ) -> dict[str, Any]:
+        try:
+            vertexai = import_module("vertexai")
+        except Exception as exc:
+            raise AppException(
+                code="AGENT_ENGINE_SDK_MISSING",
+                detail=f"SDK do Agent Engine nao esta disponivel no ambiente: {exc}",
+                status_code=500,
+            ) from exc
+
+        endpoint_project, endpoint_location = self._parse_endpoint_parts(endpoint)
+        project_id = self.settings.agent_engine_project_id or self.settings.firebase_project_id or endpoint_project
+        if not project_id:
+            raise AppException(
+                code="AGENT_ENGINE_CONFIG_INVALID",
+                detail="agent_engine_project_id nao configurado",
+                status_code=500,
+            )
+
+        location = self.settings.agent_engine_location or endpoint_location or "us-central1"
+        client = vertexai.Client(project=project_id, location=location)
+        try:
+            adk_app = client.agent_engines.get(name=endpoint)
+        except TypeError:
+            adk_app = client.agent_engines.get(resource_name=endpoint)
+
+        try:
+            operations = adk_app.operation_schemas()
+        except Exception:
+            operations = []
+
+        user_id = (caller_uid or "anonymous").strip()[:128] or "anonymous"
+
+        try:
+            events = asyncio.run(
+                self._stream_query_adk(
+                    adk_app=adk_app,
+                    user_id=user_id,
+                    message=user_input,
+                    timeout_seconds=timeout_seconds,
+                )
+            )
+        except TimeoutError as exc:
+            raise _TransientAgentEngineError("stream query timeout") from exc
+        except AppException:
+            raise
+        except Exception as exc:
+            raise _TransientAgentEngineError(str(exc)) from exc
+
+        return self._to_json_safe({"events": events, "operations": operations})
+
+    def _invoke_once(
+        self,
+        *,
+        agent_id: str,
+        endpoint: str,
+        user_input: str,
+        timeout_seconds: float,
+        request_id: str | None,
+        caller_uid: str | None,
+        attempt: int,
+    ) -> dict[str, Any]:
+        started_at = perf_counter()
+        try:
+            payload = self._call_agent_engine(
+                endpoint=endpoint,
+                user_input=user_input,
+                timeout_seconds=timeout_seconds,
+                caller_uid=caller_uid,
+            )
+            duration_ms = int((perf_counter() - started_at) * 1000)
+            logger.info(
+                "agent_engine_call_success",
+                request_id=request_id,
+                agent_id=agent_id,
+                status="success",
+                attempt=attempt,
+                duration_ms=duration_ms,
+            )
+            return payload
+        except AppException:
+            raise
+        except Exception as exc:
+            duration_ms = int((perf_counter() - started_at) * 1000)
+            logger.warning(
+                "agent_engine_call_failure",
+                request_id=request_id,
+                agent_id=agent_id,
+                status="error",
+                attempt=attempt,
+                duration_ms=duration_ms,
+                error=str(exc),
+            )
+            if self._is_transient_exception(exc):
+                raise _TransientAgentEngineError(str(exc)) from exc
+            raise AppException(
+                code="AGENT_ENGINE_ERROR",
+                detail="Falha ao processar solicitacao do agente",
+                status_code=502,
+            ) from exc
+
+    def _invoke_with_retry(
+        self,
+        *,
+        agent_id: str,
+        endpoint: str,
+        user_input: str,
+        timeout_seconds: float,
+        request_id: str | None,
+        caller_uid: str | None,
+    ) -> dict[str, Any]:
+        attempts = max(1, int(self.settings.agent_engine_retry_attempts))
+        min_wait = max(0.1, float(self.settings.agent_engine_backoff_min_seconds))
+        max_wait = max(min_wait, float(self.settings.agent_engine_backoff_max_seconds))
+
+        try:
+            tenacity = import_module("tenacity")
+            retrying = tenacity.Retrying(
+                stop=tenacity.stop_after_attempt(attempts),
+                wait=tenacity.wait_exponential(multiplier=min_wait, max=max_wait),
+                retry=tenacity.retry_if_exception_type(_TransientAgentEngineError),
+                reraise=True,
+            )
+            for attempt in retrying:
+                with attempt:
+                    return self._invoke_once(
+                        agent_id=agent_id,
+                        endpoint=endpoint,
+                        user_input=user_input,
+                        timeout_seconds=timeout_seconds,
+                        request_id=request_id,
+                        caller_uid=caller_uid,
+                        attempt=attempt.retry_state.attempt_number,
+                    )
+        except AppException:
+            raise
+        except Exception as exc:
+            if isinstance(exc, _TransientAgentEngineError):
+                raise
+            # Fallback when tenacity is unavailable: perform bounded retries manually.
+            last_exc: Exception | None = exc
+            for attempt in range(1, attempts + 1):
+                try:
+                    return self._invoke_once(
+                        agent_id=agent_id,
+                        endpoint=endpoint,
+                        user_input=user_input,
+                        timeout_seconds=timeout_seconds,
+                        request_id=request_id,
+                        caller_uid=caller_uid,
+                        attempt=attempt,
+                    )
+                except _TransientAgentEngineError as transient_exc:
+                    last_exc = transient_exc
+                    if attempt >= attempts:
+                        break
+                    sleep(min(max_wait, min_wait * (2 ** (attempt - 1))))
+                    continue
+            if isinstance(last_exc, AppException):
+                raise last_exc from last_exc
+            raise _TransientAgentEngineError(
+                str(last_exc) if last_exc else "Agent engine unavailable"
+            ) from last_exc
+
+        raise _TransientAgentEngineError("Agent engine unavailable")
+
+    def invoke_agent(
+        self,
+        *,
+        agent_id: str,
+        user_input: str,
+        request_id: str | None = None,
+        caller_uid: str | None = None,
+    ) -> dict[str, Any]:
+        agent = self._get_agent_config(agent_id)
+        normalized_agent_id = str(agent.get("id") or agent_id).strip()
+
+        if not self._is_active(agent):
+            raise AppException(
+                code="AGENT_INACTIVE",
+                detail="Agente inativo no registry",
+                status_code=409,
+            )
+
+        endpoint = str(agent.get("engine_endpoint") or "").strip()
+        if not endpoint:
+            raise AppException(
+                code="AGENT_ENGINE_ENDPOINT_MISSING",
+                detail="Agente sem engine_endpoint configurado",
+                status_code=422,
+            )
+
+        if self._is_circuit_open(normalized_agent_id):
+            raise AppException(
+                code="AGENT_ENGINE_UNAVAILABLE",
+                detail="Agente temporariamente indisponivel",
+                status_code=503,
+            )
+
+        timeout_seconds = self._resolve_timeout(agent, self.settings.agent_engine_timeout_seconds)
+        normalized_input = str(user_input or "").strip()
+        if not normalized_input:
+            normalized_input = "ping"
+
+        started_at = perf_counter()
+        try:
+            result = self._invoke_with_retry(
+                agent_id=normalized_agent_id,
+                endpoint=endpoint,
+                user_input=normalized_input,
+                timeout_seconds=timeout_seconds,
+                request_id=request_id,
+                caller_uid=caller_uid,
+            )
+        except _TransientAgentEngineError as exc:
+            self._record_failure_and_maybe_open(normalized_agent_id)
+            logger.warning(
+                "agent_engine_unavailable",
+                request_id=request_id,
+                agent_id=normalized_agent_id,
+                caller_uid=caller_uid,
+                error=str(exc),
+            )
+            raise AppException(
+                code="AGENT_ENGINE_UNAVAILABLE",
+                detail="Agente temporariamente indisponivel",
+                status_code=503,
+            ) from exc
+
+        self._record_success(normalized_agent_id)
+        return {
+            "agent_id": normalized_agent_id,
+            "status": "success",
+            "duration_ms": int((perf_counter() - started_at) * 1000),
+            "result": result,
+        }
+
+    @staticmethod
+    def _parse_endpoint_parts(endpoint: str) -> tuple[str | None, str | None]:
+        pattern = r"^projects/(?P<project>[^/]+)/locations/(?P<location>[^/]+)/reasoningEngines/(?P<id>[^/]+)$"
+        match = re.match(pattern, endpoint.strip())
+        if not match:
+            return None, None
+        return match.group("project"), match.group("location")

@@ -21,6 +21,14 @@ class Settings(BaseSettings):
     rate_limit_window_seconds: int = 60
     rate_limit_max_requests_ip: int = 3
     rate_limit_max_requests_user: int = 3
+    agent_engine_project_id: str | None = None
+    agent_engine_location: str = "us-central1"
+    agent_engine_timeout_seconds: float = 20.0
+    agent_engine_retry_attempts: int = 3
+    agent_engine_backoff_min_seconds: float = 0.5
+    agent_engine_backoff_max_seconds: float = 4.0
+    agent_engine_circuit_breaker_failure_threshold: int = 3
+    agent_engine_circuit_breaker_cooldown_seconds: int = 30
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 

@@ -13,3 +13,7 @@ class AdminAgentPayload(BaseModel):
     status: str = Field(min_length=1)
     engine_endpoint: str = Field(min_length=1)
     config: dict[str, Any] = Field(default_factory=dict)
+
+
+class AgentInvokePayload(BaseModel):
+    input: str = Field(default="ping", min_length=1)

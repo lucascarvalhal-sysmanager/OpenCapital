@@ -1,9 +1,11 @@
+import structlog
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.responses import JSONResponse
 
 from app.api.v1.admin_agents_router import router as admin_agents_router
 from app.api.v1.admin_education_router import router as admin_education_router
+from app.api.v1.agent_engine_router import router as agent_engine_router
 from app.api.v1.agents_router import router as agents_router
 from app.api.v1.auth_router import router as auth_router
 from app.api.v1.dashboard_router import router as dashboard_router
@@ -19,6 +21,7 @@ from app.core.response import error_response
 
 settings = get_settings()
 setup_logging(settings.log_level)
+logger = structlog.get_logger("app")
 
 app = FastAPI(title=settings.app_name)
 
@@ -73,12 +76,39 @@ async def security_headers_middleware(request: Request, call_next):
 @app.exception_handler(AppException)
 async def app_exception_handler(request: Request, exc: AppException):
     request_id = getattr(request.state, "request_id", None)
+    logger.warning(
+        "app_exception",
+        request_id=request_id,
+        code=exc.code,
+        detail=exc.detail,
+        status_code=exc.status_code,
+        path=str(request.url.path),
+        method=request.method,
+    )
     body, status_code = error_response(
         code=exc.code,
         detail=exc.detail,
         field=exc.field,
         request_id=request_id,
         status_code=exc.status_code,
+    )
+    return JSONResponse(content=body, status_code=status_code)
+
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception):
+    request_id = getattr(request.state, "request_id", None)
+    logger.exception(
+        "unhandled_exception",
+        request_id=request_id,
+        path=str(request.url.path),
+        method=request.method,
+    )
+    body, status_code = error_response(
+        code="INTERNAL_SERVER_ERROR",
+        detail="Unexpected server error",
+        request_id=request_id,
+        status_code=500,
     )
     return JSONResponse(content=body, status_code=status_code)
 
@@ -93,6 +123,7 @@ app.include_router(health_router)
 app.include_router(auth_router)
 app.include_router(users_router)
 app.include_router(agents_router)
+app.include_router(agent_engine_router)
 app.include_router(dashboard_router)
 app.include_router(education_router)
 app.include_router(admin_education_router)

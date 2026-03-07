@@ -1,0 +1,33 @@
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends, Request
+
+from app.api.deps import require_role
+from app.core.response import success_response
+from app.core.security import UserContext
+from app.schemas.agent import AgentInvokePayload
+from app.services.agent_service import AgentService
+
+router = APIRouter(prefix="/api/v1/agents", tags=["agent-engine"])
+TRADER_USER_DEP = Depends(require_role("trader"))
+
+
+def get_agent_service() -> AgentService:
+    return AgentService()
+
+
+@router.post("/{agent_id}/invoke")
+def invoke_agent(
+    agent_id: str,
+    payload: AgentInvokePayload,
+    request: Request,
+    user: UserContext = TRADER_USER_DEP,
+):
+    request_id = getattr(request.state, "request_id", None)
+    data = get_agent_service().invoke_agent(
+        agent_id=agent_id,
+        user_input=payload.input,
+        request_id=request_id,
+        caller_uid=user.uid,
+    )
+    return success_response(data, request_id=request_id)
