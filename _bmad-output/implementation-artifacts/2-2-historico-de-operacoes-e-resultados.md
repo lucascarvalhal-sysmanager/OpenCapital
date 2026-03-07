@@ -1,6 +1,6 @@
 # Story 2.2: Historico de Operacoes e Resultados
 
-Status: ready-for-dev
+Status: review
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -23,34 +23,34 @@ so that eu acompanhe cada trade realizado e seus resultados.
 
 ## Tasks / Subtasks
 
-- [ ] Implementar endpoint de historico no backend (AC: 1, 2, 3, 4, 5, 8)
-- [ ] Criar `GET /api/v1/dashboard/history` em `backend/app/api/v1/dashboard_router.py`
-- [ ] Aceitar query params: `period`, `market`, `asset`, `page`, `page_size` (default `20`)
-- [ ] Validar `period` com o mesmo contrato de `performance` (`7d|30d|90d|ytd|all`)
-- [ ] Retornar dados com wrapper padronizado `{data, meta}` e metadados de paginacao
-- [ ] Implementar agregacao e consulta de historico em service dedicado (AC: 1, 2, 3, 4, 5, 8)
-- [ ] Expandir `backend/app/services/dashboard_service.py` com `get_history(...)`
-- [ ] Consultar `operations` filtrando obrigatoriamente por `user_id = uid`
-- [ ] Aplicar filtros opcionais por `market`, `asset` e `period`
-- [ ] Ordenar por data decrescente no backend (mais recente primeiro)
-- [ ] Implementar paginacao com `page_size=20` por padrao
-- [ ] Normalizar dados de resposta com campos consistentes para frontend (data ISO, valores em centavos)
-- [ ] Implementar secao de historico no frontend (AC: 1, 2, 3, 4, 6, 7, 8)
-- [ ] Criar `frontend/src/components/dashboard/OperationsHistoryTable.tsx`
-- [ ] Exibir colunas: data, ativo, mercado, entrada, saida, volume, P&L
-- [ ] Colorir P&L (`text-profit` para positivo, `text-loss` para negativo)
-- [ ] Formatar valores monetarios em BRL no cliente (a partir de centavos)
-- [ ] Exibir filtros de mercado, periodo e ativo com atualizacao reativa
-- [ ] Exibir controles de paginacao com estado atual e total de paginas
-- [ ] Integrar dados no hook de dashboard (AC: 1, 3, 4, 8)
-- [ ] Evoluir `frontend/src/hooks/use-dashboard.ts` para incluir leitura de historico via REST
-- [ ] Garantir separacao entre estado de `performance` e estado de `history` para evitar regressao na Story 2.1
-- [ ] Implementar loading com skeleton de linhas e empty state orientativo
-- [ ] Manter fallback de erro sem tela em branco
-- [ ] Testes automatizados (AC: 1-8)
-- [ ] Backend: criar `backend/tests/api/test_dashboard_history.py` cobrindo filtros, ordenacao, paginacao, isolamento por `user_id`
-- [ ] Frontend: criar `frontend/src/components/dashboard/OperationsHistoryTable.test.tsx`
-- [ ] Frontend: expandir `frontend/src/hooks/use-dashboard.test.ts` para fluxo de historico (filtros/paginacao)
+- [x] Implementar endpoint de historico no backend (AC: 1, 2, 3, 4, 5, 8)
+- [x] Criar `GET /api/v1/dashboard/history` em `backend/app/api/v1/dashboard_router.py`
+- [x] Aceitar query params: `period`, `market`, `asset`, `page`, `page_size` (default `20`)
+- [x] Validar `period` com o mesmo contrato de `performance` (`7d|30d|90d|ytd|all`)
+- [x] Retornar dados com wrapper padronizado `{data, meta}` e metadados de paginacao
+- [x] Implementar agregacao e consulta de historico em service dedicado (AC: 1, 2, 3, 4, 5, 8)
+- [x] Expandir `backend/app/services/dashboard_service.py` com `get_history(...)`
+- [x] Consultar `operations` filtrando obrigatoriamente por `user_id = uid`
+- [x] Aplicar filtros opcionais por `market`, `asset` e `period`
+- [x] Ordenar por data decrescente no backend (mais recente primeiro)
+- [x] Implementar paginacao com `page_size=20` por padrao
+- [x] Normalizar dados de resposta com campos consistentes para frontend (data ISO, valores em centavos)
+- [x] Implementar secao de historico no frontend (AC: 1, 2, 3, 4, 6, 7, 8)
+- [x] Criar `frontend/src/components/dashboard/OperationsHistoryTable.tsx`
+- [x] Exibir colunas: data, ativo, mercado, entrada, saida, volume, P&L
+- [x] Colorir P&L (`text-profit` para positivo, `text-loss` para negativo)
+- [x] Formatar valores monetarios em BRL no cliente (a partir de centavos)
+- [x] Exibir filtros de mercado, periodo e ativo com atualizacao reativa
+- [x] Exibir controles de paginacao com estado atual e total de paginas
+- [x] Integrar dados no hook de dashboard (AC: 1, 3, 4, 8)
+- [x] Evoluir `frontend/src/hooks/use-dashboard.ts` para incluir leitura de historico via REST
+- [x] Garantir separacao entre estado de `performance` e estado de `history` para evitar regressao na Story 2.1
+- [x] Implementar loading com skeleton de linhas e empty state orientativo
+- [x] Manter fallback de erro sem tela em branco
+- [x] Testes automatizados (AC: 1-8)
+- [x] Backend: criar `backend/tests/api/test_dashboard_history.py` cobrindo filtros, ordenacao, paginacao, isolamento por `user_id`
+- [x] Frontend: criar `frontend/src/components/dashboard/OperationsHistoryTable.test.tsx`
+- [x] Frontend: expandir `frontend/src/hooks/use-dashboard.test.ts` para fluxo de historico (filtros/paginacao)
 
 ## Dev Notes
 
@@ -183,8 +183,8 @@ so that eu acompanhe cada trade realizado e seus resultados.
 
 ### Story Completion Status
 
-- Status final da story: `ready-for-dev`
-- Nota de conclusao: contexto de implementacao consolidado com requisitos funcionais, guardrails arquiteturais, estrutura de arquivos e estrategia de testes.
+- Status final da story: `review`
+- Nota de conclusao: implementacao concluida end-to-end com backend, frontend, testes automatizados e validacoes de qualidade.
 
 ### References
 
@@ -210,20 +210,38 @@ so that eu acompanhe cada trade realizado e seus resultados.
 
 ### Agent Model Used
 
-{{agent_model_name_version}}
+gpt-5-codex
 
 ### Debug Log References
 
 - Story criada via workflow `bmad-bmm-create-story`
+- Story implementada via workflow `bmad-bmm-dev-story`
+- Backend tests: `../.venv/bin/pytest -q`
+- Frontend tests: `npm test`
+- Frontend checks: `npm run lint && npm run type-check && npm run build`
 
 ### Completion Notes List
 
-- Documento de story gerado em modo `#yolo` com contexto completo de implementacao.
+- Endpoint `GET /api/v1/dashboard/history` implementado com filtros (`period`, `market`, `asset`) e paginacao (`page`, `page_size`).
+- `DashboardService.get_history` implementado com ordenacao por data desc, isolamento por `user_id` e estado vazio.
+- Componente `OperationsHistoryTable` adicionado ao dashboard com filtros, tabela, cores de P&L e navegacao de paginas.
+- Hook `use-dashboard` expandido para carregar historico via REST sem regressao do fluxo de performance.
+- Testes adicionados para backend (`test_dashboard_history.py`) e frontend (`OperationsHistoryTable.test.tsx` + hook tests).
 
 ### File List
 
 - _bmad-output/implementation-artifacts/2-2-historico-de-operacoes-e-resultados.md
+- backend/app/api/v1/dashboard_router.py
+- backend/app/services/dashboard_service.py
+- backend/tests/api/test_dashboard_history.py
+- frontend/src/app/(auth)/dashboard/page.tsx
+- frontend/src/components/dashboard/OperationsHistoryTable.tsx
+- frontend/src/components/dashboard/OperationsHistoryTable.test.tsx
+- frontend/src/hooks/use-dashboard.ts
+- frontend/src/hooks/use-dashboard.test.ts
+- frontend/src/lib/dashboard.ts
 
 ## Change Log
 
 - 2026-03-07: Story 2.2 criada com status `ready-for-dev` e contexto completo para implementacao.
+- 2026-03-07: Story 2.2 implementada e validada; status atualizado para `review`.
