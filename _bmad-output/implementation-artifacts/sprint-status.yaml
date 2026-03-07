@@ -51,9 +51,9 @@ development_status:
   epic-1-retrospective: optional
 
   # Epic 2: Dashboard do Trader & Performance
-  epic-2: backlog
-  2-1-dashboard-principal-carteira-vs-cdi: backlog
-  2-2-historico-de-operacoes-e-resultados: backlog
+  epic-2: in-progress
+  2-1-dashboard-principal-carteira-vs-cdi: review
+  2-2-historico-de-operacoes-e-resultados: in-progress
   2-3-acertividade-dos-agentes-e-status-de-atualizacao: backlog
   epic-2-retrospective: optional
 

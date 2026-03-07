@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from starlette.responses import JSONResponse
 
 from app.api.v1.auth_router import router as auth_router
+from app.api.v1.dashboard_router import router as dashboard_router
 from app.api.v1.health_router import router as health_router
 from app.api.v1.users_router import router as users_router
 from app.api.v1.webhooks_router import router as webhooks_router
@@ -87,4 +88,5 @@ if settings.app_env.lower() != "production":
 app.include_router(health_router)
 app.include_router(auth_router)
 app.include_router(users_router)
+app.include_router(dashboard_router)
 app.include_router(webhooks_router)

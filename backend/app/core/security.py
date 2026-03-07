@@ -41,8 +41,8 @@ def verify_access_token(token: str) -> UserContext:
         raise AppException(code="UNAUTHORIZED", detail="Token verification failed", status_code=401) from None
 
     uid = claims.get("uid") or claims.get("user_id")
-    role = claims.get("role")
-    if not uid or not role:
+    role = claims.get("role", "trader")
+    if not uid:
         raise AppException(code="UNAUTHORIZED", detail="Token missing required claims", status_code=401)
     if role not in ALLOWED_ROLES:
         raise AppException(code="FORBIDDEN", detail="Unsupported role", status_code=403)
