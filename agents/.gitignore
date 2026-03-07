@@ -1,1 +1,19 @@
 .adk
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Environments
+.env
+.venv
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
+
+# Agent Engine / Tests
+.pytest_cache/
