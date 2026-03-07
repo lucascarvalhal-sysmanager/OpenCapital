@@ -1,6 +1,6 @@
 # Story 3.4: Admin CRUD Educacao
 
-Status: ready-for-dev
+Status: done
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -227,7 +227,7 @@ Pesquisa em fontes oficiais em **2026-03-07**:
 
 ## Story Completion Status
 
-- Story status definido para `ready-for-dev`.
+- Story status definido para `done`.
 - Nota de conclusao: Ultimate context engine analysis completed - comprehensive developer guide created.
 
 ## Dev Agent Record
@@ -246,7 +246,7 @@ GPT-5 Codex (bmad-agent-bmm-create-story)
 
 - Story gerada com contexto completo para implementacao sem depender de artefatos externos.
 - Guardrails de arquitetura, seguranca, estrutura de arquivos e testes documentados.
-- Status no sprint atualizado para `ready-for-dev`.
+- Status no sprint atualizado para `done`.
 
 ### File List
 
