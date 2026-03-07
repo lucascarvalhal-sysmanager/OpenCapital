@@ -71,7 +71,7 @@ development_status:
   5-1-registry-de-agentes-visualizacao-trader: review
   5-2-admin-crud-registry-de-agentes: review
   5-3-infraestrutura-agent-engine: ready-for-dev
-  5-4-audit-logs-e-sistema-de-feedback: backlog
+  5-4-audit-logs-e-sistema-de-feedback: ready-for-dev
   5-5-websocket-para-paginas-de-agentes: backlog
   epic-5-retrospective: optional
 

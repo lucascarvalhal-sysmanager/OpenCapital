@@ -15,6 +15,7 @@ from firebase_admin import firestore
 from app.core.config import get_settings
 from app.core.exceptions import AppException
 from app.core.firebase import get_firebase_app
+from app.services.audit_service import AuditService
 
 logger = structlog.get_logger("agent_engine")
 
@@ -34,6 +35,7 @@ class AgentService:
         self.db = db_client or firestore.client(app=get_firebase_app())
         self.settings = get_settings()
         self._breaker_by_agent: dict[str, _CircuitBreakerState] = {}
+        self.audit_service = AuditService(db_client=self.db)
 
     @staticmethod
     def _now() -> datetime:
@@ -422,12 +424,52 @@ class AgentService:
             ) from exc
 
         self._record_success(normalized_agent_id)
+        recommendation_id: str | None = None
+        # Skip audit/recommendation creation for health-check probes.
+        if normalized_input.lower() != "ping":
+            recommendation_id = self._safe_record_recommendation(
+                user_id=(caller_uid or "anonymous").strip() or "anonymous",
+                agent_id=normalized_agent_id,
+                action="agent.invoke",
+                input_data={"input": normalized_input},
+                decision=result,
+                justification="Resultado retornado pela invocacao do agente",
+                result=result,
+                request_id=request_id,
+            )
         return {
             "agent_id": normalized_agent_id,
             "status": "success",
             "duration_ms": int((perf_counter() - started_at) * 1000),
             "result": result,
+            "recommendation_id": recommendation_id,
         }
+
+    def submit_feedback(
+        self,
+        *,
+        agent_id: str,
+        recommendation_id: str,
+        rating: int,
+        comment: str | None,
+        request_id: str | None = None,
+        caller_uid: str | None = None,
+    ) -> dict[str, Any]:
+        user_id = (caller_uid or "").strip()
+        if not user_id:
+            raise AppException(
+                code="UNAUTHORIZED",
+                detail="Usuario nao autenticado",
+                status_code=401,
+            )
+        return self.audit_service.submit_feedback(
+            recommendation_id=recommendation_id,
+            agent_id=agent_id,
+            user_id=user_id,
+            rating=rating,
+            comment=comment,
+            request_id=request_id,
+        )
 
     @staticmethod
     def _parse_endpoint_parts(endpoint: str) -> tuple[str | None, str | None]:
@@ -436,3 +478,35 @@ class AgentService:
         if not match:
             return None, None
         return match.group("project"), match.group("location")
+
+    def _safe_record_recommendation(
+        self,
+        *,
+        user_id: str,
+        agent_id: str,
+        action: str,
+        input_data: Any,
+        decision: Any,
+        justification: str,
+        result: Any,
+        request_id: str | None,
+    ) -> str | None:
+        try:
+            return self.audit_service.record_recommendation(
+                user_id=user_id,
+                agent_id=agent_id,
+                action=action,
+                input_data=self._to_json_safe(input_data),
+                decision=self._to_json_safe(decision),
+                justification=justification,
+                result=self._to_json_safe(result),
+                request_id=request_id,
+            )
+        except Exception as exc:
+            logger.warning(
+                "audit_log_write_failed",
+                request_id=request_id,
+                agent_id=agent_id,
+                error=str(exc),
+            )
+            return None

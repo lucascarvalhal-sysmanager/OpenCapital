@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, Request
 from app.api.deps import require_role
 from app.core.response import success_response
 from app.core.security import UserContext
-from app.schemas.agent import AgentInvokePayload
+from app.schemas.agent import AgentFeedbackPayload, AgentInvokePayload
 from app.services.agent_service import AgentService
 
 router = APIRouter(prefix="/api/v1/agents", tags=["agent-engine"])
@@ -27,6 +27,25 @@ def invoke_agent(
     data = get_agent_service().invoke_agent(
         agent_id=agent_id,
         user_input=payload.input,
+        request_id=request_id,
+        caller_uid=user.uid,
+    )
+    return success_response(data, request_id=request_id)
+
+
+@router.post("/{agent_id}/feedback")
+def submit_feedback(
+    agent_id: str,
+    payload: AgentFeedbackPayload,
+    request: Request,
+    user: UserContext = TRADER_USER_DEP,
+):
+    request_id = getattr(request.state, "request_id", None)
+    data = get_agent_service().submit_feedback(
+        agent_id=agent_id,
+        recommendation_id=payload.recommendation_id,
+        rating=payload.rating,
+        comment=payload.comment,
         request_id=request_id,
         caller_uid=user.uid,
     )

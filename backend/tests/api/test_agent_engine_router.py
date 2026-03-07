@@ -62,6 +62,34 @@ class _DummyAgentService:
             "status": "success",
             "duration_ms": 12,
             "result": {"output": f"ok:{user_input}:{caller_uid}:{request_id}"},
+            "recommendation_id": "rec-1",
+        }
+
+    def submit_feedback(
+        self,
+        *,
+        agent_id: str,
+        recommendation_id: str,
+        rating: int,
+        comment: str | None,
+        request_id: str | None = None,
+        caller_uid: str | None = None,
+    ):
+        from app.core.exceptions import AppException
+
+        if recommendation_id == "missing":
+            raise AppException(
+                code="RECOMMENDATION_NOT_FOUND",
+                detail="Recomendacao nao encontrada",
+                status_code=404,
+            )
+        return {
+            "recommendation_id": recommendation_id,
+            "agent_id": agent_id,
+            "feedback": {"rating": rating, "comment": comment or ""},
+            "status": "saved",
+            "request_id": request_id,
+            "user_id": caller_uid,
         }
 
 
@@ -118,3 +146,52 @@ def test_invoke_unavailable_returns_503(
 
     assert response.status_code == 503
     assert response.json()["error"]["code"] == "AGENT_ENGINE_UNAVAILABLE"
+
+
+def test_feedback_success(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    auth_headers: dict[str, str],
+) -> None:
+    from app.api.v1 import agent_engine_router as module
+
+    _patch_auth(monkeypatch, role="trader")
+    monkeypatch.setattr(module, "get_agent_service", lambda: _DummyAgentService())
+
+    response = client.post(
+        "/api/v1/agents/agent-1/feedback",
+        headers=auth_headers,
+        json={
+            "recommendation_id": "rec-1",
+            "rating": 5,
+            "comment": "Excelente recomendacao",
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["data"]["status"] == "saved"
+    assert response.json()["data"]["recommendation_id"] == "rec-1"
+
+
+def test_feedback_not_found_returns_404(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    auth_headers: dict[str, str],
+) -> None:
+    from app.api.v1 import agent_engine_router as module
+
+    _patch_auth(monkeypatch, role="trader")
+    monkeypatch.setattr(module, "get_agent_service", lambda: _DummyAgentService())
+
+    response = client.post(
+        "/api/v1/agents/agent-1/feedback",
+        headers=auth_headers,
+        json={
+            "recommendation_id": "missing",
+            "rating": 3,
+            "comment": "ok",
+        },
+    )
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "RECOMMENDATION_NOT_FOUND"

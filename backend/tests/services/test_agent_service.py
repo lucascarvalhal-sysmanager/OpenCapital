@@ -140,3 +140,45 @@ def test_invoke_agent_fast_fails_when_breaker_open(monkeypatch: pytest.MonkeyPat
 
     assert exc.value.code == "AGENT_ENGINE_UNAVAILABLE"
     assert exc.value.status_code == 503
+
+
+def test_submit_feedback_requires_authenticated_user() -> None:
+    service = _build_service()
+
+    with pytest.raises(AppException) as exc:
+        service.submit_feedback(
+            agent_id="agent-1",
+            recommendation_id="rec-1",
+            rating=5,
+            comment="otimo",
+            caller_uid=None,
+        )
+
+    assert exc.value.code == "UNAUTHORIZED"
+    assert exc.value.status_code == 401
+
+
+def test_submit_feedback_delegates_to_audit_service(monkeypatch: pytest.MonkeyPatch) -> None:
+    service = _build_service()
+
+    monkeypatch.setattr(
+        service.audit_service,
+        "submit_feedback",
+        lambda **kwargs: {
+            "status": "saved",
+            "recommendation_id": kwargs["recommendation_id"],
+            "agent_id": kwargs["agent_id"],
+            "feedback": {"rating": kwargs["rating"], "comment": kwargs["comment"]},
+        },
+    )
+
+    result = service.submit_feedback(
+        agent_id="agent-1",
+        recommendation_id="rec-1",
+        rating=4,
+        comment="bom",
+        caller_uid="user-1",
+    )
+
+    assert result["status"] == "saved"
+    assert result["recommendation_id"] == "rec-1"

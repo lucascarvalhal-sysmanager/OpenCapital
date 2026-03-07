@@ -22,8 +22,9 @@ describe("AgentPage", () => {
     );
 
     expect(html).toContain("News IA");
-    expect(html).toContain("Interacao em breve");
+    expect(html).toContain("Interacao e feedback");
     expect(html).toContain("janela");
+    expect(html).toContain("Feedback da recomendacao");
   });
 
   it("renderiza fallback quando agente nao existe", () => {
@@ -55,5 +56,6 @@ describe("AgentPage", () => {
 
     expect(html).toContain("Agente temporariamente indisponivel");
     expect(html).toContain("Tentar novamente");
+    expect(html).toContain("Enviar feedback");
   });
 });

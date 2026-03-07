@@ -11,6 +11,10 @@ type AgentDetailPayload = {
   agent?: AgentDetail;
 };
 
+type AgentInvokePayload = {
+  recommendation_id?: string | null;
+};
+
 export default function AgentDetailRoute() {
   const params = useParams<{ id: string }>();
   const agentId = params?.id ?? "";
@@ -19,24 +23,56 @@ export default function AgentDetailRoute() {
   const [error, setError] = useState<string | null>(null);
   const [isEngineUnavailable, setIsEngineUnavailable] = useState<boolean>(false);
   const [isCheckingEngine, setIsCheckingEngine] = useState<boolean>(false);
+  const [recommendationId, setRecommendationId] = useState<string | null>(null);
+  const [feedbackRating, setFeedbackRating] = useState<number>(5);
+  const [feedbackComment, setFeedbackComment] = useState<string>("");
+  const [isSubmittingFeedback, setIsSubmittingFeedback] = useState<boolean>(false);
+  const [feedbackSuccessMessage, setFeedbackSuccessMessage] = useState<string | null>(null);
+  const [feedbackErrorMessage, setFeedbackErrorMessage] = useState<string | null>(null);
 
   async function checkAgentEngine(id: string) {
     if (!id) return;
     setIsCheckingEngine(true);
     try {
-      await apiRequest(`/api/v1/agents/${id}/invoke`, {
+      const invokePayload = await apiRequest<AgentInvokePayload>(`/api/v1/agents/${id}/invoke`, {
         method: "POST",
         body: { input: "ping" },
       });
       setIsEngineUnavailable(false);
+      setRecommendationId(invokePayload.recommendation_id ?? null);
     } catch (err) {
       if (err instanceof ApiError && err.status === 503) {
         setIsEngineUnavailable(true);
       } else {
         setIsEngineUnavailable(false);
       }
+      setRecommendationId(null);
     } finally {
       setIsCheckingEngine(false);
+    }
+  }
+
+  async function submitFeedback() {
+    if (!agentId || !recommendationId) return;
+    setIsSubmittingFeedback(true);
+    setFeedbackSuccessMessage(null);
+    setFeedbackErrorMessage(null);
+    try {
+      await apiRequest(`/api/v1/agents/${agentId}/feedback`, {
+        method: "POST",
+        body: {
+          recommendation_id: recommendationId,
+          rating: feedbackRating,
+          comment: feedbackComment,
+        },
+      });
+      setFeedbackSuccessMessage("Feedback enviado com sucesso.");
+      setFeedbackComment("");
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Falha ao enviar feedback";
+      setFeedbackErrorMessage(message);
+    } finally {
+      setIsSubmittingFeedback(false);
     }
   }
 
@@ -53,6 +89,10 @@ export default function AgentDetailRoute() {
       setIsLoading(true);
       setError(null);
       setIsEngineUnavailable(false);
+      setRecommendationId(null);
+      setFeedbackComment("");
+      setFeedbackSuccessMessage(null);
+      setFeedbackErrorMessage(null);
       try {
         const payload = await apiRequest<AgentDetailPayload>(`/api/v1/agents/${agentId}`);
         if (cancelled) return;
@@ -87,6 +127,17 @@ export default function AgentDetailRoute() {
           isLoading={isLoading}
           error={error}
           isEngineUnavailable={isEngineUnavailable}
+          recommendationId={recommendationId}
+          feedbackRating={feedbackRating}
+          feedbackComment={feedbackComment}
+          onFeedbackRatingChange={setFeedbackRating}
+          onFeedbackCommentChange={setFeedbackComment}
+          onSubmitFeedback={() => {
+            void submitFeedback();
+          }}
+          isSubmittingFeedback={isSubmittingFeedback}
+          feedbackSuccessMessage={feedbackSuccessMessage}
+          feedbackErrorMessage={feedbackErrorMessage}
           isCheckingEngine={isCheckingEngine}
           onRetryEngineCheck={() => {
             void checkAgentEngine(agentId);

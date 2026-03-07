@@ -1,6 +1,12 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    match /audit_logs/{logId} {
+      allow create: if false; // backend-only via Admin SDK
+      allow update, delete: if false;
+      allow read: if false;
+    }
+
     match /users/{userId}/{document=**} {
       allow read: if request.auth != null && request.auth.uid == userId;
       allow write: if false;

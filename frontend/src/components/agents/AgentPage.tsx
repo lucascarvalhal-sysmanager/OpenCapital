@@ -8,6 +8,15 @@ type AgentPageProps = {
   isLoading: boolean;
   error: string | null;
   isEngineUnavailable?: boolean;
+  recommendationId?: string | null;
+  feedbackRating?: number;
+  feedbackComment?: string;
+  onFeedbackRatingChange?: (value: number) => void;
+  onFeedbackCommentChange?: (value: string) => void;
+  onSubmitFeedback?: () => void;
+  isSubmittingFeedback?: boolean;
+  feedbackSuccessMessage?: string | null;
+  feedbackErrorMessage?: string | null;
   onRetryEngineCheck?: () => void;
   isCheckingEngine?: boolean;
 };
@@ -17,6 +26,15 @@ export function AgentPage({
   isLoading,
   error,
   isEngineUnavailable = false,
+  recommendationId = null,
+  feedbackRating = 5,
+  feedbackComment = "",
+  onFeedbackRatingChange,
+  onFeedbackCommentChange,
+  onSubmitFeedback,
+  isSubmittingFeedback = false,
+  feedbackSuccessMessage = null,
+  feedbackErrorMessage = null,
   onRetryEngineCheck,
   isCheckingEngine = false,
 }: AgentPageProps) {
@@ -66,7 +84,7 @@ export function AgentPage({
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Interacao em breve</CardTitle>
+          <CardTitle className="text-base">Interacao e feedback</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="space-y-3">
@@ -87,6 +105,50 @@ export function AgentPage({
                 {isCheckingEngine ? "Verificando..." : "Tentar novamente"}
               </button>
             ) : null}
+
+            <div className="space-y-2 border-t pt-3">
+              <p className="text-sm font-medium">Feedback da recomendacao</p>
+              {!recommendationId ? (
+                <p className="text-xs text-muted-foreground">
+                  Feedback disponivel quando existir uma recomendacao valida.
+                </p>
+              ) : null}
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <label className="text-xs text-muted-foreground">
+                  Nota
+                  <select
+                    className="ml-2 rounded border bg-background px-2 py-1 text-sm"
+                    value={feedbackRating}
+                    onChange={(event) => onFeedbackRatingChange?.(Number(event.target.value))}
+                    disabled={!recommendationId || isSubmittingFeedback}
+                  >
+                    <option value={1}>1</option>
+                    <option value={2}>2</option>
+                    <option value={3}>3</option>
+                    <option value={4}>4</option>
+                    <option value={5}>5</option>
+                  </select>
+                </label>
+              </div>
+              <textarea
+                className="w-full rounded border bg-background p-2 text-sm"
+                rows={3}
+                value={feedbackComment}
+                onChange={(event) => onFeedbackCommentChange?.(event.target.value)}
+                placeholder="Comente sobre a recomendacao"
+                disabled={!recommendationId || isSubmittingFeedback}
+              />
+              <button
+                type="button"
+                onClick={onSubmitFeedback}
+                className="inline-flex rounded-md border px-3 py-1 text-sm font-medium hover:bg-muted disabled:opacity-60"
+                disabled={!recommendationId || !onSubmitFeedback || isSubmittingFeedback}
+              >
+                {isSubmittingFeedback ? "Enviando..." : "Enviar feedback"}
+              </button>
+              {feedbackSuccessMessage ? <p className="text-xs text-gain">{feedbackSuccessMessage}</p> : null}
+              {feedbackErrorMessage ? <p className="text-xs text-loss">{feedbackErrorMessage}</p> : null}
+            </div>
           </div>
         </CardContent>
       </Card>

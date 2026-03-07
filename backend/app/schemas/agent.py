@@ -17,3 +17,9 @@ class AdminAgentPayload(BaseModel):
 
 class AgentInvokePayload(BaseModel):
     input: str = Field(default="ping", min_length=1)
+
+
+class AgentFeedbackPayload(BaseModel):
+    recommendation_id: str = Field(min_length=1)
+    rating: int = Field(ge=1, le=5)
+    comment: str = Field(default="", max_length=500)
