@@ -1,6 +1,6 @@
 # Story 5.3: Infraestrutura Agent Engine
 
-Status: ready-for-dev
+Status: review
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 

@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, Request
 from app.api.deps import require_role
 from app.core.response import success_response
 from app.core.security import UserContext
-from app.schemas.agent import AgentFeedbackPayload, AgentInvokePayload
+from app.schemas.agent import AgentFeedbackPayload, AgentInvokePayload, AgentSessionPayload
 from app.services.agent_service import AgentService
 
 router = APIRouter(prefix="/api/v1/agents", tags=["agent-engine"])
@@ -27,8 +27,27 @@ def invoke_agent(
     data = get_agent_service().invoke_agent(
         agent_id=agent_id,
         user_input=payload.input,
+        session_id=payload.session_id,
         request_id=request_id,
         caller_uid=user.uid,
+    )
+    return success_response(data, request_id=request_id)
+
+
+@router.post("/{agent_id}/sessions")
+def create_agent_session(
+    agent_id: str,
+    payload: AgentSessionPayload,
+    request: Request,
+    user: UserContext = TRADER_USER_DEP,
+):
+    request_id = getattr(request.state, "request_id", None)
+    data = get_agent_service().create_or_update_session(
+        agent_id=agent_id,
+        caller_uid=user.uid,
+        user_role=user.role,
+        subscription=user.subscription,
+        state_overrides=payload.state,
     )
     return success_response(data, request_id=request_id)
 

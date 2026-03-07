@@ -13,6 +13,11 @@ type AgentDetailPayload = {
 
 type AgentInvokePayload = {
   recommendation_id?: string | null;
+  session_id?: string | null;
+};
+
+type AgentSessionPayload = {
+  session_id: string;
 };
 
 export default function AgentDetailRoute() {
@@ -23,6 +28,7 @@ export default function AgentDetailRoute() {
   const [error, setError] = useState<string | null>(null);
   const [isEngineUnavailable, setIsEngineUnavailable] = useState<boolean>(false);
   const [isCheckingEngine, setIsCheckingEngine] = useState<boolean>(false);
+  const [sessionId, setSessionId] = useState<string | null>(null);
   const [recommendationId, setRecommendationId] = useState<string | null>(null);
   const [feedbackRating, setFeedbackRating] = useState<number>(5);
   const [feedbackComment, setFeedbackComment] = useState<string>("");
@@ -30,13 +36,13 @@ export default function AgentDetailRoute() {
   const [feedbackSuccessMessage, setFeedbackSuccessMessage] = useState<string | null>(null);
   const [feedbackErrorMessage, setFeedbackErrorMessage] = useState<string | null>(null);
 
-  async function checkAgentEngine(id: string) {
+  async function checkAgentEngine(id: string, activeSessionId: string | null) {
     if (!id) return;
     setIsCheckingEngine(true);
     try {
       const invokePayload = await apiRequest<AgentInvokePayload>(`/api/v1/agents/${id}/invoke`, {
         method: "POST",
-        body: { input: "ping" },
+        body: { input: "ping", session_id: activeSessionId },
       });
       setIsEngineUnavailable(false);
       setRecommendationId(invokePayload.recommendation_id ?? null);
@@ -50,6 +56,16 @@ export default function AgentDetailRoute() {
     } finally {
       setIsCheckingEngine(false);
     }
+  }
+
+  async function createAgentSession(id: string) {
+    if (!id) return null;
+    const payload = await apiRequest<AgentSessionPayload>(`/api/v1/agents/${id}/sessions`, {
+      method: "POST",
+      body: { state: {} },
+    });
+    setSessionId(payload.session_id);
+    return payload.session_id;
   }
 
   async function submitFeedback() {
@@ -89,6 +105,7 @@ export default function AgentDetailRoute() {
       setIsLoading(true);
       setError(null);
       setIsEngineUnavailable(false);
+      setSessionId(null);
       setRecommendationId(null);
       setFeedbackComment("");
       setFeedbackSuccessMessage(null);
@@ -97,7 +114,8 @@ export default function AgentDetailRoute() {
         const payload = await apiRequest<AgentDetailPayload>(`/api/v1/agents/${agentId}`);
         if (cancelled) return;
         setAgent(payload.agent ?? null);
-        await checkAgentEngine(agentId);
+        const activeSessionId = await createAgentSession(agentId);
+        await checkAgentEngine(agentId, activeSessionId);
       } catch (err) {
         if (cancelled) return;
         const message = err instanceof Error ? err.message : "Falha ao carregar agente";
@@ -140,7 +158,7 @@ export default function AgentDetailRoute() {
           feedbackErrorMessage={feedbackErrorMessage}
           isCheckingEngine={isCheckingEngine}
           onRetryEngineCheck={() => {
-            void checkAgentEngine(agentId);
+            void checkAgentEngine(agentId, sessionId);
           }}
         />
       </div>

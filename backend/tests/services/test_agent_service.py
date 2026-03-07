@@ -21,31 +21,60 @@ class _FakeSnapshot:
 class _FakeDocRef:
     def __init__(self, snapshot: _FakeSnapshot | None) -> None:
         self._snapshot = snapshot
+        self._store: dict[str, dict] | None = None
+        self._doc_id: str | None = None
+
+    def bind_store(self, store: dict[str, dict], doc_id: str) -> _FakeDocRef:
+        self._store = store
+        self._doc_id = doc_id
+        return self
 
     def get(self) -> _FakeSnapshot:
+        if self._store is not None and self._doc_id is not None:
+            payload = self._store.get(self._doc_id)
+            return _FakeSnapshot(payload or {}, doc_id=self._doc_id, exists=payload is not None)
         if self._snapshot is None:
             return _FakeSnapshot({}, doc_id="", exists=False)
         return self._snapshot
 
+    def set(self, data: dict) -> None:
+        if self._store is None or self._doc_id is None:
+            return
+        self._store[self._doc_id] = dict(data)
+
 
 class _FakeCollection:
-    def __init__(self, docs: list[dict]) -> None:
-        self._docs = docs
+    def __init__(self, docs: list[dict] | None = None, mapping: dict[str, dict] | None = None) -> None:
+        self._docs = docs or []
+        self._mapping = mapping
 
     def document(self, doc_id: str) -> _FakeDocRef:
+        if self._mapping is not None:
+            if doc_id in self._mapping:
+                return _FakeDocRef(_FakeSnapshot(payload=self._mapping[doc_id], doc_id=doc_id)).bind_store(
+                    self._mapping, doc_id
+                )
+            return _FakeDocRef(None).bind_store(self._mapping, doc_id)
         for item in self._docs:
-            if item["id"] == doc_id:
+            if item.get("id") == doc_id:
                 return _FakeDocRef(_FakeSnapshot(payload=item, doc_id=doc_id))
         return _FakeDocRef(None)
 
 
 class _FakeDB:
-    def __init__(self, docs: list[dict]) -> None:
+    def __init__(self, docs: list[dict], users: dict[str, dict] | None = None) -> None:
         self._docs = docs
+        self._users = users or {}
+        self._sessions: dict[str, dict] = {}
 
     def collection(self, name: str):
-        assert name == "agent_configs"
-        return _FakeCollection(self._docs)
+        if name == "agent_configs":
+            return _FakeCollection(self._docs)
+        if name == "users":
+            return _FakeCollection(mapping=self._users)
+        if name == "agent_sessions":
+            return _FakeCollection(mapping=self._sessions)
+        raise AssertionError(f"unexpected collection {name}")
 
 
 def _build_service(
@@ -61,7 +90,14 @@ def _build_service(
                 "engine_endpoint": endpoint,
                 "config": {"timeout_seconds": 1.0},
             }
-        ]
+        ],
+        users={
+            "user-1": {
+                "traderLevel": "intermediario",
+                "assessmentCompleted": True,
+                "termsAccepted": True,
+            }
+        },
     )
     service = AgentService(db_client=db)
     service.settings.agent_engine_retry_attempts = 2
@@ -182,3 +218,26 @@ def test_submit_feedback_delegates_to_audit_service(monkeypatch: pytest.MonkeyPa
 
     assert result["status"] == "saved"
     assert result["recommendation_id"] == "rec-1"
+
+
+def test_compose_input_with_session_context() -> None:
+    service = _build_service()
+    composed = service._compose_input_with_state(
+        user_input="comprar PETR4",
+        session_state={"user": {"uid": "user-1"}, "market": "B3"},
+    )
+
+    assert "[SESSION_STATE]" in composed
+    assert "comprar PETR4" in composed
+
+
+def test_ensure_required_session_state_populates_user_name() -> None:
+    service = _build_service()
+    state = service._ensure_required_session_state(
+        session_state={"investmentMode": "curto_prazo"},
+        fallback_user_id="uid-1",
+    )
+
+    assert state["userName"] == "uid-1"
+    assert state["investmentMode"] == "curto_prazo"
+    assert state["marketKnowledge"] == "basico"

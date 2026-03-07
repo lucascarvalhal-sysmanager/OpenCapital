@@ -1,6 +1,6 @@
 # Story 5.4: Audit Logs e Sistema de Feedback
 
-Status: ready-for-dev
+Status: review
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 

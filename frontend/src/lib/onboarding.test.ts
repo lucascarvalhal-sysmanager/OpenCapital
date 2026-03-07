@@ -43,14 +43,20 @@ describe("onboarding helpers", () => {
   it("builds assessment API payload from wizard answers", () => {
     expect(
       buildAssessmentPayload({
-        experienceLevel: "experiente",
-        financialKnowledge: "alto",
-        riskTolerance: "agressivo"
+        userName: "Alex",
+        investmentProfile: "crescimento",
+        investmentMode: "medio_prazo",
+        experienceYears: "2_5",
+        riskToleranceLevel: "alto",
+        marketKnowledge: "intermediario",
       })
     ).toEqual({
-      experience_level: "experiente",
-      financial_knowledge: "alto",
-      risk_tolerance: "agressivo",
+      user_name: "Alex",
+      investment_profile: "crescimento",
+      investment_mode: "medio_prazo",
+      experience_years: "2_5",
+      risk_tolerance_level: "alto",
+      market_knowledge: "intermediario",
       assessment_version: "2026-03-07",
       assessment_source: "onboarding_assessment_wizard"
     });

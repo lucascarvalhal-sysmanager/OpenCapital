@@ -46,6 +46,7 @@ class _DummyAgentService:
         *,
         agent_id: str,
         user_input: str,
+        session_id: str | None = None,
         request_id: str | None = None,
         caller_uid: str | None = None,
     ):
@@ -63,6 +64,27 @@ class _DummyAgentService:
             "duration_ms": 12,
             "result": {"output": f"ok:{user_input}:{caller_uid}:{request_id}"},
             "recommendation_id": "rec-1",
+            "session_id": session_id,
+        }
+
+    def create_or_update_session(
+        self,
+        *,
+        agent_id: str,
+        caller_uid: str,
+        user_role: str,
+        subscription: str | None,
+        state_overrides: dict | None = None,
+    ):
+        return {
+            "session_id": f"{caller_uid}__{agent_id}",
+            "agent_id": agent_id,
+            "user_id": caller_uid,
+            "state": state_overrides or {},
+            "created": False,
+            "status": "active",
+            "role": user_role,
+            "subscription": subscription,
         }
 
     def submit_feedback(
@@ -125,11 +147,16 @@ def test_invoke_success(
     _patch_auth(monkeypatch, role="trader")
     monkeypatch.setattr(module, "get_agent_service", lambda: _DummyAgentService())
 
-    response = client.post("/api/v1/agents/agent-1/invoke", headers=auth_headers, json={"input": "ping"})
+    response = client.post(
+        "/api/v1/agents/agent-1/invoke",
+        headers=auth_headers,
+        json={"input": "ping", "session_id": "uid-trader-1__agent-1"},
+    )
 
     assert response.status_code == 200
     assert response.json()["data"]["agent_id"] == "agent-1"
     assert response.json()["data"]["status"] == "success"
+    assert response.json()["data"]["session_id"] == "uid-trader-1__agent-1"
 
 
 def test_invoke_unavailable_returns_503(
@@ -195,3 +222,24 @@ def test_feedback_not_found_returns_404(
 
     assert response.status_code == 404
     assert response.json()["error"]["code"] == "RECOMMENDATION_NOT_FOUND"
+
+
+def test_create_session_success(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    auth_headers: dict[str, str],
+) -> None:
+    from app.api.v1 import agent_engine_router as module
+
+    _patch_auth(monkeypatch, role="trader")
+    monkeypatch.setattr(module, "get_agent_service", lambda: _DummyAgentService())
+
+    response = client.post(
+        "/api/v1/agents/agent-1/sessions",
+        headers=auth_headers,
+        json={"state": {"market": "B3", "asset": "PETR4"}},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["data"]["session_id"] == "uid-trader-1__agent-1"
+    assert response.json()["data"]["state"]["asset"] == "PETR4"

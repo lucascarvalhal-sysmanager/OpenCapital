@@ -365,6 +365,7 @@ class AgentService:
         *,
         agent_id: str,
         user_input: str,
+        session_id: str | None = None,
         request_id: str | None = None,
         caller_uid: str | None = None,
     ) -> dict[str, Any]:
@@ -397,6 +398,33 @@ class AgentService:
         normalized_input = str(user_input or "").strip()
         if not normalized_input:
             normalized_input = "ping"
+        effective_session_id = session_id
+        effective_user_id = (caller_uid or "anonymous").strip() or "anonymous"
+
+        if not effective_session_id and caller_uid:
+            session_payload = self.create_or_update_session(
+                agent_id=normalized_agent_id,
+                caller_uid=effective_user_id,
+                user_role="trader",
+                subscription=None,
+                state_overrides={},
+            )
+            effective_session_id = session_payload["session_id"]
+
+        if effective_session_id:
+            session_state = self.get_session_state(
+                session_id=effective_session_id,
+                agent_id=normalized_agent_id,
+                user_id=effective_user_id,
+            )
+            session_state = self._ensure_required_session_state(
+                session_state=session_state,
+                fallback_user_id=effective_user_id,
+            )
+            normalized_input = self._compose_input_with_state(
+                user_input=normalized_input,
+                session_state=session_state,
+            )
 
         started_at = perf_counter()
         try:
@@ -443,6 +471,7 @@ class AgentService:
             "duration_ms": int((perf_counter() - started_at) * 1000),
             "result": result,
             "recommendation_id": recommendation_id,
+            "session_id": effective_session_id,
         }
 
     def submit_feedback(
@@ -479,6 +508,147 @@ class AgentService:
             return None, None
         return match.group("project"), match.group("location")
 
+    @staticmethod
+    def _session_doc_id(*, user_id: str, agent_id: str) -> str:
+        normalized_user = str(user_id or "").strip().replace("/", "_")
+        normalized_agent = str(agent_id or "").strip().replace("/", "_")
+        return f"{normalized_user}__{normalized_agent}"
+
+    def _load_user_profile(self, *, user_id: str) -> dict[str, Any]:
+        snapshot = self.db.collection("users").document(user_id).get()
+        if not getattr(snapshot, "exists", False):
+            return {}
+        payload = snapshot.to_dict() if hasattr(snapshot, "to_dict") else {}
+        if not isinstance(payload, dict):
+            return {}
+        return payload
+
+    @staticmethod
+    def _merge_state(base: dict[str, Any], overrides: dict[str, Any]) -> dict[str, Any]:
+        merged = dict(base)
+        for key, value in overrides.items():
+            if isinstance(value, dict) and isinstance(merged.get(key), dict):
+                merged[key] = AgentService._merge_state(merged[key], value)
+            else:
+                merged[key] = value
+        return merged
+
+    @staticmethod
+    def _compose_input_with_state(*, user_input: str, session_state: dict[str, Any]) -> str:
+        state_blob = json.dumps(session_state, ensure_ascii=False)
+        return f"[SESSION_STATE]{state_blob}[/SESSION_STATE]\n{user_input}"
+
+    def create_or_update_session(
+        self,
+        *,
+        agent_id: str,
+        caller_uid: str,
+        user_role: str,
+        subscription: str | None,
+        state_overrides: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        user_id = str(caller_uid or "").strip()
+        if not user_id:
+            raise AppException(code="UNAUTHORIZED", detail="Usuario nao autenticado", status_code=401)
+
+        agent = self._get_agent_config(agent_id)
+        normalized_agent_id = str(agent.get("id") or agent_id).strip()
+        if not self._is_active(agent):
+            raise AppException(code="AGENT_INACTIVE", detail="Agente inativo no registry", status_code=409)
+
+        user_profile = self._load_user_profile(user_id=user_id)
+        base_state = {
+            "userName": user_profile.get("user_name")
+            or user_profile.get("display_name")
+            or user_profile.get("name")
+            or user_profile.get("email")
+            or user_id,
+            "investmentProfile": user_profile.get("investment_profile"),
+            "investmentMode": user_profile.get("investment_mode"),
+            "experienceYears": user_profile.get("experience_years"),
+            "riskToleranceLevel": user_profile.get("risk_tolerance_level"),
+            "marketKnowledge": user_profile.get("market_knowledge"),
+            "agentId": normalized_agent_id,
+            "agentType": agent.get("type"),
+            "agentMarkets": agent.get("markets") if isinstance(agent.get("markets"), list) else [],
+            "userId": user_id,
+            "userRole": user_role,
+            "subscription": subscription,
+        }
+        overrides = state_overrides if isinstance(state_overrides, dict) else {}
+        merged_state = self._merge_state(base_state, self._to_json_safe(overrides))
+        session_id = self._session_doc_id(user_id=user_id, agent_id=normalized_agent_id)
+
+        session_ref = self.db.collection("agent_sessions").document(session_id)
+        snapshot = session_ref.get()
+        exists = bool(getattr(snapshot, "exists", False))
+        previous = snapshot.to_dict() if exists and hasattr(snapshot, "to_dict") else {}
+        if not isinstance(previous, dict):
+            previous = {}
+
+        payload = {
+            "id": session_id,
+            "sessionId": session_id,
+            "userId": user_id,
+            "agentId": normalized_agent_id,
+            "status": "active",
+            "state": merged_state,
+            "updatedAt": firestore.SERVER_TIMESTAMP,
+        }
+        if exists:
+            payload["createdAt"] = previous.get("createdAt", firestore.SERVER_TIMESTAMP)
+        else:
+            payload["createdAt"] = firestore.SERVER_TIMESTAMP
+
+        session_ref.set(payload)
+        return {
+            "session_id": session_id,
+            "agent_id": normalized_agent_id,
+            "user_id": user_id,
+            "state": merged_state,
+            "created": not exists,
+            "status": "active",
+        }
+
+    def get_session_state(self, *, session_id: str, agent_id: str, user_id: str) -> dict[str, Any]:
+        normalized_session_id = str(session_id or "").strip()
+        if not normalized_session_id:
+            raise AppException(
+                code="AGENT_SESSION_NOT_FOUND",
+                detail="Sessao do agente nao encontrada",
+                status_code=404,
+            )
+
+        snapshot = self.db.collection("agent_sessions").document(normalized_session_id).get()
+        if not getattr(snapshot, "exists", False):
+            raise AppException(
+                code="AGENT_SESSION_NOT_FOUND",
+                detail="Sessao do agente nao encontrada",
+                status_code=404,
+            )
+
+        payload = snapshot.to_dict() if hasattr(snapshot, "to_dict") else {}
+        if not isinstance(payload, dict):
+            payload = {}
+
+        if str(payload.get("userId") or "") != str(user_id or ""):
+            raise AppException(
+                code="AGENT_SESSION_FORBIDDEN",
+                detail="Sessao nao pertence ao usuario autenticado",
+                status_code=403,
+            )
+        if str(payload.get("agentId") or "") != str(agent_id or ""):
+            raise AppException(
+                code="AGENT_SESSION_NOT_FOUND",
+                detail="Sessao nao corresponde ao agente informado",
+                status_code=404,
+            )
+
+        state = payload.get("state")
+        if isinstance(state, dict):
+            return state
+        return {}
+
     def _safe_record_recommendation(
         self,
         *,
@@ -510,3 +680,24 @@ class AgentService:
                 error=str(exc),
             )
             return None
+
+    @staticmethod
+    def _ensure_required_session_state(
+        *,
+        session_state: dict[str, Any],
+        fallback_user_id: str,
+    ) -> dict[str, Any]:
+        state = dict(session_state or {})
+        defaults = {
+            "userName": fallback_user_id or "trader",
+            "investmentProfile": "equilibrado",
+            "investmentMode": "medio_prazo",
+            "experienceYears": "0_1",
+            "riskToleranceLevel": "medio",
+            "marketKnowledge": "basico",
+        }
+        for key, default_value in defaults.items():
+            current = state.get(key)
+            if current is None or (isinstance(current, str) and not current.strip()):
+                state[key] = default_value
+        return state

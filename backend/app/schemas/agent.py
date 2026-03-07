@@ -17,9 +17,14 @@ class AdminAgentPayload(BaseModel):
 
 class AgentInvokePayload(BaseModel):
     input: str = Field(default="ping", min_length=1)
+    session_id: str | None = None
 
 
 class AgentFeedbackPayload(BaseModel):
     recommendation_id: str = Field(min_length=1)
     rating: int = Field(ge=1, le=5)
     comment: str = Field(default="", max_length=500)
+
+
+class AgentSessionPayload(BaseModel):
+    state: dict[str, Any] = Field(default_factory=dict)
