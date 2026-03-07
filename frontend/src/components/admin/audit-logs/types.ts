@@ -2,7 +2,9 @@ export type AdminAuditLog = {
   id: string;
   timestamp: string;
   agent_id: string;
+  agent_name?: string;
   user_id: string;
+  user_name?: string;
   request_id: string;
   action: string;
   status: string;

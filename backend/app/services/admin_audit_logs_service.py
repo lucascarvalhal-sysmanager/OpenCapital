@@ -25,6 +25,8 @@ _SENSITIVE_KEYS = {
 class AdminAuditLogsService:
     def __init__(self, db_client=None) -> None:
         self.db = db_client or firestore.client(app=get_firebase_app())
+        self._agent_name_cache: dict[str, str] = {}
+        self._user_name_cache: dict[str, str] = {}
 
     @staticmethod
     def _normalize_text(value: Any) -> str | None:
@@ -82,11 +84,15 @@ class AdminAuditLogsService:
     def _map_log(self, raw: dict[str, Any], *, doc_id: str) -> dict[str, Any]:
         timestamp = self._to_iso(raw.get("timestamp") or raw.get("created_at") or raw.get("createdAt"))
         status = self._normalize_text(raw.get("status")) or "success"
+        agent_id = self._normalize_text(raw.get("agentId") or raw.get("agent_id")) or ""
+        user_id = self._normalize_text(raw.get("userId") or raw.get("user_id")) or ""
         return {
             "id": self._normalize_text(raw.get("id")) or doc_id,
             "timestamp": timestamp,
-            "agent_id": self._normalize_text(raw.get("agentId") or raw.get("agent_id")) or "",
-            "user_id": self._normalize_text(raw.get("userId") or raw.get("user_id")) or "",
+            "agent_id": agent_id,
+            "agent_name": self._resolve_agent_name(agent_id),
+            "user_id": user_id,
+            "user_name": self._resolve_user_name(user_id),
             "request_id": self._normalize_text(raw.get("requestId") or raw.get("request_id")) or "",
             "action": self._normalize_text(raw.get("action")) or "",
             "status": status,
@@ -95,6 +101,50 @@ class AdminAuditLogsService:
             "decision": self._sanitize_payload(raw.get("decision")),
             "result": self._sanitize_payload(raw.get("result")),
         }
+
+    def _resolve_agent_name(self, agent_id: str) -> str:
+        normalized = self._normalize_text(agent_id)
+        if not normalized:
+            return ""
+        if normalized in self._agent_name_cache:
+            return self._agent_name_cache[normalized]
+
+        name = ""
+        try:
+            snapshot = self.db.collection("agent_configs").document(normalized).get()
+            if getattr(snapshot, "exists", False):
+                payload = snapshot.to_dict() if hasattr(snapshot, "to_dict") else {}
+                if isinstance(payload, dict):
+                    name = self._normalize_text(payload.get("name")) or ""
+        except Exception:
+            name = ""
+        self._agent_name_cache[normalized] = name
+        return name
+
+    def _resolve_user_name(self, user_id: str) -> str:
+        normalized = self._normalize_text(user_id)
+        if not normalized:
+            return ""
+        if normalized in self._user_name_cache:
+            return self._user_name_cache[normalized]
+
+        name = ""
+        try:
+            snapshot = self.db.collection("users").document(normalized).get()
+            if getattr(snapshot, "exists", False):
+                payload = snapshot.to_dict() if hasattr(snapshot, "to_dict") else {}
+                if isinstance(payload, dict):
+                    name = (
+                        self._normalize_text(payload.get("user_name"))
+                        or self._normalize_text(payload.get("display_name"))
+                        or self._normalize_text(payload.get("name"))
+                        or self._normalize_text(payload.get("email"))
+                        or ""
+                    )
+        except Exception:
+            name = ""
+        self._user_name_cache[normalized] = name
+        return name
 
     def list_logs(
         self,

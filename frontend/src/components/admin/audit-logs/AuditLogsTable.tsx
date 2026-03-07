@@ -26,8 +26,18 @@ export function AuditLogsTable({ logs }: AuditLogsTableProps) {
           {logs.map((item) => (
             <tr key={item.id} className="border-t">
               <td className="px-3 py-2">{item.timestamp || "-"}</td>
-              <td className="px-3 py-2">{item.agent_id || "-"}</td>
-              <td className="px-3 py-2">{item.user_id || "-"}</td>
+              <td className="px-3 py-2">
+                <div className="flex flex-col">
+                  <span>{item.agent_name || "-"}</span>
+                  <span className="text-xs text-muted-foreground">{item.agent_id || "-"}</span>
+                </div>
+              </td>
+              <td className="px-3 py-2">
+                <div className="flex flex-col">
+                  <span>{item.user_name || "-"}</span>
+                  <span className="text-xs text-muted-foreground">{item.user_id || "-"}</span>
+                </div>
+              </td>
               <td className="px-3 py-2">{item.action || "-"}</td>
               <td className="px-3 py-2">{item.request_id || "-"}</td>
               <td className="px-3 py-2">{item.status || "-"}</td>
