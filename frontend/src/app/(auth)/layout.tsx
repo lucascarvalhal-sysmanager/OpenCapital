@@ -1,3 +1,56 @@
-export default function AuthLayout({ children }: { children: React.ReactNode }) {
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+
+type OnboardingStatusResponse = {
+  data?: {
+    terms_accepted?: boolean;
+    assessment_completed?: boolean;
+  };
+};
+
+async function fetchOnboardingStatus(authToken: string): Promise<OnboardingStatusResponse["data"]> {
+  const baseUrl = process.env.NEXT_PUBLIC_API_URL;
+  if (!baseUrl) {
+    return undefined;
+  }
+
+  const response = await fetch(`${baseUrl}/api/v1/users/me/onboarding-status`, {
+    method: "GET",
+    headers: {
+      Authorization: `Bearer ${authToken}`
+    },
+    cache: "no-store"
+  });
+
+  if (response.status === 401) {
+    redirect("/login");
+  }
+
+  if (!response.ok) {
+    return undefined;
+  }
+
+  const payload = (await response.json()) as OnboardingStatusResponse;
+  return payload.data;
+}
+
+export default async function AuthLayout({ children }: { children: React.ReactNode }) {
+  const cookieStore = await cookies();
+  const authToken = cookieStore.get("auth_token")?.value;
+
+  if (!authToken) {
+    redirect("/login");
+  }
+
+  const onboardingStatus = await fetchOnboardingStatus(authToken);
+
+  if (onboardingStatus?.terms_accepted === false) {
+    redirect("/onboarding/terms");
+  }
+
+  if (onboardingStatus?.terms_accepted === true && onboardingStatus.assessment_completed === false) {
+    redirect("/onboarding/assessment");
+  }
+
   return <>{children}</>;
 }

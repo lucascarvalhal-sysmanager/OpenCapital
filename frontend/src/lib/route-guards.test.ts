@@ -28,4 +28,38 @@ describe("getRedirectPath", () => {
   it("blocks non-operator user from operator routes", () => {
     expect(getRedirectPath("/operator", { authToken: "token", role: "admin" })).toBe("/dashboard");
   });
+
+  it("forces terms onboarding before protected areas", () => {
+    expect(
+      getRedirectPath("/dashboard", {
+        authToken: "token",
+        role: "trader",
+        mustChangePassword: false,
+        termsAccepted: false
+      })
+    ).toBe("/onboarding/terms");
+  });
+
+  it("keeps terms route accessible while terms are pending", () => {
+    expect(
+      getRedirectPath("/onboarding/terms", {
+        authToken: "token",
+        role: "trader",
+        mustChangePassword: false,
+        termsAccepted: false
+      })
+    ).toBeNull();
+  });
+
+  it("redirects accepted users away from terms to assessment when pending", () => {
+    expect(
+      getRedirectPath("/onboarding/terms", {
+        authToken: "token",
+        role: "trader",
+        mustChangePassword: false,
+        termsAccepted: true,
+        assessmentCompleted: false
+      })
+    ).toBe("/onboarding/assessment");
+  });
 });

@@ -2,11 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getRedirectPath } from "./lib/route-guards";
 
 function isPublicPath(pathname: string): boolean {
-  return (
-    pathname.startsWith("/_next") ||
-    pathname.startsWith("/api") ||
-    pathname === "/favicon.ico"
-  );
+  return pathname.startsWith("/_next") || pathname.startsWith("/api") || pathname === "/favicon.ico";
 }
 
 export function proxy(request: NextRequest) {
@@ -18,7 +14,9 @@ export function proxy(request: NextRequest) {
   const target = getRedirectPath(pathname, {
     authToken: request.cookies.get("auth_token")?.value,
     role: request.cookies.get("user_role")?.value,
-    mustChangePassword: request.cookies.get("must_change_password")?.value === "true"
+    mustChangePassword: request.cookies.get("must_change_password")?.value === "true",
+    termsAccepted: request.cookies.get("terms_accepted")?.value === "true",
+    assessmentCompleted: request.cookies.get("assessment_completed")?.value === "true"
   });
   if (target) {
     return NextResponse.redirect(new URL(target, request.url));
@@ -28,5 +26,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image).*)"]
+  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"]
 };
