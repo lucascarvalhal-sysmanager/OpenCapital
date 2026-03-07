@@ -1,7 +1,7 @@
 "use client";
 
 import { signOut } from "firebase/auth";
-import { GraduationCap, LayoutDashboard, LogOut } from "lucide-react";
+import { GraduationCap, LayoutDashboard, LogOut, Shield, Wrench } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 
@@ -13,15 +13,24 @@ import { OpenCapitalLogo } from "./brand/open-capital-logo";
 import { ThemeToggle } from "./theme-toggle";
 import { Button } from "./ui/button";
 
-const NAV_ITEMS = [
-  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/education/live", label: "Capital School", icon: GraduationCap },
-] as const;
-
 export function AppHeader() {
   const pathname = usePathname();
   const router = useRouter();
   const email = useAuthStore((s) => s.email);
+  const role = useAuthStore((s) => s.role);
+
+  const navItems =
+    role === "admin"
+      ? ([
+          { href: "/admin", label: "Painel Admin", icon: Shield },
+          { href: "/admin/education", label: "Educacao Admin", icon: GraduationCap },
+        ] as const)
+      : role === "operador"
+      ? ([{ href: "/operator", label: "Painel Operador", icon: Wrench }] as const)
+      : ([
+          { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+          { href: "/education/live", label: "Capital School", icon: GraduationCap },
+        ] as const);
 
   async function handleLogout() {
     if (auth) {
@@ -48,7 +57,7 @@ export function AppHeader() {
           </Link>
 
           <nav className="hidden items-center gap-1 sm:flex">
-            {NAV_ITEMS.map((item) => {
+            {navItems.map((item) => {
               const active = pathname === item.href;
               return (
                 <Link

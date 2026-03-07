@@ -39,9 +39,20 @@ async function fetchOnboardingStatus(authToken: string): Promise<OnboardingStatu
 export default async function AuthLayout({ children }: { children: React.ReactNode }) {
   const cookieStore = await cookies();
   const authToken = cookieStore.get("auth_token")?.value;
+  const role = cookieStore.get("user_role")?.value;
 
   if (!authToken) {
     redirect("/login");
+  }
+
+  const isTrader = role === "trader";
+  if (!isTrader) {
+    return (
+      <div className="min-h-screen">
+        <AppHeader />
+        {children}
+      </div>
+    );
   }
 
   const onboardingStatus = await fetchOnboardingStatus(authToken);

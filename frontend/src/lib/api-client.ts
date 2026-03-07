@@ -20,7 +20,7 @@ function readCookie(name: string): string | null {
   return null;
 }
 
-async function resolveAuthToken(): Promise<string | null> {
+export async function resolveAuthToken(): Promise<string | null> {
   const currentUser = auth?.currentUser;
   if (currentUser) {
     return currentUser.getIdToken();

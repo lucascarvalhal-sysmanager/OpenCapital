@@ -62,19 +62,11 @@ development_status:
   3-1-grade-semanal-e-aulas-ao-vivo-via-zoom: review
   3-2-videos-gravados-via-panda-video: review
   3-3-biblioteca-de-materiais: review
-  3-4-admin-crud-educacao: backlog
+  3-4-admin-crud-educacao: ready-for-dev
   epic-3-retrospective: optional
 
-  # Epic 4: Gamificacao
-  epic-4: backlog
-  4-1-engine-de-xp-e-sistema-de-ranks: backlog
-  4-2-streaks-e-missoes-diarias: backlog
-  4-3-desafios-semanais-e-leaderboard: backlog
-  4-4-admin-config-gamificacao: backlog
-  4-5-sidebar-de-gamificacao-e-barra-de-progressao: backlog
-  epic-4-retrospective: optional
-
   # Epic 5: Registry de Agentes de IA & Infraestrutura
+  # PRIORIDADE: Implementar ANTES do Epic 4 (reordenado por decisao do PO em 2026-03-07)
   epic-5: backlog
   5-1-registry-de-agentes-visualizacao-trader: backlog
   5-2-admin-crud-registry-de-agentes: backlog
@@ -82,6 +74,16 @@ development_status:
   5-4-audit-logs-e-sistema-de-feedback: backlog
   5-5-websocket-para-paginas-de-agentes: backlog
   epic-5-retrospective: optional
+
+  # Epic 4: Gamificacao
+  # PRIORIDADE: Implementar APOS Epic 5 (reordenado por decisao do PO em 2026-03-07)
+  epic-4: backlog
+  4-1-engine-de-xp-e-sistema-de-ranks: backlog
+  4-2-streaks-e-missoes-diarias: backlog
+  4-3-desafios-semanais-e-leaderboard: backlog
+  4-4-admin-config-gamificacao: backlog
+  4-5-sidebar-de-gamificacao-e-barra-de-progressao: backlog
+  epic-4-retrospective: optional
 
   # Epic 6: Input de Dados Operacionais
   epic-6: backlog

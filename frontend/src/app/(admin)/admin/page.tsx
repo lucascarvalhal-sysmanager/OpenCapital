@@ -1,4 +1,5 @@
 import { Shield } from "lucide-react";
+import Link from "next/link";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -20,8 +21,16 @@ export default function AdminPage() {
           </CardHeader>
           <CardContent>
             <p className="text-sm text-muted-foreground">
-              Funcionalidades administrativas serao adicionadas em breve.
+              Gerencie recursos administrativos da plataforma.
             </p>
+            <div className="mt-4">
+              <Link
+                href="/admin/education"
+                className="inline-flex h-8 items-center justify-center rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+              >
+                Abrir Admin de Educacao
+              </Link>
+            </div>
           </CardContent>
         </Card>
       </div>

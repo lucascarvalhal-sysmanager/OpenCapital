@@ -6,6 +6,7 @@ from typing import Any
 import httpx
 from firebase_admin import firestore
 
+from app.core.exceptions import AppException
 from app.core.config import get_settings
 from app.core.firebase import get_firebase_app
 
@@ -338,3 +339,378 @@ class EducationService:
             if item["id"] == normalized_id:
                 return item
         return None
+
+    @staticmethod
+    def _require_non_empty(value: Any, *, field: str, message: str) -> str:
+        normalized = str(value or "").strip()
+        if not normalized:
+            raise AppException(
+                code="VALIDATION_ERROR",
+                detail=message,
+                status_code=422,
+                field=field,
+            )
+        return normalized
+
+    def _require_level(self, value: Any, *, field: str = "trader_level") -> str:
+        normalized = str(value or "").strip().lower()
+        if normalized not in LEVEL_ORDER:
+            raise AppException(
+                code="VALIDATION_ERROR",
+                detail="Nivel do trader invalido. Use iniciante, intermediario ou avancado",
+                status_code=422,
+                field=field,
+            )
+        return normalized
+
+    def _require_datetime_iso(self, value: Any, *, field: str = "scheduled_at") -> str:
+        parsed = self._to_datetime(value)
+        if not parsed:
+            raise AppException(
+                code="VALIDATION_ERROR",
+                detail="Formato de data/hora invalido (use ISO 8601)",
+                status_code=422,
+                field=field,
+            )
+        return parsed.isoformat()
+
+    def _require_duration_minutes(self, value: Any, *, field: str = "duration_minutes") -> int:
+        duration = self._to_minutes(value, default=0)
+        if duration <= 0:
+            raise AppException(
+                code="VALIDATION_ERROR",
+                detail="Duracao deve ser maior que zero",
+                status_code=422,
+                field=field,
+            )
+        return duration
+
+    @staticmethod
+    def _require_zoom_link(value: Any, *, field: str = "zoom_link") -> str:
+        normalized = str(value or "").strip()
+        if not normalized.startswith("http"):
+            raise AppException(
+                code="VALIDATION_ERROR",
+                detail="Link Zoom invalido",
+                status_code=422,
+                field=field,
+            )
+        return normalized
+
+    @staticmethod
+    def _serialize_doc(snapshot) -> dict[str, Any]:
+        data = snapshot.to_dict()
+        if not isinstance(data, dict):
+            data = {}
+        data.setdefault("id", getattr(snapshot, "id", ""))
+        return data
+
+    def _list_collection_docs(self, collection_name: str) -> list[dict[str, Any]]:
+        docs = [self._serialize_doc(snapshot) for snapshot in self.db.collection(collection_name).stream()]
+        docs.sort(key=lambda item: str(item.get("updated_at") or item.get("created_at") or ""), reverse=True)
+        return docs
+
+    def _get_doc_or_404(self, collection_name: str, doc_id: str, *, code: str, detail: str):
+        normalized_id = doc_id.strip()
+        if not normalized_id:
+            raise AppException(code=code, detail=detail, status_code=404)
+
+        doc_ref = self.db.collection(collection_name).document(normalized_id)
+        snapshot = doc_ref.get()
+        if not getattr(snapshot, "exists", False):
+            raise AppException(code=code, detail=detail, status_code=404)
+        return doc_ref, snapshot
+
+    def list_admin_live_classes(self) -> dict[str, Any]:
+        return {"classes": self._list_collection_docs("education_live_classes"), "updated_at": self._now().isoformat()}
+
+    def create_admin_live_class(self, *, payload: dict[str, Any], user_uid: str) -> dict[str, Any]:
+        title = self._require_non_empty(payload.get("title"), field="title", message="Titulo e obrigatorio")
+        professor = self._require_non_empty(payload.get("professor"), field="professor", message="Professor e obrigatorio")
+        category = self._require_non_empty(payload.get("category"), field="category", message="Categoria e obrigatoria")
+        zoom_link = self._require_zoom_link(payload.get("zoom_link"))
+        scheduled_at = self._require_datetime_iso(payload.get("scheduled_at"))
+        duration_minutes = self._require_duration_minutes(payload.get("duration_minutes"))
+        trader_level = self._require_level(payload.get("trader_level"))
+        now_iso = self._now().isoformat()
+
+        doc_ref = self.db.collection("education_live_classes").document()
+        data = {
+            "id": doc_ref.id,
+            "title": title,
+            "professor": professor,
+            "category": category,
+            "zoom_link": zoom_link,
+            "scheduled_at": scheduled_at,
+            "duration_minutes": duration_minutes,
+            "trader_level": trader_level,
+            "is_active": bool(payload.get("is_active", True)),
+            "created_at": now_iso,
+            "updated_at": now_iso,
+            "created_by": user_uid,
+            "updated_by": user_uid,
+        }
+        doc_ref.set(data)
+        return data
+
+    def update_admin_live_class(self, *, class_id: str, payload: dict[str, Any], user_uid: str) -> dict[str, Any]:
+        doc_ref, snapshot = self._get_doc_or_404(
+            "education_live_classes",
+            class_id,
+            code="LIVE_CLASS_NOT_FOUND",
+            detail="Aula ao vivo nao encontrada",
+        )
+        current = snapshot.to_dict() or {}
+        update_data = {
+            "title": self._require_non_empty(payload.get("title", current.get("title")), field="title", message="Titulo e obrigatorio"),
+            "professor": self._require_non_empty(
+                payload.get("professor", current.get("professor")),
+                field="professor",
+                message="Professor e obrigatorio",
+            ),
+            "category": self._require_non_empty(
+                payload.get("category", current.get("category")),
+                field="category",
+                message="Categoria e obrigatoria",
+            ),
+            "zoom_link": self._require_zoom_link(payload.get("zoom_link", current.get("zoom_link"))),
+            "scheduled_at": self._require_datetime_iso(payload.get("scheduled_at", current.get("scheduled_at"))),
+            "duration_minutes": self._require_duration_minutes(payload.get("duration_minutes", current.get("duration_minutes"))),
+            "trader_level": self._require_level(payload.get("trader_level", current.get("trader_level"))),
+            "is_active": bool(payload.get("is_active", current.get("is_active", True))),
+            "updated_at": self._now().isoformat(),
+            "updated_by": user_uid,
+        }
+        doc_ref.update(update_data)
+        merged = {**current, **update_data, "id": class_id}
+        return merged
+
+    def delete_admin_live_class(self, *, class_id: str) -> None:
+        doc_ref, _ = self._get_doc_or_404(
+            "education_live_classes",
+            class_id,
+            code="LIVE_CLASS_NOT_FOUND",
+            detail="Aula ao vivo nao encontrada",
+        )
+        doc_ref.delete()
+
+    def _validate_panda_video_id(self, panda_video_id: str) -> dict[str, Any]:
+        try:
+            panda_index = self._fetch_panda_videos_index()
+        except Exception as exc:
+            raise AppException(
+                code="PANDA_VIDEO_UNAVAILABLE",
+                detail="Nao foi possivel validar video na Panda API",
+                status_code=503,
+            ) from exc
+
+        video_data = panda_index.get(panda_video_id)
+        if not video_data:
+            raise AppException(
+                code="PANDA_VIDEO_NOT_FOUND",
+                detail="panda_video_id nao encontrado na Panda API",
+                status_code=422,
+                field="panda_video_id",
+            )
+        return video_data
+
+    def list_admin_videos(self) -> dict[str, Any]:
+        return {"videos": self._list_collection_docs("education_videos"), "updated_at": self._now().isoformat()}
+
+    def create_admin_video(self, *, payload: dict[str, Any], user_uid: str) -> dict[str, Any]:
+        title = self._require_non_empty(payload.get("title"), field="title", message="Titulo e obrigatorio")
+        description = self._require_non_empty(
+            payload.get("description"),
+            field="description",
+            message="Descricao e obrigatoria",
+        )
+        category = self._require_non_empty(payload.get("category"), field="category", message="Categoria e obrigatoria")
+        subject = self._require_non_empty(payload.get("subject"), field="subject", message="Assunto e obrigatorio")
+        panda_video_id = self._require_non_empty(
+            payload.get("panda_video_id"),
+            field="panda_video_id",
+            message="panda_video_id e obrigatorio",
+        )
+        trader_level = self._require_level(payload.get("trader_level"))
+        panda_data = self._validate_panda_video_id(panda_video_id)
+        now_iso = self._now().isoformat()
+
+        doc_ref = self.db.collection("education_videos").document()
+        data = {
+            "id": doc_ref.id,
+            "title": title,
+            "description": description,
+            "category": category,
+            "subject": subject,
+            "panda_video_id": panda_video_id,
+            "embed_url": str(panda_data.get("embed_url") or "").strip(),
+            "duration_seconds": self._to_int(panda_data.get("duration_seconds"), default=0),
+            "thumbnail_url": str(payload.get("thumbnail_url") or "").strip(),
+            "trader_level": trader_level,
+            "is_active": bool(payload.get("is_active", True)),
+            "created_at": now_iso,
+            "updated_at": now_iso,
+            "created_by": user_uid,
+            "updated_by": user_uid,
+        }
+        doc_ref.set(data)
+        return data
+
+    def update_admin_video(self, *, video_id: str, payload: dict[str, Any], user_uid: str) -> dict[str, Any]:
+        doc_ref, snapshot = self._get_doc_or_404(
+            "education_videos",
+            video_id,
+            code="VIDEO_NOT_FOUND",
+            detail="Video nao encontrado",
+        )
+        current = snapshot.to_dict() or {}
+        panda_video_id = self._require_non_empty(
+            payload.get("panda_video_id", current.get("panda_video_id")),
+            field="panda_video_id",
+            message="panda_video_id e obrigatorio",
+        )
+        panda_data = self._validate_panda_video_id(panda_video_id)
+
+        update_data = {
+            "title": self._require_non_empty(payload.get("title", current.get("title")), field="title", message="Titulo e obrigatorio"),
+            "description": self._require_non_empty(
+                payload.get("description", current.get("description")),
+                field="description",
+                message="Descricao e obrigatoria",
+            ),
+            "category": self._require_non_empty(
+                payload.get("category", current.get("category")),
+                field="category",
+                message="Categoria e obrigatoria",
+            ),
+            "subject": self._require_non_empty(
+                payload.get("subject", current.get("subject")),
+                field="subject",
+                message="Assunto e obrigatorio",
+            ),
+            "panda_video_id": panda_video_id,
+            "embed_url": str(panda_data.get("embed_url") or "").strip(),
+            "duration_seconds": self._to_int(panda_data.get("duration_seconds"), default=0),
+            "thumbnail_url": str(payload.get("thumbnail_url", current.get("thumbnail_url") or "")).strip(),
+            "trader_level": self._require_level(payload.get("trader_level", current.get("trader_level"))),
+            "is_active": bool(payload.get("is_active", current.get("is_active", True))),
+            "updated_at": self._now().isoformat(),
+            "updated_by": user_uid,
+        }
+        doc_ref.update(update_data)
+        merged = {**current, **update_data, "id": video_id}
+        return merged
+
+    def delete_admin_video(self, *, video_id: str) -> None:
+        doc_ref, _ = self._get_doc_or_404(
+            "education_videos",
+            video_id,
+            code="VIDEO_NOT_FOUND",
+            detail="Video nao encontrado",
+        )
+        doc_ref.delete()
+
+    def list_admin_materials(self) -> dict[str, Any]:
+        return {"materials": self._list_collection_docs("education_materials"), "updated_at": self._now().isoformat()}
+
+    def create_admin_material(
+        self,
+        *,
+        payload: dict[str, Any],
+        upload_data: dict[str, Any],
+        user_uid: str,
+    ) -> dict[str, Any]:
+        title = self._require_non_empty(payload.get("title"), field="title", message="Titulo e obrigatorio")
+        description = self._require_non_empty(
+            payload.get("description"),
+            field="description",
+            message="Descricao e obrigatoria",
+        )
+        category = self._require_non_empty(payload.get("category"), field="category", message="Categoria e obrigatoria")
+        trader_level = self._require_level(payload.get("trader_level"))
+        now_iso = self._now().isoformat()
+
+        storage_path = str(upload_data.get("storage_path") or "").strip()
+        if not storage_path:
+            raise AppException(code="INVALID_FILE_PATH", detail="Caminho de arquivo invalido", status_code=422)
+
+        doc_ref = self.db.collection("education_materials").document()
+        data = {
+            "id": doc_ref.id,
+            "title": title,
+            "description": description,
+            "category": category,
+            "trader_level": trader_level,
+            "file_url": str(upload_data.get("file_url") or "").strip(),
+            "file_path": storage_path,
+            "storage_path": storage_path,
+            "file_type": str(upload_data.get("file_type") or "").strip().lower(),
+            "file_size": self._to_int(upload_data.get("file_size"), default=0),
+            "is_active": bool(payload.get("is_active", True)),
+            "created_at": now_iso,
+            "updated_at": now_iso,
+            "created_by": user_uid,
+            "updated_by": user_uid,
+        }
+        doc_ref.set(data)
+        return data
+
+    def update_admin_material(
+        self,
+        *,
+        material_id: str,
+        payload: dict[str, Any],
+        upload_data: dict[str, Any] | None,
+        user_uid: str,
+    ) -> dict[str, Any]:
+        doc_ref, snapshot = self._get_doc_or_404(
+            "education_materials",
+            material_id,
+            code="MATERIAL_NOT_FOUND",
+            detail="Material nao encontrado",
+        )
+        current = snapshot.to_dict() or {}
+
+        update_data = {
+            "title": self._require_non_empty(payload.get("title", current.get("title")), field="title", message="Titulo e obrigatorio"),
+            "description": self._require_non_empty(
+                payload.get("description", current.get("description")),
+                field="description",
+                message="Descricao e obrigatoria",
+            ),
+            "category": self._require_non_empty(
+                payload.get("category", current.get("category")),
+                field="category",
+                message="Categoria e obrigatoria",
+            ),
+            "trader_level": self._require_level(payload.get("trader_level", current.get("trader_level"))),
+            "is_active": bool(payload.get("is_active", current.get("is_active", True))),
+            "updated_at": self._now().isoformat(),
+            "updated_by": user_uid,
+        }
+
+        if upload_data:
+            update_data.update(
+                {
+                    "file_url": str(upload_data.get("file_url") or "").strip(),
+                    "file_path": str(upload_data.get("storage_path") or "").strip(),
+                    "storage_path": str(upload_data.get("storage_path") or "").strip(),
+                    "file_type": str(upload_data.get("file_type") or "").strip().lower(),
+                    "file_size": self._to_int(upload_data.get("file_size"), default=0),
+                }
+            )
+
+        doc_ref.update(update_data)
+        merged = {**current, **update_data, "id": material_id}
+        return merged
+
+    def delete_admin_material(self, *, material_id: str) -> dict[str, Any]:
+        doc_ref, snapshot = self._get_doc_or_404(
+            "education_materials",
+            material_id,
+            code="MATERIAL_NOT_FOUND",
+            detail="Material nao encontrado",
+        )
+        data = snapshot.to_dict() or {}
+        doc_ref.delete()
+        return data
