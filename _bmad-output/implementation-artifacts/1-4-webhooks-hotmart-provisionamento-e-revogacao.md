@@ -1,6 +1,6 @@
 # Story 1.4: Webhooks Hotmart - Provisionamento e Revogacao
 
-Status: ready-for-dev
+Status: review
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -22,26 +22,26 @@ so that eu tenha acesso imediato apos pagamento e perca acesso ao cancelar.
 
 ## Tasks / Subtasks
 
-- [ ] Criar endpoint publico de webhook Hotmart (AC: 1, 3, 4, 5, 6)
-- [ ] Implementar `backend/app/api/v1/webhooks_router.py` com `POST /api/v1/webhooks/hotmart`
-- [ ] Validar assinatura HMAC no router/service usando segredo em Secret Manager (`HOTMART_WEBHOOK_SECRET`)
-- [ ] Retornar `401` imediato para assinatura invalida, com error wrapper padrao
-- [ ] Garantir idempotencia por `request_id` (ou campo oficial equivalente do payload)
-- [ ] Implementar service de provisionamento/revogacao (AC: 1, 2, 3, 5, 7)
-- [ ] Criar `backend/app/services/auth_service.py` como unica camada para Firebase Auth + logica de webhook
-- [ ] Criar usuario no Firebase Auth (compra) e setar custom claims via Admin SDK
-- [ ] Atualizar claims para cancelamento/vencimento preservando campos nao relacionados
-- [ ] Persistir perfil e subscription no Firestore via Admin SDK com escrita idempotente
-- [ ] Integrar envio de email de credenciais (stub com interface clara + provider configuravel)
-- [ ] Integracao com app principal e contratos de payload (AC: 1-7)
-- [ ] Registrar router em `backend/app/main.py` sem quebrar `health_router`
-- [ ] Definir schemas Pydantic para payload minimo esperado e validacao defensiva
-- [ ] Mapear eventos relevantes Hotmart (compra aprovada, cancelamento, vencimento)
-- [ ] Testes automatizados (AC: 1-7)
-- [ ] Criar `backend/tests/api/test_webhooks.py` para casos de assinatura valida/invalida
-- [ ] Criar `backend/tests/services/test_auth_service.py` para idempotencia e claims
-- [ ] Validar no teste que side effects nao ocorrem com HMAC invalido
-- [ ] Validar que duplicate request nao duplica usuario/subscription
+- [x] Criar endpoint publico de webhook Hotmart (AC: 1, 3, 4, 5, 6)
+- [x] Implementar `backend/app/api/v1/webhooks_router.py` com `POST /api/v1/webhooks/hotmart`
+- [x] Validar assinatura HMAC no router/service usando segredo em Secret Manager (`HOTMART_WEBHOOK_SECRET`)
+- [x] Retornar `401` imediato para assinatura invalida, com error wrapper padrao
+- [x] Garantir idempotencia por `request_id` (ou campo oficial equivalente do payload)
+- [x] Implementar service de provisionamento/revogacao (AC: 1, 2, 3, 5, 7)
+- [x] Criar `backend/app/services/auth_service.py` como unica camada para Firebase Auth + logica de webhook
+- [x] Criar usuario no Firebase Auth (compra) e setar custom claims via Admin SDK
+- [x] Atualizar claims para cancelamento/vencimento preservando campos nao relacionados
+- [x] Persistir perfil e subscription no Firestore via Admin SDK com escrita idempotente
+- [x] Integrar envio de email de credenciais (stub com interface clara + provider configuravel)
+- [x] Integracao com app principal e contratos de payload (AC: 1-7)
+- [x] Registrar router em `backend/app/main.py` sem quebrar `health_router`
+- [x] Definir schemas Pydantic para payload minimo esperado e validacao defensiva
+- [x] Mapear eventos relevantes Hotmart (compra aprovada, cancelamento, vencimento)
+- [x] Testes automatizados (AC: 1-7)
+- [x] Criar `backend/tests/api/test_webhooks.py` para casos de assinatura valida/invalida
+- [x] Criar `backend/tests/services/test_auth_service.py` para idempotencia e claims
+- [x] Validar no teste que side effects nao ocorrem com HMAC invalido
+- [x] Validar que duplicate request nao duplica usuario/subscription
 
 ## Dev Notes
 
@@ -160,13 +160,40 @@ gpt-5-codex
 ### Debug Log References
 
 - Story criada via workflow `bmad-bmm-create-story`
+- Execucao de testes: `/Users/agoncalves/Dev/repos/suriel/ia-finance-app/.venv/bin/pytest -q`
+- Qualidade de codigo: `/Users/agoncalves/Dev/repos/suriel/ia-finance-app/.venv/bin/ruff check .`
+
+### Implementation Plan
+
+- Router dedicado (`backend/app/api/v1/webhooks_router.py`) para validacao HMAC, parsing defensivo e resposta padrao.
+- Service unico (`backend/app/services/auth_service.py`) para idempotencia por `request_id`, provisioning/revogacao em Firebase Auth e persistencia Firestore.
+- Schema (`backend/app/schemas/webhook.py`) com normalizacao de payload Hotmart e mapeamento de eventos relevantes.
+- Testes separados por camada: API (`test_webhooks.py`) e service (`test_auth_service.py`).
 
 ### Completion Notes List
 
 - Story 1.4 criada com guardrails para webhook Hotmart, idempotencia e sincronizacao de claims Firebase.
 - Incluida orientacao explicita para estrutura de arquivos, boundaries de service e cobertura de testes.
 - Incluidas referencias tecnicas atuais para evitar implementacao desatualizada.
+- Endpoint `POST /api/v1/webhooks/hotmart` implementado com validacao HMAC por `hmac.compare_digest` e retorno `401` em assinatura invalida.
+- Fluxo de compra implementa criacao de usuario (quando inexistente), claims `{role, subscription}` e persistencia idempotente de `users` + `subscriptions`.
+- Fluxo de cancelamento/vencimento preserva claims existentes e atualiza apenas `subscription=cancelled`.
+- Idempotencia funcional implementada via registro de evento em `webhook_events/{request_id}` com resposta consistente para duplicatas.
+- Envio de credenciais iniciais implementado como `StubEmailSender` com interface explicita para provider futuro.
+- Suite backend validada com sucesso: `17 passed`; lint `ruff` sem erros.
 
 ### File List
 
 - _bmad-output/implementation-artifacts/1-4-webhooks-hotmart-provisionamento-e-revogacao.md
+- backend/app/api/v1/webhooks_router.py
+- backend/app/services/auth_service.py
+- backend/app/schemas/webhook.py
+- backend/app/core/config.py
+- backend/app/main.py
+- backend/tests/api/test_webhooks.py
+- backend/tests/services/test_auth_service.py
+- _bmad-output/implementation-artifacts/sprint-status.yaml
+
+### Change Log
+
+- 2026-03-06: Implementado webhook Hotmart com validacao HMAC, idempotencia por `request_id`, provisioning/revogacao em Firebase e cobertura de testes API/service.

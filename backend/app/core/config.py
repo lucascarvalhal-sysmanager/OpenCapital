@@ -12,6 +12,10 @@ class Settings(BaseSettings):
     firebase_project_id: str | None = None
     firebase_storage_bucket: str | None = None
     firebase_credentials_json: str | None = None
+    hotmart_webhook_secret: str | None = None
+    hotmart_hottok_secret: str | None = None
+    initial_credentials_email_provider: str = "stub"
+    initial_credentials_email_sender: str | None = None
     rate_limit_window_seconds: int = 60
     rate_limit_max_requests_ip: int = 3
     rate_limit_max_requests_user: int = 3

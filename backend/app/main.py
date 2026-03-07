@@ -4,6 +4,7 @@ from starlette.responses import JSONResponse
 
 from app.api.v1.auth_router import router as auth_router
 from app.api.v1.health_router import router as health_router
+from app.api.v1.webhooks_router import router as webhooks_router
 from app.core.config import get_settings
 from app.core.exceptions import AppException
 from app.core.middleware import RequestContextMiddleware, setup_logging
@@ -84,3 +85,4 @@ if settings.app_env.lower() != "production":
 
 app.include_router(health_router)
 app.include_router(auth_router)
+app.include_router(webhooks_router)
