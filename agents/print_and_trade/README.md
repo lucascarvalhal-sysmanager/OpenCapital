@@ -1,0 +1,81 @@
+# Print & Trade Agent
+
+O **Print & Trade** é um agente de Inteligência Artificial especializado em análise técnica de curto prazo (Day Trade e Opções Binárias). Seu principal objetivo é receber a imagem de um gráfico financeiro em tempo real, interpretar o contexto do mercado e fornecer uma recomendação embasada em dados históricos e indicadores quantitativos, com latência mínima e alta assertividade.
+
+## Como o Agente Raciocina
+
+Em operações de curtíssimo prazo, analisar apenas a imagem de um candle é arriscado. O *Print & Trade* utiliza uma **Arquitetura Híbrida** para a tomada de decisão:
+
+1. **Visão Computacional (LLM):** O modelo `gemini-2.5-pro` analisa a imagem enviada pelo usuário, identificando o ativo, o *timeframe* e o padrão visual (ex: um martelo se formando).
+2. **Contexto Quantitativo (Tools):** O agente não chuta. Ele aciona ferramentas no backend (Python) para buscar o estado exato dos indicadores matemáticos naquele segundo.
+3. **Validação Estatística (BigQuery):** O agente consulta o banco de dados histórico para saber: *"Quantas vezes esse padrão funcionou neste ativo, com este volume, nos últimos X dias?"*
+4. **Veredito:** O cruzamento do visual com a estatística gera a recomendação final de Compra (Call) ou Venda (Put).
+
+---
+
+## Ferramentas (Tools) Disponíveis
+
+O agente foi equipado com três ferramentas principais que consultam o Google BigQuery para embasar suas decisões. O uso de ferramentas em código (ao invés de pedir ao LLM para escrever SQL) garante **velocidade**, **redução de custos** e **zero alucinação matemática**.
+
+### 1. `get_current_indicators(symbol: str)`
+Retorna o "Raio-X" exato do mercado no minuto atual.
+* **O que faz:** Busca os últimos 150 minutos do ativo no BigQuery e calcula em milissegundos os principais indicadores técnicos usando a biblioteca `ta`.
+* **Retorno:** RSI (14), MACD (Linha, Sinal e Histograma), Médias Móveis Exponenciais (EMA 20 e 50) e Bandas de Bollinger.
+* **Por que existe:** O LLM consegue "ver" se o preço subiu na imagem, mas não consegue calcular se o RSI está em 71.5 (sobrecomprado). A tool entrega a matemática pronta.
+
+### 2. `get_key_levels(symbol: str)`
+Identifica as trincheiras invisíveis do mercado (Suporte e Resistência).
+* **O que faz:** Constrói um *Volume Profile* simplificado. Ele agrupa os fechamentos de preço dos últimos 15 dias e soma o volume financeiro transacionado em cada nível.
+* **Retorno:** As 3 zonas de suporte e 3 zonas de resistência mais fortes e mais próximas do preço atual.
+* **Por que existe:** Um "Engolfo de Alta" no meio do nada não significa muito. O mesmo padrão em cima de um suporte com altíssimo volume histórico é uma forte indicação de compra.
+
+### 3. `get_pattern_winrate(symbol: str, pattern_name: str)`
+A "bola de cristal" baseada em probabilidade real.
+* **O que faz:** Analisa os últimos 60 dias de dados minuto-a-minuto do ativo, busca todas as vezes que o padrão solicitado (ex: *hammer*, *engulfing_bullish*) ocorreu e verifica o que aconteceu no candle seguinte.
+* **Retorno:** A taxa de vitória (*Win Rate*), total de ocorrências e uma recomendação (`strong_buy`, `strong_sell`, `neutral`).
+* **Por que existe:** Para que o agente valide sua tese visual contra o comportamento real daquele ativo específico. Um padrão pode funcionar 70% das vezes no EUR/USD e apenas 45% no Bitcoin.
+
+---
+
+## Como Configurar e Utilizar
+
+### 1. Pré-requisitos
+Certifique-se de que o ambiente virtual está ativado e as dependências instaladas:
+```bash
+# Na raiz da pasta agents/
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+### 2. Variáveis de Ambiente
+O agente precisa se comunicar com o seu projeto do Google Cloud. Crie ou edite o arquivo `.env` (baseado no `.env.sample` se existir) ou garanta que as variáveis abaixo estão exportadas no seu ambiente:
+
+```env
+GOOGLE_CLOUD_PROJECT="seu-id-do-gcp"
+CEDRO_DATASET="seu_dataset_no_bq"
+CEDRO_TABLE="market_candles_1m"
+```
+*(Se essas variáveis não forem encontradas, o sistema tentará usar os defaults mockados no código, o que causará erros de permissão no BigQuery).*
+
+### 3. Otimização do BigQuery (Crucial)
+Para que o agente responda rápido (e para que o GCP não cobre fortunas por varrer tabelas gigantes a cada pergunta), é altamente recomendado criar as Views Materializadas e Lógicas.
+
+Rodar o script SQL fornecido no console do GCP:
+* Arquivo: `setup_bq_optimizations.sql`
+* **Importante:** Altere `seu-projeto.seu_dataset` para os nomes reais do seu ambiente antes de rodar.
+
+### 4. Executando o Agente
+O agente foi construído usando o `google-adk`. Ele pode ser instanciado e invocado em qualquer script ou aplicação servidora:
+
+```python
+from agents.print_and_trade.agent import root_agent
+
+# Exemplo de chamada (passando a imagem e a instrução)
+# (A implementação exata de passagem de imagem depende do seu framework de frontend/API)
+resposta = root_agent.run("Analise este gráfico da PETR4. Devo comprar ou vender?")
+print(resposta)
+```
+
+## Próximos Passos (Evolução)
+* **Tool de Notícias Macro:** Integrar uma API de calendário econômico para que o agente aborte recomendações minutos antes de notícias de alto impacto (ex: Payroll).
+* **Cache em Memória (Redis):** Fazer as tools de indicadores e suporte/resistência baterem em um Redis antes de irem pro BigQuery, reduzindo a latência de ~500ms para ~5ms.
