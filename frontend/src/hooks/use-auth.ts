@@ -14,6 +14,45 @@ function clearCookie(name: string): void {
   document.cookie = `${name}=; Path=/; Max-Age=0; SameSite=Lax`;
 }
 
+function clearOnboardingCookies(): void {
+  clearCookie("terms_accepted");
+  clearCookie("assessment_completed");
+}
+
+async function syncOnboardingCookies(idToken: string): Promise<void> {
+  const baseUrl = process.env.NEXT_PUBLIC_API_URL;
+  if (!baseUrl) {
+    clearOnboardingCookies();
+    return;
+  }
+
+  try {
+    const response = await fetch(`${baseUrl}/api/v1/users/me/onboarding-status`, {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${idToken}`
+      }
+    });
+
+    if (!response.ok) {
+      clearOnboardingCookies();
+      return;
+    }
+
+    const payload = (await response.json()) as {
+      data?: {
+        terms_accepted?: boolean;
+        assessment_completed?: boolean;
+      };
+    };
+
+    setCookie("terms_accepted", payload.data?.terms_accepted ? "true" : "false");
+    setCookie("assessment_completed", payload.data?.assessment_completed ? "true" : "false");
+  } catch {
+    clearOnboardingCookies();
+  }
+}
+
 export function useAuth() {
   const setAuth = useAuthStore((state) => state.setAuth);
   const clearAuth = useAuthStore((state) => state.clearAuth);
@@ -33,6 +72,7 @@ export function useAuth() {
         clearCookie("auth_token");
         clearCookie("user_role");
         clearCookie("must_change_password");
+        clearOnboardingCookies();
         clearAuth();
         return;
       }
@@ -49,6 +89,8 @@ export function useAuth() {
         clearCookie("user_role");
       }
       setCookie("must_change_password", mustChangePassword ? "true" : "false");
+
+      await syncOnboardingCookies(idToken);
 
       setAuth({
         uid: user.uid,

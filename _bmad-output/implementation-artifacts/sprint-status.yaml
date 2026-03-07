@@ -46,15 +46,15 @@ development_status:
   1-2-ci-cd-e-deploy-cloud-run: review
   1-3-autenticacao-firebase-e-rbac: review
   1-4-webhooks-hotmart-provisionamento-e-revogacao: review
-  1-5-onboarding-termos-de-uso-e-disclaimer: ready-for-dev
-  1-6-assessment-de-nivel-e-configuracao-do-ambiente: backlog
+  1-5-onboarding-termos-de-uso-e-disclaimer: review
+  1-6-assessment-de-nivel-e-configuracao-do-ambiente: review
   epic-1-retrospective: optional
 
   # Epic 2: Dashboard do Trader & Performance
-  epic-2: backlog
-  2-1-dashboard-principal-carteira-vs-cdi: backlog
-  2-2-historico-de-operacoes-e-resultados: backlog
-  2-3-acertividade-dos-agentes-e-status-de-atualizacao: backlog
+  epic-2: in-progress
+  2-1-dashboard-principal-carteira-vs-cdi: review
+  2-2-historico-de-operacoes-e-resultados: review
+  2-3-acertividade-dos-agentes-e-status-de-atualizacao: review
   epic-2-retrospective: optional
 
   # Epic 3: Educacao Integrada

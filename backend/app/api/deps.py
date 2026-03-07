@@ -5,7 +5,7 @@ from collections.abc import Callable
 from fastapi import Depends, Header
 
 from app.core.exceptions import AppException
-from app.core.security import UserContext, extract_bearer_token, verify_access_token
+from app.core.security import UserContext, extract_bearer_token, verify_access_token, verify_identity_token
 
 
 def get_current_user(authorization: str | None = Header(default=None, alias="Authorization")) -> UserContext:
@@ -14,6 +14,14 @@ def get_current_user(authorization: str | None = Header(default=None, alias="Aut
 
 
 CURRENT_USER_DEP = Depends(get_current_user)
+
+
+def get_authenticated_user(authorization: str | None = Header(default=None, alias="Authorization")) -> UserContext:
+    token = extract_bearer_token(authorization)
+    return verify_identity_token(token)
+
+
+AUTHENTICATED_USER_DEP = Depends(get_authenticated_user)
 
 
 def require_role(*allowed_roles: str) -> Callable[[UserContext], UserContext]:

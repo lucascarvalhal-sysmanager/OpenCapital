@@ -2,10 +2,15 @@
 
 import { FirebaseError } from "firebase/app";
 import { updatePassword } from "firebase/auth";
+import { Lock } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { FormEvent, useMemo, useState } from "react";
 
-import { auth } from "../../../lib/firebase";
+import { OpenCapitalLogo } from "@/components/brand/open-capital-logo";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { auth } from "@/lib/firebase";
 
 function normalizeError(error: unknown): string {
   if (error instanceof FirebaseError) {
@@ -37,7 +42,7 @@ export default function PasswordOnboardingPage() {
     }
 
     if (!auth.currentUser) {
-      setError("Sessao expirada. Faça login novamente.");
+      setError("Sessao expirada. Faca login novamente.");
       router.replace("/login");
       return;
     }
@@ -55,38 +60,82 @@ export default function PasswordOnboardingPage() {
   }
 
   return (
-    <main style={{ maxWidth: 460, margin: "3rem auto", padding: "1rem" }}>
-      <h1>Troca de senha obrigatoria</h1>
-      <p>Defina uma nova senha para continuar.</p>
+    <main className="flex min-h-screen items-center justify-center bg-background px-4 py-12">
+      <div className="w-full max-w-md animate-capital-reveal">
+        <div className="mb-8 flex justify-center">
+          <OpenCapitalLogo
+            className="inline-flex items-center gap-2"
+            textClassName="text-lg font-semibold tracking-tight text-foreground"
+            markClassName="size-6 text-signal-green"
+          />
+        </div>
 
-      <form onSubmit={onSubmit} style={{ display: "grid", gap: "0.75rem" }}>
-        <label htmlFor="new-password">Nova senha</label>
-        <input
-          id="new-password"
-          type="password"
-          value={newPassword}
-          onChange={(event) => setNewPassword(event.target.value)}
-          autoComplete="new-password"
-          required
-          minLength={8}
-        />
+        <Card className="border border-border">
+          <CardHeader className="space-y-2 text-center">
+            <div className="mx-auto flex size-12 items-center justify-center rounded-xl bg-primary/10">
+              <Lock className="size-6 text-primary" />
+            </div>
+            <CardTitle className="text-xl font-bold">Troca de senha obrigatoria</CardTitle>
+            <CardDescription>Defina uma nova senha para continuar.</CardDescription>
+          </CardHeader>
 
-        <label htmlFor="confirm-password">Confirmar nova senha</label>
-        <input
-          id="confirm-password"
-          type="password"
-          value={confirmPassword}
-          onChange={(event) => setConfirmPassword(event.target.value)}
-          autoComplete="new-password"
-          required
-        />
+          <CardContent>
+            <form onSubmit={onSubmit} className="space-y-4">
+              <div className="space-y-2">
+                <label className="text-sm font-semibold text-foreground" htmlFor="new-password">
+                  Nova senha
+                </label>
+                <Input
+                  id="new-password"
+                  type="password"
+                  value={newPassword}
+                  onChange={(event) => setNewPassword(event.target.value)}
+                  autoComplete="new-password"
+                  placeholder="Minimo 8 caracteres"
+                  className="h-12 rounded-xl border-2 border-border"
+                  required
+                  minLength={8}
+                />
+              </div>
 
-        {error ? <p style={{ color: "crimson" }}>{error}</p> : null}
+              <div className="space-y-2">
+                <label className="text-sm font-semibold text-foreground" htmlFor="confirm-password">
+                  Confirmar nova senha
+                </label>
+                <Input
+                  id="confirm-password"
+                  type="password"
+                  value={confirmPassword}
+                  onChange={(event) => setConfirmPassword(event.target.value)}
+                  autoComplete="new-password"
+                  placeholder="Repita a senha"
+                  className="h-12 rounded-xl border-2 border-border"
+                  required
+                />
+              </div>
 
-        <button type="submit" disabled={isDisabled}>
-          {isSubmitting ? "Salvando..." : "Salvar senha"}
-        </button>
-      </form>
+              {newPassword && confirmPassword && newPassword !== confirmPassword ? (
+                <p className="text-sm text-caution">As senhas nao coincidem.</p>
+              ) : null}
+
+              {error ? (
+                <p className="rounded-xl border border-loss/25 bg-loss/10 px-3 py-2 text-sm text-loss">
+                  {error}
+                </p>
+              ) : null}
+
+              <Button
+                type="submit"
+                disabled={isDisabled}
+                className="w-full"
+                size="lg"
+              >
+                {isSubmitting ? "Salvando..." : "Salvar senha"}
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      </div>
     </main>
   );
 }

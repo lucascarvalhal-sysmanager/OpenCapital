@@ -2,10 +2,16 @@
 
 import { FirebaseError } from "firebase/app";
 import { signInWithEmailAndPassword } from "firebase/auth";
+import { Lock, Mail } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useMemo, useState } from "react";
 
-import { auth } from "../../lib/firebase";
+import { OpenCapitalLogo } from "@/components/brand/open-capital-logo";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { auth } from "@/lib/firebase";
 
 function normalizeError(error: unknown): string {
   if (error instanceof FirebaseError) {
@@ -45,35 +51,129 @@ export default function LoginPage() {
   }
 
   return (
-    <main style={{ maxWidth: 420, margin: "3rem auto", padding: "1rem" }}>
-      <h1>Entrar</h1>
-      <form onSubmit={onSubmit} style={{ display: "grid", gap: "0.75rem" }}>
-        <label htmlFor="email">Email</label>
-        <input
-          id="email"
-          type="email"
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-          autoComplete="email"
-          required
-        />
+    <main className="min-h-screen bg-background">
+      <div className="flex min-h-screen">
+        <section className="relative hidden w-1/2 overflow-hidden lg:flex">
+          <div
+            className="absolute inset-0"
+            style={{
+              background: "linear-gradient(135deg, #145A3D 0%, #1C7C54 48%, #2A9D6E 100%)"
+            }}
+          />
+          <div className="absolute -left-24 top-16 size-72 rounded-full bg-white/10 blur-3xl" />
+          <div className="absolute -right-24 bottom-10 size-80 rounded-full bg-white/10 blur-3xl" />
+          <div className="absolute left-1/2 top-1/2 size-[34rem] -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/10 blur-3xl" />
 
-        <label htmlFor="password">Senha</label>
-        <input
-          id="password"
-          type="password"
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-          autoComplete="current-password"
-          required
-        />
+          <div className="relative z-10 flex w-full flex-col items-center justify-center px-12 text-center">
+            <div className="animate-capital-reveal">
+              <OpenCapitalLogo
+                className="inline-flex items-center gap-3"
+                textClassName="text-4xl font-semibold tracking-tight text-white"
+                markClassName="size-9 text-white"
+              />
+              <h1 className="mt-8 max-w-lg text-4xl font-bold text-white">Bem-vindo de volta</h1>
+              <p className="mt-4 max-w-md text-lg text-white/80">
+                Continue acompanhando performance, operacoes e evolucao da sua carteira.
+              </p>
+            </div>
 
-        {error ? <p style={{ color: "crimson" }}>{error}</p> : null}
+            <div className="stagger-children mt-16 grid grid-cols-3 gap-8 text-center">
+              <div>
+                <p className="font-mono text-3xl font-bold text-white">99.9%</p>
+                <p className="text-sm text-white/70">Uptime</p>
+              </div>
+              <div>
+                <p className="font-mono text-3xl font-bold text-white">&lt;50ms</p>
+                <p className="text-sm text-white/70">Latencia</p>
+              </div>
+              <div>
+                <p className="font-mono text-3xl font-bold text-white">24/7</p>
+                <p className="text-sm text-white/70">Operacao</p>
+              </div>
+            </div>
+          </div>
+        </section>
 
-        <button type="submit" disabled={isDisabled}>
-          {isSubmitting ? "Entrando..." : "Entrar"}
-        </button>
-      </form>
+        <section className="flex w-full items-center justify-center px-6 py-8 lg:w-1/2 lg:px-10">
+          <div className="w-full max-w-md animate-capital-reveal">
+            <div className="mb-8 flex justify-center lg:hidden">
+              <OpenCapitalLogo
+                className="inline-flex items-center gap-2"
+                markClassName="size-6 text-signal-green"
+              />
+            </div>
+
+            <Card className="rounded-3xl border border-border bg-card p-1 shadow-xl">
+              <CardHeader className="space-y-2 px-7 pt-7">
+                <CardTitle className="text-3xl font-bold">Entrar</CardTitle>
+                <CardDescription>Acesse sua conta de trader</CardDescription>
+              </CardHeader>
+
+              <CardContent className="px-7 pb-7">
+                <form onSubmit={onSubmit} className="space-y-5">
+                  <div className="space-y-2">
+                    <label className="text-sm font-semibold text-foreground" htmlFor="email">
+                      Email
+                    </label>
+                    <div className="relative">
+                      <Mail className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" />
+                      <Input
+                        id="email"
+                        type="email"
+                        value={email}
+                        onChange={(event) => setEmail(event.target.value)}
+                        autoComplete="email"
+                        placeholder="seu@email.com"
+                        className="h-12 rounded-xl border-2 border-border pl-12"
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <label className="text-sm font-semibold text-foreground" htmlFor="password">
+                      Senha
+                    </label>
+                    <div className="relative">
+                      <Lock className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" />
+                      <Input
+                        id="password"
+                        type="password"
+                        value={password}
+                        onChange={(event) => setPassword(event.target.value)}
+                        autoComplete="current-password"
+                        placeholder="••••••••"
+                        className="h-12 rounded-xl border-2 border-border pl-12"
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  {error ? (
+                    <p className="rounded-xl border border-loss/25 bg-loss/10 px-3 py-2 text-sm text-loss">
+                      {error}
+                    </p>
+                  ) : null}
+
+                  <Button
+                    type="submit"
+                    disabled={isDisabled}
+                    className="h-12 w-full rounded-xl text-base font-bold"
+                  >
+                    {isSubmitting ? "Entrando..." : "Entrar"}
+                  </Button>
+                </form>
+              </CardContent>
+            </Card>
+
+            <p className="mt-6 text-center text-sm text-muted-foreground">
+              <Link className="transition-colors hover:text-foreground" href="/">
+                ← Voltar para o site
+              </Link>
+            </p>
+          </div>
+        </section>
+      </div>
     </main>
   );
 }

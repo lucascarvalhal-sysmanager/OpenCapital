@@ -6,9 +6,30 @@ type ApiOptions = {
   headers?: Record<string, string>;
 };
 
-export async function apiRequest<T>(path: string, options: ApiOptions = {}): Promise<T> {
+function readCookie(name: string): string | null {
+  if (typeof document === "undefined") {
+    return null;
+  }
+  const cookies = document.cookie ? document.cookie.split("; ") : [];
+  for (const entry of cookies) {
+    const [key, ...rest] = entry.split("=");
+    if (key === name) {
+      return decodeURIComponent(rest.join("="));
+    }
+  }
+  return null;
+}
+
+async function resolveAuthToken(): Promise<string | null> {
   const currentUser = auth?.currentUser;
-  const token = currentUser ? await currentUser.getIdToken() : null;
+  if (currentUser) {
+    return currentUser.getIdToken();
+  }
+  return readCookie("auth_token");
+}
+
+export async function apiRequest<T>(path: string, options: ApiOptions = {}): Promise<T> {
+  const token = await resolveAuthToken();
   const baseUrl = process.env.NEXT_PUBLIC_API_URL;
 
   if (!baseUrl) {

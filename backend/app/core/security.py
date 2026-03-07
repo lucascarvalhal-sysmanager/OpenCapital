@@ -41,8 +41,8 @@ def verify_access_token(token: str) -> UserContext:
         raise AppException(code="UNAUTHORIZED", detail="Token verification failed", status_code=401) from None
 
     uid = claims.get("uid") or claims.get("user_id")
-    role = claims.get("role")
-    if not uid or not role:
+    role = claims.get("role", "trader")
+    if not uid:
         raise AppException(code="UNAUTHORIZED", detail="Token missing required claims", status_code=401)
     if role not in ALLOWED_ROLES:
         raise AppException(code="FORBIDDEN", detail="Unsupported role", status_code=403)
@@ -56,6 +56,29 @@ def verify_access_token(token: str) -> UserContext:
         email=claims.get("email"),
         role=role,
         subscription=subscription,
+        must_change_password=bool(claims.get("must_change_password", False)),
+        claims=claims,
+    )
+
+
+def verify_identity_token(token: str) -> UserContext:
+    get_firebase_app()
+    try:
+        claims = auth.verify_id_token(token, check_revoked=True)
+    except (auth.InvalidIdTokenError, auth.RevokedIdTokenError):
+        raise AppException(code="UNAUTHORIZED", detail="Invalid or revoked token", status_code=401) from None
+    except Exception:
+        raise AppException(code="UNAUTHORIZED", detail="Token verification failed", status_code=401) from None
+
+    uid = claims.get("uid") or claims.get("user_id")
+    if not uid:
+        raise AppException(code="UNAUTHORIZED", detail="Token missing user identifier", status_code=401)
+
+    return UserContext(
+        uid=uid,
+        email=claims.get("email"),
+        role=claims.get("role", "trader"),
+        subscription=claims.get("subscription"),
         must_change_password=bool(claims.get("must_change_password", False)),
         claims=claims,
     )
