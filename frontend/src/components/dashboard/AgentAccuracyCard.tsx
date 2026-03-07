@@ -1,3 +1,5 @@
+import { Target } from "lucide-react";
+
 import { Button } from "../ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui/card";
 import { Skeleton } from "../ui/skeleton";
@@ -35,7 +37,10 @@ export function AgentAccuracyCard({ data, isLoading, error, onRetry }: AgentAccu
     return (
       <Card>
         <CardHeader>
-          <CardTitle>Acertividade dos Agentes</CardTitle>
+          <div className="flex items-center gap-2">
+            <Target className="size-4 text-primary" />
+            <CardTitle>Acertividade dos Agentes</CardTitle>
+          </div>
           <CardDescription>Falha ao carregar a acertividade.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -51,15 +56,20 @@ export function AgentAccuracyCard({ data, isLoading, error, onRetry }: AgentAccu
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Acertividade dos Agentes</CardTitle>
+        <div className="flex items-center gap-2">
+          <Target className="size-4 text-primary" />
+          <CardTitle>Acertividade dos Agentes</CardTitle>
+        </div>
         <CardDescription>Qualidade das recomendacoes finalizadas.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-2">
         {data?.accuracyAvailable ? (
           <>
-            <p className="text-2xl font-semibold">{formatPercent(data.accuracyRatePct ?? 0)}</p>
+            <p className="font-mono text-price-lg text-foreground">
+              {formatPercent(data.accuracyRatePct ?? 0)}
+            </p>
             <p className="text-sm text-muted-foreground">
-              Base de {data.accuracySampleSize} recomendacoes com resultado.
+              Base de <span className="font-mono">{data.accuracySampleSize}</span> recomendacoes com resultado.
             </p>
           </>
         ) : (
@@ -72,7 +82,9 @@ export function AgentAccuracyCard({ data, isLoading, error, onRetry }: AgentAccu
               Como calculamos
             </TooltipTrigger>
             <TooltipContent>
-              {data?.accuracyFormulaHint ?? "acertos / recomendacoes_com_resultado * 100"}
+              <span className="font-mono text-xs">
+                {data?.accuracyFormulaHint ?? "acertos / recomendacoes_com_resultado * 100"}
+              </span>
             </TooltipContent>
           </Tooltip>
         </TooltipProvider>

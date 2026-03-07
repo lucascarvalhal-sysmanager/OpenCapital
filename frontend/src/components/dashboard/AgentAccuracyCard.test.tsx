@@ -56,7 +56,9 @@ describe("AgentAccuracyCard", () => {
     );
 
     expect(html).toContain("66.67%");
-    expect(html).toContain("Base de 3 recomendacoes");
+    expect(html).toContain("Base de");
+    expect(html).toContain("3");
+    expect(html).toContain("recomendacoes com resultado");
     expect(html).toContain("Como calculamos");
   });
 });

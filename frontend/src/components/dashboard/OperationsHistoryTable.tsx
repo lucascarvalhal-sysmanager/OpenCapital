@@ -1,3 +1,5 @@
+import { History } from "lucide-react";
+
 import { Button } from "../ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui/card";
 import { Input } from "../ui/input";
@@ -81,7 +83,10 @@ export function OperationsHistoryTable({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Historico de Operacoes</CardTitle>
+        <div className="flex items-center gap-2">
+          <History className="size-4 text-primary" />
+          <CardTitle>Historico de Operacoes</CardTitle>
+        </div>
         <CardDescription>Lista completa de trades com filtros e paginacao.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -92,7 +97,7 @@ export function OperationsHistoryTable({
             </label>
             <select
               id="history-period"
-              className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+              className="h-10 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-primary/50"
               value={filters.period}
               onChange={(event) =>
                 onFiltersChange({ period: event.target.value as DashboardHistoryFilters["period"] })
@@ -112,7 +117,7 @@ export function OperationsHistoryTable({
             </label>
             <select
               id="history-market"
-              className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+              className="h-10 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-primary/50"
               value={filters.market}
               onChange={(event) =>
                 onFiltersChange({ market: event.target.value as DashboardHistoryFilters["market"] })
@@ -144,29 +149,32 @@ export function OperationsHistoryTable({
             Sem operacoes neste periodo. Ajuste os filtros para visualizar outros resultados.
           </p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] text-left text-sm">
-              <thead className="border-b border-border text-muted-foreground">
+          <div className="overflow-x-auto rounded-lg border border-border">
+            <table className="w-full min-w-[760px] text-left text-data">
+              <thead className="border-b border-border bg-muted/30 text-caption uppercase tracking-wider text-muted-foreground">
                 <tr>
-                  <th className="py-2 pr-3">Data</th>
-                  <th className="py-2 pr-3">Ativo</th>
-                  <th className="py-2 pr-3">Mercado</th>
-                  <th className="py-2 pr-3">Entrada</th>
-                  <th className="py-2 pr-3">Saida</th>
-                  <th className="py-2 pr-3">Volume</th>
-                  <th className="py-2">P&amp;L</th>
+                  <th className="px-3 py-2.5">Data</th>
+                  <th className="px-3 py-2.5">Ativo</th>
+                  <th className="px-3 py-2.5">Mercado</th>
+                  <th className="px-3 py-2.5">Entrada</th>
+                  <th className="px-3 py-2.5">Saida</th>
+                  <th className="px-3 py-2.5">Volume</th>
+                  <th className="px-3 py-2.5">P&amp;L</th>
                 </tr>
               </thead>
               <tbody>
                 {data.items.map((item) => (
-                  <tr key={`${item.operationId}-${item.timestamp}`} className="border-b border-border/60">
-                    <td className="py-2 pr-3">{formatDateTime(item.timestamp)}</td>
-                    <td className="py-2 pr-3">{item.asset || "-"}</td>
-                    <td className="py-2 pr-3">{item.market.toUpperCase()}</td>
-                    <td className="py-2 pr-3">{formatCurrencyFromCents(item.entryPriceCents)}</td>
-                    <td className="py-2 pr-3">{formatCurrencyFromCents(item.exitPriceCents)}</td>
-                    <td className="py-2 pr-3">{item.volume}</td>
-                    <td className={cn("py-2 font-medium", item.pnlCents >= 0 ? "text-profit" : "text-loss")}>
+                  <tr
+                    key={`${item.operationId}-${item.timestamp}`}
+                    className="border-b border-border/40 transition-colors hover:bg-muted/20"
+                  >
+                    <td className="px-3 py-2.5 font-mono text-muted-foreground">{formatDateTime(item.timestamp)}</td>
+                    <td className="px-3 py-2.5 font-semibold">{item.asset || "-"}</td>
+                    <td className="px-3 py-2.5 text-muted-foreground">{item.market.toUpperCase()}</td>
+                    <td className="px-3 py-2.5 font-mono">{formatCurrencyFromCents(item.entryPriceCents)}</td>
+                    <td className="px-3 py-2.5 font-mono">{formatCurrencyFromCents(item.exitPriceCents)}</td>
+                    <td className="px-3 py-2.5 font-mono">{item.volume}</td>
+                    <td className={cn("px-3 py-2.5 font-mono font-semibold", item.pnlCents >= 0 ? "text-profit" : "text-loss")}>
                       {formatCurrencyFromCents(item.pnlCents)}
                     </td>
                   </tr>
@@ -178,7 +186,9 @@ export function OperationsHistoryTable({
 
         <div className="flex items-center justify-between gap-3">
           <p className="text-caption text-muted-foreground">
-            Pagina {pagination.page} de {pagination.totalPages} • {pagination.total} registros
+            Pagina <span className="font-mono">{pagination.page}</span> de{" "}
+            <span className="font-mono">{pagination.totalPages}</span> &bull;{" "}
+            <span className="font-mono">{pagination.total}</span> registros
           </p>
           <div className="flex items-center gap-2">
             <Button variant="outline" size="sm" disabled={!canPrev} onClick={() => onPageChange(currentPage - 1)}>

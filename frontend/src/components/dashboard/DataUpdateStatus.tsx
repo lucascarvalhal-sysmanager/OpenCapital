@@ -1,3 +1,5 @@
+import { Activity } from "lucide-react";
+
 import { Badge } from "../ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui/card";
 import { Skeleton } from "../ui/skeleton";
@@ -41,7 +43,10 @@ export function DataUpdateStatus({
     return (
       <Card>
         <CardHeader>
-          <CardTitle>Status de Atualizacao</CardTitle>
+          <div className="flex items-center gap-2">
+            <Activity className="size-4 text-primary" />
+            <CardTitle>Status de Atualizacao</CardTitle>
+          </div>
           <CardDescription>Falha ao carregar o status.</CardDescription>
         </CardHeader>
         <CardContent>
@@ -54,13 +59,21 @@ export function DataUpdateStatus({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Status de Atualizacao</CardTitle>
+        <div className="flex items-center gap-2">
+          <span
+            className={cn(
+              "inline-block size-2 rounded-full",
+              staleData ? "bg-caution" : "bg-profit animate-pulse-green"
+            )}
+          />
+          <CardTitle>Status de Atualizacao</CardTitle>
+        </div>
         <CardDescription>Acompanhe quando os dados operacionais foram atualizados.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-2">
         {lastDataUpdateAt ? (
           <p className="text-sm text-muted-foreground">
-            Ultima atualizacao: {formatDateTime(lastDataUpdateAt)}
+            Ultima atualizacao: <span className="font-mono">{formatDateTime(lastDataUpdateAt)}</span>
           </p>
         ) : (
           <p className="text-sm text-muted-foreground">Sem atualizacao registrada</p>

@@ -65,17 +65,19 @@ export default function LoginPage() {
           <div className="absolute left-1/2 top-1/2 size-[34rem] -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/10 blur-3xl" />
 
           <div className="relative z-10 flex w-full flex-col items-center justify-center px-12 text-center">
-            <OpenCapitalLogo
-              className="inline-flex items-center gap-3"
-              textClassName="text-4xl font-semibold tracking-tight text-white"
-              markClassName="size-9 text-white"
-            />
-            <h1 className="mt-8 max-w-lg text-4xl font-bold text-white">Bem-vindo de volta</h1>
-            <p className="mt-4 max-w-md text-lg text-white/80">
-              Continue acompanhando performance, operações e evolução da sua carteira.
-            </p>
+            <div className="animate-capital-reveal">
+              <OpenCapitalLogo
+                className="inline-flex items-center gap-3"
+                textClassName="text-4xl font-semibold tracking-tight text-white"
+                markClassName="size-9 text-white"
+              />
+              <h1 className="mt-8 max-w-lg text-4xl font-bold text-white">Bem-vindo de volta</h1>
+              <p className="mt-4 max-w-md text-lg text-white/80">
+                Continue acompanhando performance, operacoes e evolucao da sua carteira.
+              </p>
+            </div>
 
-            <div className="mt-16 grid grid-cols-3 gap-8 text-center">
+            <div className="stagger-children mt-16 grid grid-cols-3 gap-8 text-center">
               <div>
                 <p className="font-mono text-3xl font-bold text-white">99.9%</p>
                 <p className="text-sm text-white/70">Uptime</p>
@@ -93,9 +95,12 @@ export default function LoginPage() {
         </section>
 
         <section className="flex w-full items-center justify-center px-6 py-8 lg:w-1/2 lg:px-10">
-          <div className="w-full max-w-md">
+          <div className="w-full max-w-md animate-capital-reveal">
             <div className="mb-8 flex justify-center lg:hidden">
-              <OpenCapitalLogo />
+              <OpenCapitalLogo
+                className="inline-flex items-center gap-2"
+                markClassName="size-6 text-signal-green"
+              />
             </div>
 
             <Card className="rounded-3xl border border-border bg-card p-1 shadow-xl">

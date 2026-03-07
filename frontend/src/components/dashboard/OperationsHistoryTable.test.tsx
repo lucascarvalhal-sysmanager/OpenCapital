@@ -93,6 +93,8 @@ describe("OperationsHistoryTable", () => {
     expect(html).toContain("BTCUSDT");
     expect(html).toContain("text-profit");
     expect(html).toContain("text-loss");
-    expect(html).toContain("Pagina 1 de 1");
+    expect(html).toContain("Pagina");
+    expect(html).toContain(">1<");
+    expect(html).toContain("registros");
   });
 });

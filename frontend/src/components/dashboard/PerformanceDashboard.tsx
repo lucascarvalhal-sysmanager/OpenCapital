@@ -1,3 +1,5 @@
+import { TrendingUp } from "lucide-react";
+
 import { Button } from "../ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui/card";
 import { Skeleton } from "../ui/skeleton";
@@ -142,7 +144,10 @@ export function PerformanceDashboard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Performance da Carteira vs CDI</CardTitle>
+        <div className="flex items-center gap-2">
+          <TrendingUp className="size-4 text-primary" />
+          <CardTitle>Performance da Carteira vs CDI</CardTitle>
+        </div>
         <CardDescription>
           Evolucao de rentabilidade para o periodo selecionado. Atualizado em tempo real.
         </CardDescription>
@@ -164,11 +169,11 @@ export function PerformanceDashboard({
           ) : null}
         </div>
 
-        <div className="grid gap-3 md:grid-cols-3">
+        <div className="stagger-children grid gap-3 md:grid-cols-3">
           <Card size="sm">
             <CardHeader>
               <CardDescription>Rentabilidade total</CardDescription>
-              <CardTitle className={cn(data.kpis.totalReturnPct >= 0 ? "text-profit" : "text-loss")}>
+              <CardTitle className={cn("font-mono", data.kpis.totalReturnPct >= 0 ? "text-profit" : "text-loss")}>
                 {formatPercent(data.kpis.totalReturnPct)}
               </CardTitle>
             </CardHeader>
@@ -177,19 +182,19 @@ export function PerformanceDashboard({
           <Card size="sm">
             <CardHeader>
               <CardDescription>Rentabilidade vs CDI</CardDescription>
-              <CardTitle>{formatMultiple(data.kpis.vsCdiMultiple)}</CardTitle>
+              <CardTitle className="font-mono">{formatMultiple(data.kpis.vsCdiMultiple)}</CardTitle>
             </CardHeader>
           </Card>
 
           <Card size="sm">
             <CardHeader>
               <CardDescription>Saldo atual</CardDescription>
-              <CardTitle>{formatCurrencyFromCents(data.kpis.currentBalanceCents)}</CardTitle>
+              <CardTitle className="font-mono">{formatCurrencyFromCents(data.kpis.currentBalanceCents)}</CardTitle>
             </CardHeader>
           </Card>
         </div>
 
-        <div className="rounded-lg border border-border p-2">
+        <div className="rounded-lg border border-border bg-card p-2">
           <svg
             aria-label="Grafico de linha de performance da carteira e CDI"
             viewBox={`0 0 ${width} ${height}`}
