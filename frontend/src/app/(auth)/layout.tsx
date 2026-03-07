@@ -23,7 +23,7 @@ async function fetchOnboardingStatus(authToken: string): Promise<OnboardingStatu
   });
 
   if (response.status === 401) {
-    redirect("/login");
+    redirect("/api/auth/logout");
   }
 
   if (!response.ok) {

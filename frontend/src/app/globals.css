@@ -1,14 +1,277 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
 
 :root {
   color-scheme: light;
+
+  /* === OpenCapital Brand Tokens (hex — referencia direta) === */
+
+  /* Cores primarias */
+  --color-capital-black: #0A0A0A;
+  --color-signal-green: #1C7C54;
+  --color-capital-white: #F5F5F0;
+  --color-graphite: #1A1A1A;
+  --color-oc-slate: #2A2A2A;
+  --color-emerald-deep: #145A3D;
+  --color-mint-glow: #2A9D6E;
+
+  /* Neutrals */
+  --color-iron: #404040;
+  --color-steel: #6B7280;
+  --color-silver: #9CA3AF;
+  --color-smoke: #D1D5DB;
+  --color-cloud: #E5E7EB;
+  --color-mist: #F3F4F6;
+
+  /* Semanticas */
+  --color-profit: #22C55E;
+  --color-loss: #EF4444;
+  --color-caution: #F59E0B;
+  --color-info: #3B82F6;
+
+  /* Surfaces (light theme) */
+  --bg-primary: #F5F5F0;
+  --bg-secondary: #FFFFFF;
+  --bg-tertiary: #F3F4F6;
+
+  /* Text (light theme) */
+  --text-primary: #0A0A0A;
+  --text-secondary: #6B7280;
+  --text-tertiary: #9CA3AF;
+
+  /* Borders (light theme) */
+  --border-default: rgba(0,0,0,0.08);
+  --border-hover: rgba(0,0,0,0.15);
+  --border-active: rgba(28,124,84,0.3);
+
+  /* Gradientes (consumidos via var() — sem @theme mapping) */
+  --gradient-capital: linear-gradient(135deg, #145A3D 0%, #1C7C54 50%, #2A9D6E 100%);
+  --gradient-signal: linear-gradient(135deg, #1C7C54 0%, #2A9D6E 100%);
+  --gradient-depth: linear-gradient(180deg, #0A0A0A 0%, #1A1A1A 100%);
+  --gradient-text: linear-gradient(90deg, #1C7C54 0%, #2A9D6E 100%);
+  --gradient-surface: linear-gradient(180deg, rgba(28,124,84,0.05) 0%, transparent 100%);
+
+  /* Transicoes (consumidas via var() — sem @theme mapping) */
+  --transition-fast: 150ms ease;
+  --transition-base: 250ms ease;
+  --transition-slow: 400ms ease;
+
+  /* Z-index (consumidos via var() — sem @theme mapping) */
+  --z-base: 0;
+  --z-dropdown: 100;
+  --z-sticky: 200;
+  --z-overlay: 300;
+  --z-modal: 400;
+  --z-popover: 500;
+  --z-tooltip: 600;
+
+  /* === shadcn/ui Required Tokens (light theme) === */
+  --radius: 0.5rem;
+  --background: #F5F5F0;
+  --foreground: #0A0A0A;
+  --card: #FFFFFF;
+  --card-foreground: #0A0A0A;
+  --popover: #FFFFFF;
+  --popover-foreground: #0A0A0A;
+  --primary: #1C7C54;
+  --primary-foreground: #F5F5F0;
+  --secondary: #F3F4F6;
+  --secondary-foreground: #0A0A0A;
+  --muted: #F3F4F6;
+  --muted-foreground: #6B7280;
+  --accent: #F3F4F6;
+  --accent-foreground: #0A0A0A;
+  --destructive: #EF4444;
+  --destructive-foreground: #F5F5F0;
+  --border: rgba(0,0,0,0.08);
+  --input: rgba(0,0,0,0.08);
+  --ring: #1C7C54;
+  --chart-1: #1C7C54;
+  --chart-2: #2A9D6E;
+  --chart-3: #145A3D;
+  --chart-4: #22C55E;
+  --chart-5: #3B82F6;
+  --sidebar: #FFFFFF;
+  --sidebar-foreground: #0A0A0A;
+  --sidebar-primary: #1C7C54;
+  --sidebar-primary-foreground: #F5F5F0;
+  --sidebar-accent: #F3F4F6;
+  --sidebar-accent-foreground: #0A0A0A;
+  --sidebar-border: rgba(0,0,0,0.08);
+  --sidebar-ring: #1C7C54;
 }
 
-* {
-  box-sizing: border-box;
+.dark {
+  --background: #0A0A0A;
+  --foreground: #F5F5F0;
+  --card: #1A1A1A;
+  --card-foreground: #F5F5F0;
+  --popover: #1A1A1A;
+  --popover-foreground: #F5F5F0;
+  --primary: #1C7C54;
+  --primary-foreground: #F5F5F0;
+  --secondary: #2A2A2A;
+  --secondary-foreground: #F5F5F0;
+  --muted: #2A2A2A;
+  --muted-foreground: #9CA3AF;
+  --accent: #2A2A2A;
+  --accent-foreground: #F5F5F0;
+  --destructive: #EF4444;
+  --destructive-foreground: #F5F5F0;
+  --border: rgba(255,255,255,0.06);
+  --input: rgba(255,255,255,0.06);
+  --ring: #1C7C54;
+  --chart-1: #1C7C54;
+  --chart-2: #2A9D6E;
+  --chart-3: #145A3D;
+  --chart-4: #22C55E;
+  --chart-5: #3B82F6;
+  --sidebar: #1A1A1A;
+  --sidebar-foreground: #F5F5F0;
+  --sidebar-primary: #1C7C54;
+  --sidebar-primary-foreground: #F5F5F0;
+  --sidebar-accent: #2A2A2A;
+  --sidebar-accent-foreground: #F5F5F0;
+  --sidebar-border: rgba(255,255,255,0.06);
+  --sidebar-ring: #1C7C54;
+}
+
+@theme inline {
+  /* Font families (resolved from next/font CSS variables) */
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+
+  /* Tipografia OpenCapital — namespace --text-* gera classes text-* */
+  --text-hero: 4rem;
+  --text-hero--line-height: 1.1;
+  --text-hero--font-weight: 700;
+  --text-display: 3rem;
+  --text-display--line-height: 1.15;
+  --text-display--font-weight: 700;
+  --text-h1: 2.25rem;
+  --text-h1--line-height: 1.2;
+  --text-h1--font-weight: 600;
+  --text-h2: 1.75rem;
+  --text-h2--line-height: 1.25;
+  --text-h2--font-weight: 600;
+  --text-h3: 1.5rem;
+  --text-h3--line-height: 1.3;
+  --text-h3--font-weight: 600;
+  --text-body-lg: 1.125rem;
+  --text-body-lg--line-height: 1.6;
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1.4;
+  --text-caption--font-weight: 500;
+  --text-overline: 0.6875rem;
+  --text-overline--line-height: 1.4;
+  --text-overline--font-weight: 700;
+  --text-price-lg: 2rem;
+  --text-price-lg--line-height: 1.2;
+  --text-price-lg--font-weight: 700;
+  --text-price: 1.25rem;
+  --text-price--line-height: 1.3;
+  --text-price--font-weight: 500;
+  --text-data: 0.875rem;
+  --text-data--line-height: 1.4;
+  --text-mono-sm: 0.75rem;
+  --text-mono-sm--line-height: 1.4;
+
+  /* Cores OpenCapital — namespace --color-* gera classes bg-*, text-*, border-* */
+  --color-capital-black: #0A0A0A;
+  --color-signal-green: #1C7C54;
+  --color-capital-white: #F5F5F0;
+  --color-graphite: #1A1A1A;
+  --color-oc-slate: #2A2A2A;
+  --color-emerald-deep: #145A3D;
+  --color-mint-glow: #2A9D6E;
+  --color-iron: #404040;
+  --color-steel: #6B7280;
+  --color-silver: #9CA3AF;
+  --color-smoke: #D1D5DB;
+  --color-cloud: #E5E7EB;
+  --color-mist: #F3F4F6;
+  --color-profit: #22C55E;
+  --color-loss: #EF4444;
+  --color-caution: #F59E0B;
+  --color-info: #3B82F6;
+  --color-bg-primary: #F5F5F0;
+  --color-bg-secondary: #FFFFFF;
+  --color-bg-tertiary: #F3F4F6;
+  --color-text-primary: #0A0A0A;
+  --color-text-secondary: #6B7280;
+  --color-text-tertiary: #9CA3AF;
+  --color-border-default: rgba(0,0,0,0.08);
+  --color-border-hover: rgba(0,0,0,0.15);
+  --color-border-active: rgba(28,124,84,0.3);
+
+  /* shadcn/ui color mappings */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  /* Sombras — namespace --shadow-* gera classes shadow-* */
+  --shadow-sm: 0 1px 2px rgba(0,0,0,0.05);
+  --shadow-md: 0 4px 6px rgba(0,0,0,0.07);
+  --shadow-lg: 0 10px 15px rgba(0,0,0,0.1);
+  --shadow-xl: 0 20px 25px rgba(0,0,0,0.15);
+  --shadow-glow: 0 0 20px rgba(28,124,84,0.15);
+  --shadow-glow-strong: 0 0 40px rgba(28,124,84,0.25);
+
+  /* Border radius */
+  --radius-sm: 0.25rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+  --radius-2xl: 1.5rem;
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
 }
 
 body {
-  margin: 0;
-  font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+  }
 }
