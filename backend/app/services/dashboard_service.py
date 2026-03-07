@@ -136,7 +136,10 @@ class DashboardService:
         pnl_raw = operation.get("pnl", operation.get("p_l", operation.get("pnl_cents")))
 
         return {
-            "operation_id": self._normalize_text(operation.get("operation_id")) or self._normalize_text(operation.get("id")),
+            "operation_id": (
+                self._normalize_text(operation.get("operation_id"))
+                or self._normalize_text(operation.get("id"))
+            ),
             "timestamp": parsed_ts.isoformat(),
             "asset": str(operation.get("asset") or operation.get("ativo") or "").strip().upper(),
             "market": self._normalize_text(operation.get("market") or operation.get("mercado")),

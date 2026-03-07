@@ -5,6 +5,7 @@ import structlog
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 
+
 def setup_logging(level: str = "INFO") -> None:
     processors = [
         structlog.processors.TimeStamper(fmt="iso"),
