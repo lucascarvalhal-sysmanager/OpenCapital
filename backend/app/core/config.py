@@ -9,6 +9,16 @@ class Settings(BaseSettings):
     app_name: str = "ai-finance-app-backend"
     log_level: str = "INFO"
     frontend_url: str = "http://localhost:3000"
+    firebase_project_id: str | None = None
+    firebase_storage_bucket: str | None = None
+    firebase_credentials_json: str | None = None
+    hotmart_webhook_secret: str | None = None
+    hotmart_hottok_secret: str | None = None
+    initial_credentials_email_provider: str = "stub"
+    initial_credentials_email_sender: str | None = None
+    rate_limit_window_seconds: int = 60
+    rate_limit_max_requests_ip: int = 3
+    rate_limit_max_requests_user: int = 3
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 

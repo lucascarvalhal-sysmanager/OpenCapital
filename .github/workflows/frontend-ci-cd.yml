@@ -6,7 +6,6 @@ on:
     paths:
       - 'frontend/**'
       - 'infra/cloud-run/frontend-service.yaml'
-      - 'infra/scripts/deploy-frontend.sh'
       - '.github/workflows/frontend-ci-cd.yml'
   pull_request:
     branches: [dev, main]
@@ -45,19 +44,25 @@ jobs:
       contents: read
       id-token: write
     env:
-      PROJECT_ID: ${{ vars.GCP_PROJECT_ID_DEV }}
-      REGION: ${{ vars.GCP_REGION_DEV }}
-      REPOSITORY: ${{ vars.GCP_ARTIFACT_REPOSITORY_DEV }}
+      PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+      REGION: ${{ vars.GCP_REGION }}
+      REPOSITORY: ${{ vars.GCP_ARTIFACT_REPOSITORY }}
       IMAGE_NAME: ${{ vars.GCP_FRONTEND_IMAGE_NAME }}
-      SERVICE: ${{ vars.GCP_CLOUD_RUN_FRONTEND_SERVICE_DEV }}
-      API_URL: ${{ vars.GCP_BACKEND_URL_DEV }}
+      SERVICE: ${{ vars.GCP_CLOUD_RUN_FRONTEND_SERVICE }}
+      API_URL: ${{ vars.GCP_BACKEND_URL }}
       RUNTIME_SA: ${{ vars.GCP_CLOUD_RUN_FRONTEND_RUNTIME_SA }}
+      NEXT_PUBLIC_FIREBASE_API_KEY: ${{ vars.NEXT_PUBLIC_FIREBASE_API_KEY }}
+      NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: ${{ vars.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN }}
+      NEXT_PUBLIC_FIREBASE_PROJECT_ID: ${{ vars.NEXT_PUBLIC_FIREBASE_PROJECT_ID }}
+      NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: ${{ vars.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET }}
+      NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: ${{ vars.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID }}
+      NEXT_PUBLIC_FIREBASE_APP_ID: ${{ vars.NEXT_PUBLIC_FIREBASE_APP_ID }}
     steps:
       - uses: actions/checkout@v4
 
       - name: Validate required DEV variables
         run: |
-          for key in PROJECT_ID REGION REPOSITORY IMAGE_NAME SERVICE API_URL RUNTIME_SA; do
+          for key in PROJECT_ID REGION REPOSITORY IMAGE_NAME SERVICE API_URL RUNTIME_SA NEXT_PUBLIC_FIREBASE_API_KEY NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN NEXT_PUBLIC_FIREBASE_PROJECT_ID NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID NEXT_PUBLIC_FIREBASE_APP_ID; do
             if [ -z "${!key}" ]; then
               echo "Missing required GitHub variable for DEV: $key"
               exit 1
@@ -90,6 +95,12 @@ jobs:
           IMAGE_URI="${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPOSITORY}/${IMAGE_NAME}:${GITHUB_SHA}"
           docker build \
             --build-arg NEXT_PUBLIC_API_URL="${API_URL}" \
+            --build-arg NEXT_PUBLIC_FIREBASE_API_KEY="${NEXT_PUBLIC_FIREBASE_API_KEY}" \
+            --build-arg NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN="${NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN}" \
+            --build-arg NEXT_PUBLIC_FIREBASE_PROJECT_ID="${NEXT_PUBLIC_FIREBASE_PROJECT_ID}" \
+            --build-arg NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET="${NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET}" \
+            --build-arg NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID="${NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID}" \
+            --build-arg NEXT_PUBLIC_FIREBASE_APP_ID="${NEXT_PUBLIC_FIREBASE_APP_ID}" \
             -t "${IMAGE_URI}" \
             ./frontend
           docker push "${IMAGE_URI}"
@@ -108,7 +119,7 @@ jobs:
           flags: >-
             --allow-unauthenticated
             --service-account=${{ env.RUNTIME_SA }}
-            --set-env-vars=NEXT_PUBLIC_API_URL=${{ env.API_URL }},API_BASE_URL=${{ env.API_URL }}
+            --set-env-vars=NEXT_PUBLIC_API_URL=${{ env.API_URL }},API_BASE_URL=${{ env.API_URL }},NEXT_PUBLIC_FIREBASE_API_KEY=${{ env.NEXT_PUBLIC_FIREBASE_API_KEY }},NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=${{ env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN }},NEXT_PUBLIC_FIREBASE_PROJECT_ID=${{ env.NEXT_PUBLIC_FIREBASE_PROJECT_ID }},NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=${{ env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET }},NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=${{ env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID }},NEXT_PUBLIC_FIREBASE_APP_ID=${{ env.NEXT_PUBLIC_FIREBASE_APP_ID }}
 
       - name: Smoke check frontend
         run: |
@@ -123,28 +134,36 @@ jobs:
       contents: read
       id-token: write
     env:
-      PROJECT_ID: ${{ vars.GCP_PROJECT_ID_PRD }}
-      REGION: ${{ vars.GCP_REGION_PRD }}
-      REPOSITORY: ${{ vars.GCP_ARTIFACT_REPOSITORY_PRD }}
+      PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+      REGION: ${{ vars.GCP_REGION }}
+      REPOSITORY: ${{ vars.GCP_ARTIFACT_REPOSITORY }}
       IMAGE_NAME: ${{ vars.GCP_FRONTEND_IMAGE_NAME }}
-      SERVICE: ${{ vars.GCP_CLOUD_RUN_FRONTEND_SERVICE_PRD }}
-      API_URL: ${{ vars.GCP_BACKEND_URL_PRD }}
+      SERVICE: ${{ vars.GCP_CLOUD_RUN_FRONTEND_SERVICE }}
+      API_URL: ${{ vars.GCP_BACKEND_URL }}
       RUNTIME_SA: ${{ vars.GCP_CLOUD_RUN_FRONTEND_RUNTIME_SA }}
+      NEXT_PUBLIC_FIREBASE_API_KEY: ${{ vars.NEXT_PUBLIC_FIREBASE_API_KEY }}
+      NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: ${{ vars.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN }}
+      NEXT_PUBLIC_FIREBASE_PROJECT_ID: ${{ vars.NEXT_PUBLIC_FIREBASE_PROJECT_ID }}
+      NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: ${{ vars.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET }}
+      NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: ${{ vars.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID }}
+      NEXT_PUBLIC_FIREBASE_APP_ID: ${{ vars.NEXT_PUBLIC_FIREBASE_APP_ID }}
     steps:
       - uses: actions/checkout@v4
 
       - name: Validate required PRD variables
         run: |
-          for key in PROJECT_ID REGION REPOSITORY IMAGE_NAME SERVICE API_URL RUNTIME_SA; do
+          for key in PROJECT_ID REGION REPOSITORY IMAGE_NAME SERVICE API_URL RUNTIME_SA NEXT_PUBLIC_FIREBASE_API_KEY NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN NEXT_PUBLIC_FIREBASE_PROJECT_ID NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID NEXT_PUBLIC_FIREBASE_APP_ID; do
             if [ -z "${!key}" ]; then
               echo "Missing required GitHub variable for PRD: $key"
               exit 1
             fi
           done
-          if [ "${API_URL}" = "TBD" ]; then
-            echo "Invalid PRD API_URL: ${API_URL}"
-            exit 1
-          fi
+          case "${API_URL}" in
+            TBD|http://localhost:8000|http://127.0.0.1:8000)
+              echo "Invalid PRD API_URL: ${API_URL}"
+              exit 1
+              ;;
+          esac
 
       - id: auth
         name: Authenticate to Google Cloud
@@ -166,6 +185,12 @@ jobs:
           IMAGE_URI="${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPOSITORY}/${IMAGE_NAME}:${GITHUB_SHA}"
           docker build \
             --build-arg NEXT_PUBLIC_API_URL="${API_URL}" \
+            --build-arg NEXT_PUBLIC_FIREBASE_API_KEY="${NEXT_PUBLIC_FIREBASE_API_KEY}" \
+            --build-arg NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN="${NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN}" \
+            --build-arg NEXT_PUBLIC_FIREBASE_PROJECT_ID="${NEXT_PUBLIC_FIREBASE_PROJECT_ID}" \
+            --build-arg NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET="${NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET}" \
+            --build-arg NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID="${NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID}" \
+            --build-arg NEXT_PUBLIC_FIREBASE_APP_ID="${NEXT_PUBLIC_FIREBASE_APP_ID}" \
             -t "${IMAGE_URI}" \
             ./frontend
           docker push "${IMAGE_URI}"
@@ -184,7 +209,7 @@ jobs:
           flags: >-
             --allow-unauthenticated
             --service-account=${{ env.RUNTIME_SA }}
-            --set-env-vars=NEXT_PUBLIC_API_URL=${{ env.API_URL }},API_BASE_URL=${{ env.API_URL }}
+            --set-env-vars=NEXT_PUBLIC_API_URL=${{ env.API_URL }},API_BASE_URL=${{ env.API_URL }},NEXT_PUBLIC_FIREBASE_API_KEY=${{ env.NEXT_PUBLIC_FIREBASE_API_KEY }},NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=${{ env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN }},NEXT_PUBLIC_FIREBASE_PROJECT_ID=${{ env.NEXT_PUBLIC_FIREBASE_PROJECT_ID }},NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=${{ env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET }},NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=${{ env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID }},NEXT_PUBLIC_FIREBASE_APP_ID=${{ env.NEXT_PUBLIC_FIREBASE_APP_ID }}
 
       - name: Smoke check frontend
         run: |

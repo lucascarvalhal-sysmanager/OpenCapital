@@ -14,6 +14,7 @@ SENSITIVE_HEADERS = {
     "x-api-key",
     "x-auth-token",
     "x-amz-security-token",
+    "x-hotmart-hottok",
 }
 
 
