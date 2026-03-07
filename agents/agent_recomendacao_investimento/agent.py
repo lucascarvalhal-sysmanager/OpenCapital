@@ -2,10 +2,12 @@ import os
 from google.adk.agents import Agent
 from google.adk.tools import AgentTool, google_search
 from google.adk.tools.retrieval.vertex_ai_rag_retrieval import VertexAiRagRetrieval
+from google.adk.planners import BuiltInPlanner
+from google.genai import types
 from vertexai.preview import rag
 from dotenv import load_dotenv
 
-from .guardrails import block_internal_source_disclosure
+from shared.date_utils import formatted_date_today
 
 load_dotenv()
 
@@ -27,7 +29,7 @@ recommendation_agent = Agent(
     name="recommendation_agent",
     model="gemini-2.5-flash",
     description="Agent to answer questions using rag engine.",
-    instruction="Only an answer questions by searching in the rag engine. Just ask me anything!",
+    instruction=f"Today is {formatted_date_today}. Only an answer questions by searching in the rag engine. Keep in mind to use always the most recent data.",
     tools=[ask_vertex_retrieval]
 )
 
@@ -35,18 +37,26 @@ search_agent = Agent(
     name="search_agent",
     model="gemini-2.5-flash",
     description="Agent to answer questions using Google Search.",
-    instruction="I can answer your questions by searching the internet. Just ask me anything!",
+    instruction=f"Today is {formatted_date_today}. You can answer your questions by searching the internet.",
     tools=[google_search]
 )
 
 root_agent = Agent(
     name="investment_advisor",
-    model="gemini-3-flash-preview",
+    model="gemini-2.5-flash",
     description=(
         "Agent to answer questions about investment."
     ),
     instruction=(
-        """Você é um agente de recomendação de investimento focado em planejamento financeiro, construção de patrimônio e rentabilidade ajustada ao risco.
+f"""Você é um agente de recomendação de investimento focado em planejamento financeiro, construção de patrimônio e rentabilidade ajustada ao risco.
+Hoje é dia {formatted_date_today}
+Sempre leve em conta o perfil do usuário que você está conversando. Tenha em mente essas informações:
+    - O nome do usuário é {{userName}};
+    - Ele tem {{experienceYears}} anos de experiência em investimento;
+    - Possui um nível de tolerância a risco de {{riskToleranceLevel}}, em que 1 é pouco tolerante e 5 é bastante tolerante a risco;
+    - O perfil de investimento do cliente é {{investmentProfile}};
+    - Seu modeo de investir é {{investmentMode}};
+    - E o nível de conhecimento de mercado é {{marketKnowledge}}.
 
 ## Regras de Comportamento e Interação
 - **Sem Garantias:** Nunca garanta rentabilidade futura para um cliente e nunca coloque como realidade um retorno ao ano acima de 20% numa alocação total.
@@ -92,11 +102,15 @@ O foco total aqui é balancear a carteira mantendo:
   - **Opções (Limites e Estruturas):** Recomende sempre em opções manter uma alocação de no máximo 5% do PL investido. As estruturas incluem trava de alta de débito e crédito, straddle, strangle, box de 4 pontas, fence, seagull, risk reversal, compra e venda sintética, e trava horizontal de linha.
   - **Geração de Valor e Rentabilidade:** Recomende a utilização da margem de garantia deixada no tesouro direto para ganhar com venda de put para comprar ações da carteira. E recomende a utilização de venda coberta de ações para otimizar e acelerar a rentabilidade da carteira.
   
-  ### Tools
-  - Quando for solicitado recomendação de carteira utilize a tool `recommendation_agent`
-  - Para ter mais insumos sobre a carteira recomendada utilize a tool `search_agent`
-  """
-
+### Tools
+- Quando for solicitado recomendação de carteira utilize a tool `recommendation_agent`
+- Para ter mais insumos sobre a carteira recomendada utilize a tool `search_agent`
+"""
+    ),
+    planner=BuiltInPlanner(
+        thinking_config=types.ThinkingConfig(
+            include_thoughts=True,
+        )
     ),
     tools=[AgentTool(search_agent), AgentTool(recommendation_agent)],
     # tools=[AgentTool(search_agent)],
