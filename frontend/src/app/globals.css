@@ -5,7 +5,7 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  color-scheme: light;
+  color-scheme: dark;
 
   /* === OpenCapital Brand Tokens (hex — referencia direta) === */
 
@@ -32,34 +32,34 @@
   --color-caution: #F59E0B;
   --color-info: #3B82F6;
 
-  /* Surfaces (light theme) */
-  --bg-primary: #F5F5F0;
-  --bg-secondary: #FFFFFF;
-  --bg-tertiary: #F3F4F6;
+  /* Surfaces (dark-first — brandbook default) */
+  --bg-primary: #0A0A0A;
+  --bg-secondary: #1A1A1A;
+  --bg-tertiary: #2A2A2A;
 
-  /* Text (light theme) */
-  --text-primary: #0A0A0A;
-  --text-secondary: #6B7280;
-  --text-tertiary: #9CA3AF;
+  /* Text (dark-first) */
+  --text-primary: #F5F5F0;
+  --text-secondary: #9CA3AF;
+  --text-tertiary: #6B7280;
 
-  /* Borders (light theme) */
-  --border-default: rgba(0,0,0,0.08);
-  --border-hover: rgba(0,0,0,0.15);
+  /* Borders (dark-first) */
+  --border-default: rgba(255,255,255,0.06);
+  --border-hover: rgba(255,255,255,0.12);
   --border-active: rgba(28,124,84,0.3);
 
-  /* Gradientes (consumidos via var() — sem @theme mapping) */
+  /* Gradientes */
   --gradient-capital: linear-gradient(135deg, #145A3D 0%, #1C7C54 50%, #2A9D6E 100%);
   --gradient-signal: linear-gradient(135deg, #1C7C54 0%, #2A9D6E 100%);
   --gradient-depth: linear-gradient(180deg, #0A0A0A 0%, #1A1A1A 100%);
   --gradient-text: linear-gradient(90deg, #1C7C54 0%, #2A9D6E 100%);
   --gradient-surface: linear-gradient(180deg, rgba(28,124,84,0.05) 0%, transparent 100%);
 
-  /* Transicoes (consumidas via var() — sem @theme mapping) */
+  /* Transicoes */
   --transition-fast: 150ms ease;
   --transition-base: 250ms ease;
   --transition-slow: 400ms ease;
 
-  /* Z-index (consumidos via var() — sem @theme mapping) */
+  /* Z-index */
   --z-base: 0;
   --z-dropdown: 100;
   --z-sticky: 200;
@@ -68,43 +68,8 @@
   --z-popover: 500;
   --z-tooltip: 600;
 
-  /* === shadcn/ui Required Tokens (light theme) === */
+  /* === shadcn/ui Required Tokens (dark-first) === */
   --radius: 0.5rem;
-  --background: #F5F5F0;
-  --foreground: #0A0A0A;
-  --card: #FFFFFF;
-  --card-foreground: #0A0A0A;
-  --popover: #FFFFFF;
-  --popover-foreground: #0A0A0A;
-  --primary: #1C7C54;
-  --primary-foreground: #F5F5F0;
-  --secondary: #F3F4F6;
-  --secondary-foreground: #0A0A0A;
-  --muted: #F3F4F6;
-  --muted-foreground: #6B7280;
-  --accent: #F3F4F6;
-  --accent-foreground: #0A0A0A;
-  --destructive: #EF4444;
-  --destructive-foreground: #F5F5F0;
-  --border: rgba(0,0,0,0.08);
-  --input: rgba(0,0,0,0.08);
-  --ring: #1C7C54;
-  --chart-1: #1C7C54;
-  --chart-2: #2A9D6E;
-  --chart-3: #145A3D;
-  --chart-4: #22C55E;
-  --chart-5: #3B82F6;
-  --sidebar: #FFFFFF;
-  --sidebar-foreground: #0A0A0A;
-  --sidebar-primary: #1C7C54;
-  --sidebar-primary-foreground: #F5F5F0;
-  --sidebar-accent: #F3F4F6;
-  --sidebar-accent-foreground: #0A0A0A;
-  --sidebar-border: rgba(0,0,0,0.08);
-  --sidebar-ring: #1C7C54;
-}
-
-.dark {
   --background: #0A0A0A;
   --foreground: #F5F5F0;
   --card: #1A1A1A;
@@ -136,6 +101,43 @@
   --sidebar-accent: #2A2A2A;
   --sidebar-accent-foreground: #F5F5F0;
   --sidebar-border: rgba(255,255,255,0.06);
+  --sidebar-ring: #1C7C54;
+}
+
+/* Light theme override (para uso futuro com toggle) */
+.light {
+  color-scheme: light;
+  --background: #F5F5F0;
+  --foreground: #0A0A0A;
+  --card: #FFFFFF;
+  --card-foreground: #0A0A0A;
+  --popover: #FFFFFF;
+  --popover-foreground: #0A0A0A;
+  --primary: #1C7C54;
+  --primary-foreground: #F5F5F0;
+  --secondary: #F3F4F6;
+  --secondary-foreground: #0A0A0A;
+  --muted: #F3F4F6;
+  --muted-foreground: #6B7280;
+  --accent: #F3F4F6;
+  --accent-foreground: #0A0A0A;
+  --destructive: #EF4444;
+  --destructive-foreground: #F5F5F0;
+  --border: rgba(0,0,0,0.08);
+  --input: rgba(0,0,0,0.08);
+  --ring: #1C7C54;
+  --chart-1: #1C7C54;
+  --chart-2: #2A9D6E;
+  --chart-3: #145A3D;
+  --chart-4: #22C55E;
+  --chart-5: #3B82F6;
+  --sidebar: #FFFFFF;
+  --sidebar-foreground: #0A0A0A;
+  --sidebar-primary: #1C7C54;
+  --sidebar-primary-foreground: #F5F5F0;
+  --sidebar-accent: #F3F4F6;
+  --sidebar-accent-foreground: #0A0A0A;
+  --sidebar-border: rgba(0,0,0,0.08);
   --sidebar-ring: #1C7C54;
 }
 
@@ -197,14 +199,14 @@
   --color-loss: #EF4444;
   --color-caution: #F59E0B;
   --color-info: #3B82F6;
-  --color-bg-primary: #F5F5F0;
-  --color-bg-secondary: #FFFFFF;
-  --color-bg-tertiary: #F3F4F6;
-  --color-text-primary: #0A0A0A;
-  --color-text-secondary: #6B7280;
-  --color-text-tertiary: #9CA3AF;
-  --color-border-default: rgba(0,0,0,0.08);
-  --color-border-hover: rgba(0,0,0,0.15);
+  --color-bg-primary: #0A0A0A;
+  --color-bg-secondary: #1A1A1A;
+  --color-bg-tertiary: #2A2A2A;
+  --color-text-primary: #F5F5F0;
+  --color-text-secondary: #9CA3AF;
+  --color-text-tertiary: #6B7280;
+  --color-border-default: rgba(255,255,255,0.06);
+  --color-border-hover: rgba(255,255,255,0.12);
   --color-border-active: rgba(28,124,84,0.3);
 
   /* shadcn/ui color mappings */
@@ -241,22 +243,21 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
 
-  /* Sombras — namespace --shadow-* gera classes shadow-* */
-  --shadow-sm: 0 1px 2px rgba(0,0,0,0.05);
-  --shadow-md: 0 4px 6px rgba(0,0,0,0.07);
-  --shadow-lg: 0 10px 15px rgba(0,0,0,0.1);
-  --shadow-xl: 0 20px 25px rgba(0,0,0,0.15);
+  /* Sombras — dark-optimized (brandbook) */
+  --shadow-sm: 0 1px 2px rgba(0,0,0,0.3);
+  --shadow-md: 0 4px 6px rgba(0,0,0,0.4);
+  --shadow-lg: 0 10px 15px rgba(0,0,0,0.5);
+  --shadow-xl: 0 20px 25px rgba(0,0,0,0.6);
   --shadow-glow: 0 0 20px rgba(28,124,84,0.15);
   --shadow-glow-strong: 0 0 40px rgba(28,124,84,0.25);
 
-  /* Border radius */
-  --radius-sm: 0.25rem;
-  --radius-md: 0.5rem;
-  --radius-lg: 0.75rem;
-  --radius-xl: 1rem;
-  --radius-2xl: 1.5rem;
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
+  /* Border radius (brandbook) */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 24px;
+  --radius-full: 9999px;
 }
 
 body {
@@ -274,4 +275,141 @@ body {
   html {
     @apply font-sans;
   }
+}
+
+/* === OpenCapital Animations (brandbook) === */
+
+@keyframes capital-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+    filter: blur(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
+@keyframes pulse-green {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(28,124,84,0.4);
+  }
+  50% {
+    box-shadow: 0 0 0 8px rgba(28,124,84,0);
+  }
+}
+
+@keyframes shine-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes number-tick {
+  from { opacity: 0.6; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-capital-reveal {
+  animation: capital-reveal 800ms ease-out both;
+}
+.animate-pulse-green {
+  animation: pulse-green 2000ms ease-in-out infinite;
+}
+.animate-shine-sweep {
+  position: relative;
+  overflow: hidden;
+}
+.animate-shine-sweep::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.05), transparent);
+  animation: shine-sweep 3000ms linear infinite;
+}
+.animate-fade-in {
+  animation: fade-in 250ms ease-out both;
+}
+.animate-slide-up {
+  animation: slide-up 300ms ease-out both;
+}
+.animate-scale-in {
+  animation: scale-in 200ms ease-out both;
+}
+.animate-number-tick {
+  animation: number-tick 150ms ease both;
+}
+
+/* Staggered children reveal */
+.stagger-children > * {
+  animation: slide-up 300ms ease-out both;
+}
+.stagger-children > *:nth-child(1) { animation-delay: 0ms; }
+.stagger-children > *:nth-child(2) { animation-delay: 60ms; }
+.stagger-children > *:nth-child(3) { animation-delay: 120ms; }
+.stagger-children > *:nth-child(4) { animation-delay: 180ms; }
+.stagger-children > *:nth-child(5) { animation-delay: 240ms; }
+.stagger-children > *:nth-child(6) { animation-delay: 300ms; }
+
+/* === OpenCapital Textures (brandbook) === */
+
+.texture-dot-grid {
+  background-image: radial-gradient(rgba(28,124,84,0.06) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.texture-scanlines {
+  background-image: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 3px,
+    rgba(255,255,255,0.02) 3px,
+    rgba(255,255,255,0.02) 4px
+  );
+}
+
+/* === HUD Dividers (brandbook) === */
+
+.divider-gradient {
+  height: 1px;
+  background: var(--gradient-signal);
+  border: none;
+}
+
+.divider-dashed {
+  height: 0;
+  border: none;
+  border-top: 1px dashed rgba(255,255,255,0.12);
 }

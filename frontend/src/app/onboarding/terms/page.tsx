@@ -1,10 +1,14 @@
 "use client";
 
+import { ShieldCheck } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
 
-import { apiRequest } from "../../../lib/api-client";
-import { getPostConsentRedirectPath, isTermsSubmitDisabled } from "../../../lib/onboarding";
+import { OpenCapitalLogo } from "@/components/brand/open-capital-logo";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { apiRequest } from "@/lib/api-client";
+import { getPostConsentRedirectPath, isTermsSubmitDisabled } from "@/lib/onboarding";
 
 type TermsConsentResponse = {
   terms_accepted: boolean;
@@ -59,34 +63,74 @@ export default function TermsOnboardingPage() {
   }
 
   return (
-    <main style={{ maxWidth: 760, margin: "2rem auto", padding: "1rem", lineHeight: 1.5 }}>
-      <h1>Termos de Uso e Disclaimer de Risco</h1>
-      <p>
-        Este produto oferece conteudo educacional e suporte a decisao. Operacoes em renda variavel envolvem risco de
-        perda parcial ou total do capital.
-      </p>
-      <p>
-        Ao confirmar, voce declara que leu os termos de uso, compreendeu os riscos financeiros e concede consentimento
-        LGPD para tratamento dos dados estritamente necessarios a execucao do servico.
-      </p>
-
-      <form onSubmit={onSubmit} style={{ display: "grid", gap: "0.75rem", marginTop: "1.25rem" }}>
-        <label htmlFor="terms-accept" style={{ display: "flex", gap: "0.5rem", alignItems: "start" }}>
-          <input
-            id="terms-accept"
-            type="checkbox"
-            checked={accepted}
-            onChange={(event) => setAccepted(event.target.checked)}
+    <main className="flex min-h-screen items-center justify-center bg-background px-4 py-12">
+      <div className="w-full max-w-lg animate-capital-reveal">
+        <div className="mb-8 flex justify-center">
+          <OpenCapitalLogo
+            className="inline-flex items-center gap-2"
+            textClassName="text-lg font-semibold tracking-tight text-foreground"
+            markClassName="size-6 text-signal-green"
           />
-          <span>Li e aceito os Termos de Uso, Disclaimer de Risco e o consentimento LGPD.</span>
-        </label>
+        </div>
 
-        {error ? <p style={{ color: "crimson" }}>{error}</p> : null}
+        <Card className="border border-border">
+          <CardHeader className="space-y-2 text-center">
+            <div className="mx-auto flex size-12 items-center justify-center rounded-xl bg-primary/10">
+              <ShieldCheck className="size-6 text-primary" />
+            </div>
+            <CardTitle className="text-xl font-bold">Termos de Uso e Disclaimer de Risco</CardTitle>
+            <CardDescription>
+              Leia atentamente antes de prosseguir.
+            </CardDescription>
+          </CardHeader>
 
-        <button type="submit" disabled={isTermsSubmitDisabled(accepted, isSubmitting)}>
-          {isSubmitting ? "Confirmando..." : "Confirmar aceite"}
-        </button>
-      </form>
+          <CardContent>
+            <div className="mb-6 space-y-3 rounded-xl border border-border bg-muted/50 p-4 text-sm text-muted-foreground">
+              <p>
+                Este produto oferece conteudo educacional e suporte a decisao. Operacoes em renda variavel envolvem risco de
+                perda parcial ou total do capital.
+              </p>
+              <p>
+                Ao confirmar, voce declara que leu os termos de uso, compreendeu os riscos financeiros e concede consentimento
+                LGPD para tratamento dos dados estritamente necessarios a execucao do servico.
+              </p>
+            </div>
+
+            <form onSubmit={onSubmit} className="space-y-4">
+              <label
+                htmlFor="terms-accept"
+                className="flex cursor-pointer items-start gap-3 rounded-xl border border-border p-4 transition-colors hover:bg-muted/50"
+              >
+                <input
+                  id="terms-accept"
+                  type="checkbox"
+                  checked={accepted}
+                  onChange={(event) => setAccepted(event.target.checked)}
+                  className="mt-0.5 size-4 accent-primary"
+                />
+                <span className="text-sm text-foreground">
+                  Li e aceito os Termos de Uso, Disclaimer de Risco e o consentimento LGPD.
+                </span>
+              </label>
+
+              {error ? (
+                <p className="rounded-xl border border-loss/25 bg-loss/10 px-3 py-2 text-sm text-loss">
+                  {error}
+                </p>
+              ) : null}
+
+              <Button
+                type="submit"
+                disabled={isTermsSubmitDisabled(accepted, isSubmitting)}
+                className="w-full"
+                size="lg"
+              >
+                {isSubmitting ? "Confirmando..." : "Confirmar aceite"}
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      </div>
     </main>
   );
 }

@@ -51,7 +51,7 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="min-h-screen bg-mist">
+    <main className="min-h-screen bg-background">
       <div className="flex min-h-screen">
         <section className="relative hidden w-1/2 overflow-hidden lg:flex">
           <div
@@ -98,7 +98,7 @@ export default function LoginPage() {
               <OpenCapitalLogo />
             </div>
 
-            <Card className="rounded-3xl border border-border bg-white p-1 shadow-xl">
+            <Card className="rounded-3xl border border-border bg-card p-1 shadow-xl">
               <CardHeader className="space-y-2 px-7 pt-7">
                 <CardTitle className="text-3xl font-bold">Entrar</CardTitle>
                 <CardDescription>Acesse sua conta de trader</CardDescription>

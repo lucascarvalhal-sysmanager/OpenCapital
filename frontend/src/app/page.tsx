@@ -28,8 +28,8 @@ export default function HomePage() {
       <section className="space-y-4">
         <OpenCapitalLogo
           className="inline-flex items-center gap-3"
-          textClassName="text-hero text-capital-black"
-          markClassName="size-10 text-capital-black"
+          textClassName="text-hero text-foreground"
+          markClassName="size-10 text-foreground"
         />
         <p className="text-body-lg text-muted-foreground">
           The infrastructure for the new financial intelligence.
@@ -40,7 +40,7 @@ export default function HomePage() {
 
       {/* Tipografia */}
       <section className="space-y-6">
-        <h2 className="text-h2 text-capital-black">Tipografia</h2>
+        <h2 className="text-h2 text-foreground">Tipografia</h2>
         <div className="space-y-3">
           <p className="text-hero">text-hero — 4rem/1.1 Bold</p>
           <p className="text-display">text-display — 3rem/1.15 Bold</p>
@@ -53,7 +53,7 @@ export default function HomePage() {
           <p className="text-overline uppercase tracking-wider">text-overline — 0.6875rem/1.4 Bold</p>
         </div>
 
-        <h3 className="text-h3 text-capital-black mt-6">Tipografia Financeira (JetBrains Mono)</h3>
+        <h3 className="text-h3 text-foreground mt-6">Tipografia Financeira (JetBrains Mono)</h3>
         <div className="space-y-3 font-mono">
           <p className="text-price-lg">R$ 1.234.567,89 — text-price-lg</p>
           <p className="text-price">R$ 1.234,56 — text-price</p>
@@ -66,7 +66,7 @@ export default function HomePage() {
 
       {/* Paleta de Cores */}
       <section className="space-y-6">
-        <h2 className="text-h2 text-capital-black">Paleta de Cores</h2>
+        <h2 className="text-h2 text-foreground">Paleta de Cores</h2>
         <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-3">
           {colorSwatches.map((c) => (
             <div key={c.name} className="space-y-1 text-center">
@@ -82,7 +82,7 @@ export default function HomePage() {
 
       {/* Cores Semanticas */}
       <section className="space-y-6">
-        <h2 className="text-h2 text-capital-black">Cores Semanticas</h2>
+        <h2 className="text-h2 text-foreground">Cores Semanticas</h2>
         <div className="flex gap-4 flex-wrap">
           <span className="text-profit font-mono text-price">+12.5%</span>
           <span className="text-loss font-mono text-price">-8.3%</span>
@@ -95,7 +95,7 @@ export default function HomePage() {
 
       {/* Botoes */}
       <section className="space-y-6">
-        <h2 className="text-h2 text-capital-black">Botoes</h2>
+        <h2 className="text-h2 text-foreground">Botoes</h2>
         <div className="flex gap-4 flex-wrap items-center">
           <Button>Primary (Default)</Button>
           <Button variant="secondary">Secondary</Button>
@@ -111,7 +111,7 @@ export default function HomePage() {
 
       {/* Badges */}
       <section className="space-y-6">
-        <h2 className="text-h2 text-capital-black">Badges</h2>
+        <h2 className="text-h2 text-foreground">Badges</h2>
         <div className="flex gap-3 flex-wrap">
           <Badge>Default</Badge>
           <Badge variant="secondary">Secondary</Badge>
@@ -124,7 +124,7 @@ export default function HomePage() {
 
       {/* Cards + Glow */}
       <section className="space-y-6">
-        <h2 className="text-h2 text-capital-black">Cards & Glow</h2>
+        <h2 className="text-h2 text-foreground">Cards & Glow</h2>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <Card>
             <CardHeader>
@@ -159,18 +159,18 @@ export default function HomePage() {
 
       {/* Gradientes */}
       <section className="space-y-6">
-        <h2 className="text-h2 text-capital-black">Gradientes</h2>
+        <h2 className="text-h2 text-foreground">Gradientes</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="h-20 rounded-lg flex items-center justify-center text-capital-black font-medium" style={{ background: 'var(--gradient-capital)' }}>
+          <div className="h-20 rounded-lg flex items-center justify-center text-foreground font-medium" style={{ background: 'var(--gradient-capital)' }}>
             gradient-capital
           </div>
-          <div className="h-20 rounded-lg flex items-center justify-center text-capital-black font-medium" style={{ background: 'var(--gradient-signal)' }}>
+          <div className="h-20 rounded-lg flex items-center justify-center text-foreground font-medium" style={{ background: 'var(--gradient-signal)' }}>
             gradient-signal
           </div>
-          <div className="h-20 rounded-lg flex items-center justify-center text-capital-black font-medium border border-border-default" style={{ background: 'var(--gradient-depth)' }}>
+          <div className="h-20 rounded-lg flex items-center justify-center text-foreground font-medium border border-border-default" style={{ background: 'var(--gradient-depth)' }}>
             gradient-depth
           </div>
-          <div className="h-20 rounded-lg flex items-center justify-center text-capital-black font-medium border border-border-default" style={{ background: 'var(--gradient-surface)' }}>
+          <div className="h-20 rounded-lg flex items-center justify-center text-foreground font-medium border border-border-default" style={{ background: 'var(--gradient-surface)' }}>
             gradient-surface
           </div>
         </div>
@@ -180,7 +180,7 @@ export default function HomePage() {
 
       {/* Sombras */}
       <section className="space-y-6">
-        <h2 className="text-h2 text-capital-black">Sombras</h2>
+        <h2 className="text-h2 text-foreground">Sombras</h2>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
           <div className="bg-oc-slate p-4 rounded-lg shadow-sm text-center text-caption">shadow-sm</div>
           <div className="bg-oc-slate p-4 rounded-lg shadow-md text-center text-caption">shadow-md</div>
@@ -193,7 +193,7 @@ export default function HomePage() {
 
       {/* Opacity Test */}
       <section className="space-y-6">
-        <h2 className="text-h2 text-capital-black">Opacity Modifiers (oklch)</h2>
+        <h2 className="text-h2 text-foreground">Opacity Modifiers (oklch)</h2>
         <div className="flex gap-4 items-center">
           <div className="bg-primary w-16 h-16 rounded-lg" />
           <div className="bg-primary/75 w-16 h-16 rounded-lg" />

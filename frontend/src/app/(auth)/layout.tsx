@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
+import { AppHeader } from "@/components/app-header";
 import { GlobalDataUpdateStatus } from "@/components/dashboard/GlobalDataUpdateStatus";
 
 type OnboardingStatusResponse = {
@@ -55,9 +56,10 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
   }
 
   return (
-    <>
+    <div className="min-h-screen">
+      <AppHeader />
       <GlobalDataUpdateStatus />
       {children}
-    </>
+    </div>
   );
 }

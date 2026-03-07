@@ -27,7 +27,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="pt-BR" className={`${inter.variable} ${jetbrainsMono.variable}`}>
+    <html lang="pt-BR" className={`dark ${inter.variable} ${jetbrainsMono.variable}`}>
       <body className="antialiased">
         <AuthBootstrap />
         {children}
