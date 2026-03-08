@@ -877,7 +877,11 @@ class AgentService:
 
         normalized_session_id = str(session_id or "").strip()
         if not normalized_session_id:
-            raise AppException(code="AGENT_SESSION_NOT_FOUND", detail="Sessao do agente nao encontrada", status_code=404)
+            raise AppException(
+                code="AGENT_SESSION_NOT_FOUND",
+                detail="Sessao do agente nao encontrada",
+                status_code=404,
+            )
 
         agent = self._get_agent_config(agent_id)
         normalized_agent_id = str(agent.get("id") or agent_id).strip()
@@ -913,10 +917,8 @@ class AgentService:
 
             if isinstance(session, dict):
                 events = session.get("events", [])
-                state = session.get("state", {})
             else:
                 events = getattr(session, "events", []) or []
-                state = getattr(session, "state", {}) or {}
 
             serializable_events = self._to_json_safe(events) if events else []
         except Exception as exc:
@@ -1002,7 +1004,11 @@ class AgentService:
 
         normalized_session_id = str(session_id or "").strip()
         if not normalized_session_id:
-            raise AppException(code="AGENT_SESSION_NOT_FOUND", detail="Sessao do agente nao encontrada", status_code=404)
+            raise AppException(
+                code="AGENT_SESSION_NOT_FOUND",
+                detail="Sessao do agente nao encontrada",
+                status_code=404,
+            )
 
         agent = self._get_agent_config(agent_id)
         normalized_agent_id = str(agent.get("id") or agent_id).strip()

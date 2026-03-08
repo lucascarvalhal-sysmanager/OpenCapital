@@ -129,7 +129,12 @@ async def stream_agent(websocket: WebSocket, agent_id: str) -> None:
             payload = message.get("payload") if isinstance(message.get("payload"), dict) else {}
 
             if message_type == "ping":
-                await websocket.send_json({"type": "agent_thinking", "payload": {"agent_id": agent_id, "status": "alive"}})
+                await websocket.send_json(
+                    {
+                        "type": "agent_thinking",
+                        "payload": {"agent_id": agent_id, "status": "alive"},
+                    }
+                )
                 continue
 
             if message_type != "agent_request":

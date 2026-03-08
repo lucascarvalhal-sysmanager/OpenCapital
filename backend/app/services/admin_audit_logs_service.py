@@ -189,7 +189,11 @@ class AdminAuditLogsService:
             if normalized_action and mapped["action"] != normalized_action:
                 continue
 
-            timestamp_dt = self._parse_iso_datetime(mapped["timestamp"], field="timestamp") if mapped["timestamp"] else None
+            timestamp_dt = (
+                self._parse_iso_datetime(mapped["timestamp"], field="timestamp")
+                if mapped["timestamp"]
+                else None
+            )
             if from_dt and timestamp_dt and timestamp_dt < from_dt:
                 continue
             if to_dt and timestamp_dt and timestamp_dt > to_dt:

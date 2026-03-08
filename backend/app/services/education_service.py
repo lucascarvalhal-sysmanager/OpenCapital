@@ -6,8 +6,8 @@ from typing import Any
 import httpx
 from firebase_admin import firestore
 
-from app.core.exceptions import AppException
 from app.core.config import get_settings
+from app.core.exceptions import AppException
 from app.core.firebase import get_firebase_app
 
 LEVEL_ORDER = {
@@ -426,7 +426,11 @@ class EducationService:
 
     def create_admin_live_class(self, *, payload: dict[str, Any], user_uid: str) -> dict[str, Any]:
         title = self._require_non_empty(payload.get("title"), field="title", message="Titulo e obrigatorio")
-        professor = self._require_non_empty(payload.get("professor"), field="professor", message="Professor e obrigatorio")
+        professor = self._require_non_empty(
+            payload.get("professor"),
+            field="professor",
+            message="Professor e obrigatorio",
+        )
         category = self._require_non_empty(payload.get("category"), field="category", message="Categoria e obrigatoria")
         zoom_link = self._require_zoom_link(payload.get("zoom_link"))
         scheduled_at = self._require_datetime_iso(payload.get("scheduled_at"))
@@ -462,7 +466,11 @@ class EducationService:
         )
         current = snapshot.to_dict() or {}
         update_data = {
-            "title": self._require_non_empty(payload.get("title", current.get("title")), field="title", message="Titulo e obrigatorio"),
+            "title": self._require_non_empty(
+                payload.get("title", current.get("title")),
+                field="title",
+                message="Titulo e obrigatorio",
+            ),
             "professor": self._require_non_empty(
                 payload.get("professor", current.get("professor")),
                 field="professor",
@@ -475,7 +483,9 @@ class EducationService:
             ),
             "zoom_link": self._require_zoom_link(payload.get("zoom_link", current.get("zoom_link"))),
             "scheduled_at": self._require_datetime_iso(payload.get("scheduled_at", current.get("scheduled_at"))),
-            "duration_minutes": self._require_duration_minutes(payload.get("duration_minutes", current.get("duration_minutes"))),
+            "duration_minutes": self._require_duration_minutes(
+                payload.get("duration_minutes", current.get("duration_minutes"))
+            ),
             "trader_level": self._require_level(payload.get("trader_level", current.get("trader_level"))),
             "is_active": bool(payload.get("is_active", current.get("is_active", True))),
             "updated_at": self._now().isoformat(),
@@ -572,7 +582,11 @@ class EducationService:
         panda_data = self._validate_panda_video_id(panda_video_id)
 
         update_data = {
-            "title": self._require_non_empty(payload.get("title", current.get("title")), field="title", message="Titulo e obrigatorio"),
+            "title": self._require_non_empty(
+                payload.get("title", current.get("title")),
+                field="title",
+                message="Titulo e obrigatorio",
+            ),
             "description": self._require_non_empty(
                 payload.get("description", current.get("description")),
                 field="description",
@@ -672,7 +686,11 @@ class EducationService:
         current = snapshot.to_dict() or {}
 
         update_data = {
-            "title": self._require_non_empty(payload.get("title", current.get("title")), field="title", message="Titulo e obrigatorio"),
+            "title": self._require_non_empty(
+                payload.get("title", current.get("title")),
+                field="title",
+                message="Titulo e obrigatorio",
+            ),
             "description": self._require_non_empty(
                 payload.get("description", current.get("description")),
                 field="description",
