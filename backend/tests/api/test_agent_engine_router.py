@@ -67,7 +67,7 @@ class _DummyAgentService:
             "session_id": session_id,
         }
 
-    def create_or_update_session(
+    def create_session(
         self,
         *,
         agent_id: str,
@@ -75,16 +75,41 @@ class _DummyAgentService:
         user_role: str,
         subscription: str | None,
         state_overrides: dict | None = None,
+        conversation_purpose: str | None = None,
     ):
         return {
-            "session_id": f"{caller_uid}__{agent_id}",
+            "session_id": f"{caller_uid}__{agent_id}__abc123",
             "agent_id": agent_id,
             "user_id": caller_uid,
+            "name": f"Sentido da conversa: {conversation_purpose or 'Sentido da conversa'}",
+            "conversation_purpose": conversation_purpose or "Sentido da conversa",
             "state": state_overrides or {},
-            "created": False,
+            "created": True,
             "status": "active",
             "role": user_role,
             "subscription": subscription,
+        }
+
+    def list_sessions(self, *, agent_id: str, caller_uid: str):
+        return {
+            "agent_id": agent_id,
+            "user_id": caller_uid,
+            "sessions": [
+                {
+                    "session_id": f"{caller_uid}__{agent_id}__abc123",
+                    "name": "Sentido da conversa: Carteira",
+                    "conversation_purpose": "Carteira",
+                    "status": "active",
+                }
+            ],
+        }
+
+    def delete_session(self, *, agent_id: str, session_id: str, caller_uid: str):
+        return {
+            "session_id": session_id,
+            "agent_id": agent_id,
+            "user_id": caller_uid,
+            "deleted": True,
         }
 
     def submit_feedback(
@@ -237,9 +262,42 @@ def test_create_session_success(
     response = client.post(
         "/api/v1/agents/agent-1/sessions",
         headers=auth_headers,
-        json={"state": {"market": "B3", "asset": "PETR4"}},
+        json={"state": {"market": "B3", "asset": "PETR4"}, "conversation_purpose": "Day trade"},
     )
 
     assert response.status_code == 200
-    assert response.json()["data"]["session_id"] == "uid-trader-1__agent-1"
+    assert response.json()["data"]["session_id"] == "uid-trader-1__agent-1__abc123"
+    assert response.json()["data"]["conversation_purpose"] == "Day trade"
     assert response.json()["data"]["state"]["asset"] == "PETR4"
+
+
+def test_list_sessions_success(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    auth_headers: dict[str, str],
+) -> None:
+    from app.api.v1 import agent_engine_router as module
+
+    _patch_auth(monkeypatch, role="trader")
+    monkeypatch.setattr(module, "get_agent_service", lambda: _DummyAgentService())
+
+    response = client.get("/api/v1/agents/agent-1/sessions", headers=auth_headers)
+
+    assert response.status_code == 200
+    assert response.json()["data"]["sessions"][0]["conversation_purpose"] == "Carteira"
+
+
+def test_delete_session_success(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    auth_headers: dict[str, str],
+) -> None:
+    from app.api.v1 import agent_engine_router as module
+
+    _patch_auth(monkeypatch, role="trader")
+    monkeypatch.setattr(module, "get_agent_service", lambda: _DummyAgentService())
+
+    response = client.delete("/api/v1/agents/agent-1/sessions/uid-trader-1__agent-1__abc123", headers=auth_headers)
+
+    assert response.status_code == 200
+    assert response.json()["data"]["deleted"] is True

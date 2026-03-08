@@ -33,6 +33,10 @@ class _FakeCollection:
         assert doc_id is not None
         return _FakeDocRef(self, doc_id)
 
+    def stream(self):
+        for doc_id, payload in self._docs.items():
+            yield _FakeSnapshot(payload, doc_id)
+
 
 class _FakeDB:
     def __init__(self) -> None:
@@ -107,3 +111,58 @@ def test_get_session_state_enforces_ownership() -> None:
         user_id="user-1",
     )
     assert state["userId"] == "user-1"
+
+
+def test_create_session_supports_conversation_purpose() -> None:
+    service = AgentService(db_client=_FakeDB())
+
+    created = service.create_session(
+        agent_id="agent-1",
+        caller_uid="user-1",
+        user_role="trader",
+        subscription="active",
+        state_overrides={},
+        conversation_purpose="Planejar aposentadoria",
+    )
+
+    assert created["session_id"].startswith("user-1__agent-1__")
+    assert created["name"] == "Sentido da conversa: Planejar aposentadoria"
+    assert created["conversation_purpose"] == "Planejar aposentadoria"
+
+
+def test_list_sessions_filters_deleted() -> None:
+    db = _FakeDB()
+    service = AgentService(db_client=db)
+    created = service.create_session(
+        agent_id="agent-1",
+        caller_uid="user-1",
+        user_role="trader",
+        subscription="active",
+        conversation_purpose="Carteira de dividendos",
+    )
+    service.delete_session(
+        agent_id="agent-1",
+        session_id=created["session_id"],
+        caller_uid="user-1",
+    )
+
+    listed = service.list_sessions(agent_id="agent-1", caller_uid="user-1")
+    assert listed["sessions"] == []
+
+
+def test_delete_session_marks_deleted() -> None:
+    service = AgentService(db_client=_FakeDB())
+    created = service.create_session(
+        agent_id="agent-1",
+        caller_uid="user-1",
+        user_role="trader",
+        subscription="active",
+        conversation_purpose="Swing trade",
+    )
+
+    deleted = service.delete_session(
+        agent_id="agent-1",
+        session_id=created["session_id"],
+        caller_uid="user-1",
+    )
+    assert deleted["deleted"] is True

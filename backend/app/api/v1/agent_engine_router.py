@@ -42,12 +42,43 @@ def create_agent_session(
     user: UserContext = TRADER_USER_DEP,
 ):
     request_id = getattr(request.state, "request_id", None)
-    data = get_agent_service().create_or_update_session(
+    data = get_agent_service().create_session(
         agent_id=agent_id,
         caller_uid=user.uid,
         user_role=user.role,
         subscription=user.subscription,
         state_overrides=payload.state,
+        conversation_purpose=payload.conversation_purpose,
+    )
+    return success_response(data, request_id=request_id)
+
+
+@router.get("/{agent_id}/sessions")
+def list_agent_sessions(
+    agent_id: str,
+    request: Request,
+    user: UserContext = TRADER_USER_DEP,
+):
+    request_id = getattr(request.state, "request_id", None)
+    data = get_agent_service().list_sessions(
+        agent_id=agent_id,
+        caller_uid=user.uid,
+    )
+    return success_response(data, request_id=request_id)
+
+
+@router.delete("/{agent_id}/sessions/{session_id}")
+def delete_agent_session(
+    agent_id: str,
+    session_id: str,
+    request: Request,
+    user: UserContext = TRADER_USER_DEP,
+):
+    request_id = getattr(request.state, "request_id", None)
+    data = get_agent_service().delete_session(
+        agent_id=agent_id,
+        session_id=session_id,
+        caller_uid=user.uid,
     )
     return success_response(data, request_id=request_id)
 

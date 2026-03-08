@@ -9,6 +9,7 @@ from datetime import UTC, datetime, timedelta
 from importlib import import_module
 from time import perf_counter
 from typing import Any
+from uuid import uuid4
 
 import structlog
 from firebase_admin import firestore
@@ -171,7 +172,12 @@ class AgentService:
 
             effective_remote_session_id = session_id
             create_session_call = getattr(adk_app, "async_create_session", None)
-            if callable(create_session_call) and isinstance(session_state, dict) and session_state:
+            if (
+                not effective_remote_session_id
+                and callable(create_session_call)
+                and isinstance(session_state, dict)
+                and session_state
+            ):
                 try:
                     created_session = await create_session_call(user_id=user_id, state=session_state)
                     extracted_session_id = self._extract_remote_session_id(created_session)
@@ -576,6 +582,19 @@ class AgentService:
         return f"{normalized_user}__{normalized_agent}"
 
     @staticmethod
+    def _new_session_doc_id(*, user_id: str, agent_id: str) -> str:
+        normalized_user = str(user_id or "").strip().replace("/", "_")
+        normalized_agent = str(agent_id or "").strip().replace("/", "_")
+        return f"{normalized_user}__{normalized_agent}__{uuid4().hex[:12]}"
+
+    @staticmethod
+    def _normalize_conversation_purpose(value: str | None) -> str:
+        purpose = str(value or "").strip()
+        if not purpose:
+            return "Sentido da conversa"
+        return purpose[:120]
+
+    @staticmethod
     def _remote_session_id(local_session_id: str | None) -> str | None:
         if not local_session_id:
             return None
@@ -731,11 +750,164 @@ class AgentService:
                 detail="Sessao nao corresponde ao agente informado",
                 status_code=404,
             )
+        if str(payload.get("status") or "").lower() == "deleted":
+            raise AppException(
+                code="AGENT_SESSION_NOT_FOUND",
+                detail="Sessao do agente nao encontrada",
+                status_code=404,
+            )
 
         state = payload.get("state")
         if isinstance(state, dict):
             return state
         return {}
+
+    def create_session(
+        self,
+        *,
+        agent_id: str,
+        caller_uid: str,
+        user_role: str,
+        subscription: str | None,
+        state_overrides: dict[str, Any] | None = None,
+        conversation_purpose: str | None = None,
+    ) -> dict[str, Any]:
+        user_id = str(caller_uid or "").strip()
+        if not user_id:
+            raise AppException(code="UNAUTHORIZED", detail="Usuario nao autenticado", status_code=401)
+
+        agent = self._get_agent_config(agent_id)
+        normalized_agent_id = str(agent.get("id") or agent_id).strip()
+        if not self._is_active(agent):
+            raise AppException(code="AGENT_INACTIVE", detail="Agente inativo no registry", status_code=409)
+
+        user_profile = self._load_user_profile(user_id=user_id)
+        base_state = {
+            "userName": user_profile.get("user_name")
+            or user_profile.get("display_name")
+            or user_profile.get("name")
+            or user_profile.get("email")
+            or user_id,
+            "investmentProfile": user_profile.get("investment_profile"),
+            "investmentMode": user_profile.get("investment_mode"),
+            "experienceYears": user_profile.get("experience_years"),
+            "riskToleranceLevel": user_profile.get("risk_tolerance_level"),
+            "marketKnowledge": user_profile.get("market_knowledge"),
+            "agentId": normalized_agent_id,
+            "agentType": agent.get("type"),
+            "agentMarkets": agent.get("markets") if isinstance(agent.get("markets"), list) else [],
+            "userId": user_id,
+            "userRole": user_role,
+            "subscription": subscription,
+        }
+        overrides = state_overrides if isinstance(state_overrides, dict) else {}
+        merged_state = self._merge_state(base_state, self._to_json_safe(overrides))
+        purpose = self._normalize_conversation_purpose(conversation_purpose)
+        session_name = f"Sentido da conversa: {purpose}"
+        session_id = self._new_session_doc_id(user_id=user_id, agent_id=normalized_agent_id)
+
+        payload = {
+            "id": session_id,
+            "sessionId": session_id,
+            "name": session_name,
+            "conversationPurpose": purpose,
+            "userId": user_id,
+            "agentId": normalized_agent_id,
+            "status": "active",
+            "state": merged_state,
+            "createdAt": firestore.SERVER_TIMESTAMP,
+            "updatedAt": firestore.SERVER_TIMESTAMP,
+        }
+
+        self.db.collection("agent_sessions").document(session_id).set(payload)
+        return {
+            "session_id": session_id,
+            "agent_id": normalized_agent_id,
+            "user_id": user_id,
+            "name": session_name,
+            "conversation_purpose": purpose,
+            "state": merged_state,
+            "created": True,
+            "status": "active",
+        }
+
+    def list_sessions(self, *, agent_id: str, caller_uid: str) -> dict[str, Any]:
+        user_id = str(caller_uid or "").strip()
+        if not user_id:
+            raise AppException(code="UNAUTHORIZED", detail="Usuario nao autenticado", status_code=401)
+
+        agent = self._get_agent_config(agent_id)
+        normalized_agent_id = str(agent.get("id") or agent_id).strip()
+
+        sessions: list[dict[str, Any]] = []
+        for snapshot in self.db.collection("agent_sessions").stream():
+            payload = snapshot.to_dict() if hasattr(snapshot, "to_dict") else {}
+            if not isinstance(payload, dict):
+                continue
+            if str(payload.get("userId") or "") != user_id:
+                continue
+            if str(payload.get("agentId") or "") != normalized_agent_id:
+                continue
+            if str(payload.get("status") or "").lower() == "deleted":
+                continue
+
+            session_id = str(payload.get("sessionId") or payload.get("id") or snapshot.id)
+            purpose = self._normalize_conversation_purpose(payload.get("conversationPurpose"))
+            name = str(payload.get("name") or "").strip() or f"Sentido da conversa: {purpose}"
+            sessions.append(
+                {
+                    "session_id": session_id,
+                    "name": name,
+                    "conversation_purpose": purpose,
+                    "created_at": payload.get("createdAt"),
+                    "updated_at": payload.get("updatedAt"),
+                    "status": "active",
+                }
+            )
+
+        sessions.sort(
+            key=lambda item: str(item.get("updated_at") or item.get("created_at") or ""),
+            reverse=True,
+        )
+        return {
+            "agent_id": normalized_agent_id,
+            "user_id": user_id,
+            "sessions": sessions,
+        }
+
+    def delete_session(self, *, agent_id: str, session_id: str, caller_uid: str) -> dict[str, Any]:
+        user_id = str(caller_uid or "").strip()
+        if not user_id:
+            raise AppException(code="UNAUTHORIZED", detail="Usuario nao autenticado", status_code=401)
+
+        normalized_session_id = str(session_id or "").strip()
+        if not normalized_session_id:
+            raise AppException(code="AGENT_SESSION_NOT_FOUND", detail="Sessao do agente nao encontrada", status_code=404)
+
+        agent = self._get_agent_config(agent_id)
+        normalized_agent_id = str(agent.get("id") or agent_id).strip()
+        session_ref = self.db.collection("agent_sessions").document(normalized_session_id)
+        snapshot = session_ref.get()
+        if not getattr(snapshot, "exists", False):
+            raise AppException(code="AGENT_SESSION_NOT_FOUND", detail="Sessao do agente nao encontrada", status_code=404)
+
+        payload = snapshot.to_dict() if hasattr(snapshot, "to_dict") else {}
+        if not isinstance(payload, dict):
+            payload = {}
+        if str(payload.get("userId") or "") != user_id:
+            raise AppException(code="AGENT_SESSION_FORBIDDEN", detail="Sessao nao pertence ao usuario autenticado", status_code=403)
+        if str(payload.get("agentId") or "") != normalized_agent_id:
+            raise AppException(code="AGENT_SESSION_NOT_FOUND", detail="Sessao nao corresponde ao agente informado", status_code=404)
+
+        payload["status"] = "deleted"
+        payload["updatedAt"] = firestore.SERVER_TIMESTAMP
+        session_ref.set(payload)
+        return {
+            "session_id": normalized_session_id,
+            "agent_id": normalized_agent_id,
+            "user_id": user_id,
+            "deleted": True,
+        }
 
     def _safe_record_recommendation(
         self,

@@ -1,4 +1,4 @@
-import { AlertCircle, Bot, RefreshCw, ThumbsDown, ThumbsUp } from "lucide-react";
+import { AlertCircle, Bot, Plus, RefreshCw, ThumbsDown, ThumbsUp, Trash2 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -29,6 +29,12 @@ type AgentPageProps = {
   streamError?: string | null;
   onStreamReconnect?: () => void;
   onSendStreamMessage?: (input: string, imageBase64?: string | null) => void;
+  chatKey?: string;
+  sessions?: Array<{ session_id: string; name: string; conversation_purpose?: string | null }>;
+  activeSessionId?: string | null;
+  onSelectSession?: (sessionId: string) => void;
+  onCreateSession?: () => void;
+  onDeleteSession?: (sessionId: string) => void;
 };
 
 export function AgentPage({
@@ -52,6 +58,12 @@ export function AgentPage({
   streamError = null,
   onStreamReconnect,
   onSendStreamMessage,
+  chatKey,
+  sessions = [],
+  activeSessionId = null,
+  onSelectSession,
+  onCreateSession,
+  onDeleteSession,
 }: AgentPageProps) {
   const showRetryEngineCheck = Boolean(onRetryEngineCheck) && (isEngineUnavailable || isCheckingEngine);
 
@@ -143,8 +155,46 @@ export function AgentPage({
       )}
 
       {/* Chat area */}
+      <div className="flex items-center gap-2 overflow-x-auto rounded-xl border border-border bg-muted/30 px-3 py-2">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={onCreateSession}
+          disabled={!onCreateSession}
+        >
+          <Plus className="size-3.5" />
+          Nova sessao
+        </Button>
+        {sessions.map((session) => {
+          const isActive = session.session_id === activeSessionId;
+          return (
+            <div key={session.session_id} className="flex items-center gap-1">
+              <Button
+                variant={isActive ? "default" : "outline"}
+                size="sm"
+                onClick={() => onSelectSession?.(session.session_id)}
+                className="max-w-xs truncate"
+                title={session.name}
+              >
+                {session.name}
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                onClick={() => onDeleteSession?.(session.session_id)}
+                disabled={!onDeleteSession}
+                title="Apagar sessao"
+              >
+                <Trash2 className="size-3.5" />
+              </Button>
+            </div>
+          );
+        })}
+      </div>
+
       <div className="min-h-0 flex-1 overflow-hidden rounded-2xl border border-border bg-background shadow-sm">
         <AgentChat
+          key={chatKey ?? "agent-chat"}
           events={streamEvents}
           connectionStatus={streamStatus}
           connectionError={streamError}

@@ -28,3 +28,4 @@ class AgentFeedbackPayload(BaseModel):
 
 class AgentSessionPayload(BaseModel):
     state: dict[str, Any] = Field(default_factory=dict)
+    conversation_purpose: str | None = Field(default=None, max_length=120)
