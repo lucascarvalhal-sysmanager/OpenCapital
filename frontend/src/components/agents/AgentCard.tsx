@@ -28,10 +28,10 @@ export function AgentCard({ agent, href }: AgentCardProps) {
             {isActive ? "ATIVO" : "INATIVO"}
           </Badge>
         </div>
-        <p className="text-sm text-muted-foreground">{agent.description}</p>
+        <p className="text-data text-muted-foreground">{agent.description}</p>
       </CardHeader>
       <CardContent className="space-y-3 pt-0">
-        <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
+        <div className="flex flex-wrap gap-2 text-caption text-muted-foreground">
           <Badge variant="secondary" className="font-normal">
             {agent.type || "sem-tipo"}
           </Badge>
@@ -44,7 +44,7 @@ export function AgentCard({ agent, href }: AgentCardProps) {
 
         <Link
           href={href}
-          className="inline-flex text-sm font-medium text-primary underline-offset-4 hover:underline"
+          className="inline-flex text-data font-medium text-primary underline-offset-4 hover:underline"
         >
           Ver detalhes
         </Link>

@@ -103,17 +103,17 @@ export default function AdminAgentsPage() {
       <div className="space-y-2">
         <Link
           href="/admin"
-          className="inline-flex items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground"
+          className="inline-flex items-center gap-1 text-data text-muted-foreground transition-colors hover:text-foreground"
         >
           <ArrowLeft className="size-4" /> Voltar para admin
         </Link>
-        <h1 className="text-2xl font-bold tracking-tight">Admin de Agentes</h1>
-        <p className="text-sm text-muted-foreground">
+        <h1 className="text-h1 tracking-tight">Admin de Agentes</h1>
+        <p className="text-data text-muted-foreground">
           Gerencie o registry de agentes de IA que sera exibido aos traders.
         </p>
       </div>
 
-      {error ? <p className="text-sm text-destructive">{error}</p> : null}
+      {error ? <p className="text-data text-destructive">{error}</p> : null}
 
       <div>
         <Button
@@ -127,7 +127,7 @@ export default function AdminAgentsPage() {
         </Button>
       </div>
 
-      {isLoading ? <p className="text-sm text-muted-foreground">Carregando agentes...</p> : null}
+      {isLoading ? <p className="text-data text-muted-foreground">Carregando agentes...</p> : null}
 
       {!isLoading ? (
         <AgentRegistryTable

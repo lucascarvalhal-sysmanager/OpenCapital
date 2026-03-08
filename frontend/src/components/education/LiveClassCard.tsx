@@ -53,9 +53,9 @@ export function LiveClassCard({ item }: { item: LiveClass }) {
         </Badge>
       </div>
 
-      <h3 className="text-sm font-semibold leading-tight">{item.title}</h3>
-      <p className="text-xs text-muted-foreground">Prof. {item.professor}</p>
-      <p className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+      <h3 className="text-data font-semibold leading-tight">{item.title}</h3>
+      <p className="text-caption text-muted-foreground">Prof. {item.professor}</p>
+      <p className="inline-flex items-center gap-1 text-caption text-muted-foreground">
         <Clock3 className="size-3.5" />
         {formatClassDate(item.scheduledAt)} • {item.durationMinutes} min
       </p>

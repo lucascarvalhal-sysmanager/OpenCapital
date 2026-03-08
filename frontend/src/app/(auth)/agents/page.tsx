@@ -68,8 +68,8 @@ export default function AgentsListPage() {
     <main className="min-h-screen">
       <div className="mx-auto max-w-6xl space-y-4 p-6">
         <header className="space-y-1">
-          <h1 className="text-2xl font-bold">Registry de Agentes</h1>
-          <p className="text-sm text-muted-foreground">Explore os agentes disponiveis para o seu perfil.</p>
+          <h1 className="text-h1">Registry de Agentes</h1>
+          <p className="text-data text-muted-foreground">Explore os agentes disponiveis para o seu perfil.</p>
         </header>
 
         <AgentFilters value={filters} onChange={setFilters} />
@@ -86,7 +86,7 @@ export default function AgentsListPage() {
             <CardHeader>
               <CardTitle className="text-base">Erro ao carregar agentes</CardTitle>
             </CardHeader>
-            <CardContent className="text-sm text-loss">{error}</CardContent>
+            <CardContent className="text-data text-loss">{error}</CardContent>
           </Card>
         ) : null}
 
@@ -95,7 +95,7 @@ export default function AgentsListPage() {
             <CardHeader>
               <CardTitle className="text-base">Nenhum agente encontrado</CardTitle>
             </CardHeader>
-            <CardContent className="text-sm text-muted-foreground">
+            <CardContent className="text-data text-muted-foreground">
               Ajuste os filtros para tentar novamente.
             </CardContent>
           </Card>

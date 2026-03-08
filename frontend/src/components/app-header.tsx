@@ -67,7 +67,7 @@ export function AppHeader() {
                   key={item.href}
                   href={item.href}
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors",
+                    "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-data font-medium transition-colors",
                     active
                       ? "bg-primary/10 text-primary"
                       : "text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -83,7 +83,7 @@ export function AppHeader() {
 
         <div className="flex items-center gap-3">
           {email ? (
-            <span className="hidden text-sm text-muted-foreground sm:block">
+            <span className="hidden text-data text-muted-foreground sm:block">
               {email}
             </span>
           ) : null}

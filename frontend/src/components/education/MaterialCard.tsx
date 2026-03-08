@@ -59,11 +59,11 @@ export function MaterialCard({ item, isLoading, onDownload, onPreview }: Materia
       </div>
 
       <div>
-        <h3 className="text-sm font-semibold leading-tight">{item.title}</h3>
-        <p className="mt-1 text-xs text-muted-foreground">{item.description}</p>
+        <h3 className="text-data font-semibold leading-tight">{item.title}</h3>
+        <p className="mt-1 text-caption text-muted-foreground">{item.description}</p>
       </div>
 
-      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+      <div className="flex items-center gap-2 text-caption text-muted-foreground">
         {isPdf ? <FileText className="size-4" /> : <FileSpreadsheet className="size-4" />}
         <span>{fileTypeLabel}</span>
         <span>•</span>

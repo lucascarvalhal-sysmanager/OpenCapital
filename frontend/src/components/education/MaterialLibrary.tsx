@@ -38,14 +38,14 @@ export function MaterialLibrary({
   if (error) {
     return (
       <section className="space-y-3">
-        <p className="text-sm text-muted-foreground">{error}</p>
+        <p className="text-data text-muted-foreground">{error}</p>
         <Button onClick={onRetry}>Tentar novamente</Button>
       </section>
     );
   }
 
   if (materials.length === 0) {
-    return <p className="text-sm text-muted-foreground">Nenhum material disponivel para seu nivel no momento.</p>;
+    return <p className="text-data text-muted-foreground">Nenhum material disponivel para seu nivel no momento.</p>;
   }
 
   return (

@@ -224,7 +224,7 @@ export function ChatChart({ spec }: { spec: ChartSpec }) {
     <div className="my-2 overflow-hidden rounded-xl border border-border bg-background/60 last:mb-0 dark:bg-black/20">
       {spec.title && (
         <div className="border-b border-border px-3 py-2">
-          <p className="text-xs font-semibold text-foreground">{spec.title}</p>
+          <p className="text-caption font-semibold text-foreground">{spec.title}</p>
         </div>
       )}
       <div className="px-2 py-3">

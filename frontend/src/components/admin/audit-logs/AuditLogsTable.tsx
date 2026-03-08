@@ -6,12 +6,12 @@ type AuditLogsTableProps = {
 
 export function AuditLogsTable({ logs }: AuditLogsTableProps) {
   if (logs.length === 0) {
-    return <p className="text-sm text-muted-foreground">Nenhum log encontrado para os filtros informados.</p>;
+    return <p className="text-data text-muted-foreground">Nenhum log encontrado para os filtros informados.</p>;
   }
 
   return (
     <div className="overflow-x-auto rounded-md border">
-      <table className="w-full text-left text-sm">
+      <table className="w-full text-left text-data">
         <thead className="bg-muted/50">
           <tr>
             <th className="px-3 py-2 font-medium">Timestamp</th>
@@ -29,13 +29,13 @@ export function AuditLogsTable({ logs }: AuditLogsTableProps) {
               <td className="px-3 py-2">
                 <div className="flex flex-col">
                   <span>{item.agent_name || "-"}</span>
-                  <span className="text-xs text-muted-foreground">{item.agent_id || "-"}</span>
+                  <span className="text-caption text-muted-foreground">{item.agent_id || "-"}</span>
                 </div>
               </td>
               <td className="px-3 py-2">
                 <div className="flex flex-col">
                   <span>{item.user_name || "-"}</span>
-                  <span className="text-xs text-muted-foreground">{item.user_id || "-"}</span>
+                  <span className="text-caption text-muted-foreground">{item.user_id || "-"}</span>
                 </div>
               </td>
               <td className="px-3 py-2">{item.action || "-"}</td>

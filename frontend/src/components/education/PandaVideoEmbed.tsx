@@ -23,7 +23,7 @@ export function PandaVideoEmbed({ title, embedUrl }: PandaVideoEmbedProps) {
   if (!isValidPandaEmbedUrl(embedUrl)) {
     return (
       <div className="rounded-xl border border-border/60 bg-muted/40 p-6">
-        <p className="text-sm text-muted-foreground">Player indisponivel para este video no momento.</p>
+        <p className="text-data text-muted-foreground">Player indisponivel para este video no momento.</p>
       </div>
     );
   }

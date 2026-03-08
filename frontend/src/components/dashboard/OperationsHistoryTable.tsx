@@ -68,7 +68,7 @@ export function OperationsHistoryTable({
           <CardDescription>Falha ao carregar o historico.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
-          <p className="text-sm text-muted-foreground">{error}</p>
+          <p className="text-data text-muted-foreground">{error}</p>
           <Button onClick={onRetry}>Tentar novamente</Button>
         </CardContent>
       </Card>
@@ -92,12 +92,12 @@ export function OperationsHistoryTable({
       <CardContent className="space-y-4">
         <div className="grid gap-3 md:grid-cols-3">
           <div className="space-y-1">
-            <label className="text-sm font-medium" htmlFor="history-period">
+            <label className="text-data font-medium" htmlFor="history-period">
               Periodo
             </label>
             <select
               id="history-period"
-              className="h-10 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-primary/50"
+              className="h-10 w-full rounded-lg border border-input bg-card px-3 text-data text-foreground outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-primary/50"
               value={filters.period}
               onChange={(event) =>
                 onFiltersChange({ period: event.target.value as DashboardHistoryFilters["period"] })
@@ -112,12 +112,12 @@ export function OperationsHistoryTable({
           </div>
 
           <div className="space-y-1">
-            <label className="text-sm font-medium" htmlFor="history-market">
+            <label className="text-data font-medium" htmlFor="history-market">
               Mercado
             </label>
             <select
               id="history-market"
-              className="h-10 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-primary/50"
+              className="h-10 w-full rounded-lg border border-input bg-card px-3 text-data text-foreground outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-primary/50"
               value={filters.market}
               onChange={(event) =>
                 onFiltersChange({ market: event.target.value as DashboardHistoryFilters["market"] })
@@ -132,7 +132,7 @@ export function OperationsHistoryTable({
           </div>
 
           <div className="space-y-1">
-            <label className="text-sm font-medium" htmlFor="history-asset">
+            <label className="text-data font-medium" htmlFor="history-asset">
               Ativo
             </label>
             <Input
@@ -145,7 +145,7 @@ export function OperationsHistoryTable({
         </div>
 
         {!data || data.emptyState ? (
-          <p className="text-sm text-muted-foreground">
+          <p className="text-data text-muted-foreground">
             Sem operacoes neste periodo. Ajuste os filtros para visualizar outros resultados.
           </p>
         ) : (

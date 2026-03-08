@@ -267,19 +267,19 @@ export default function AdminEducationPage() {
       <div className="space-y-2">
         <Link
           href="/admin"
-          className="inline-flex items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground"
+          className="inline-flex items-center gap-1 text-data text-muted-foreground transition-colors hover:text-foreground"
         >
           <ArrowLeft className="size-4" /> Voltar para admin
         </Link>
-        <h1 className="text-2xl font-bold tracking-tight">Admin de Educacao</h1>
-        <p className="text-sm text-muted-foreground">
+        <h1 className="text-h1 tracking-tight">Admin de Educacao</h1>
+        <p className="text-data text-muted-foreground">
           Gerencie aulas ao vivo, videos gravados e biblioteca de materiais.
         </p>
       </div>
 
-      {error ? <p className="text-sm text-destructive">{error}</p> : null}
+      {error ? <p className="text-data text-destructive">{error}</p> : null}
       {isLoading ? (
-        <div className="inline-flex items-center gap-2 text-sm text-muted-foreground">
+        <div className="inline-flex items-center gap-2 text-data text-muted-foreground">
           <Loader2 className="size-4 animate-spin" /> Carregando dados...
         </div>
       ) : null}
@@ -335,10 +335,10 @@ export default function AdminEducationPage() {
                   value={liveForm.duration_minutes}
                   onChange={(e) => setLiveForm((prev) => ({ ...prev, duration_minutes: Number(e.target.value) }))}
                 />
-                <label className="flex flex-col gap-1 text-sm">
+                <label className="flex flex-col gap-1 text-data">
                   Nivel
                   <select
-                    className="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                    className="h-9 rounded-md border border-input bg-background px-3 text-data"
                     value={liveForm.trader_level}
                     onChange={(e) =>
                       setLiveForm((prev) => ({ ...prev, trader_level: e.target.value as TraderLevel }))
@@ -347,7 +347,7 @@ export default function AdminEducationPage() {
                     {levelOptions()}
                   </select>
                 </label>
-                <label className="flex items-center gap-2 text-sm">
+                <label className="flex items-center gap-2 text-data">
                   <input
                     type="checkbox"
                     checked={liveForm.is_active}
@@ -380,12 +380,12 @@ export default function AdminEducationPage() {
               <CardTitle className="text-base">Aulas cadastradas</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
-              {liveClasses.length === 0 ? <p className="text-sm text-muted-foreground">Sem aulas cadastradas.</p> : null}
+              {liveClasses.length === 0 ? <p className="text-data text-muted-foreground">Sem aulas cadastradas.</p> : null}
               {liveClasses.map((item) => (
                 <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3">
                   <div>
-                    <p className="text-sm font-medium">{item.title}</p>
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-data font-medium">{item.title}</p>
+                    <p className="text-caption text-muted-foreground">
                       {item.professor} • {item.category} • {item.trader_level}
                     </p>
                   </div>
@@ -455,10 +455,10 @@ export default function AdminEducationPage() {
                   value={videoForm.thumbnail_url ?? ""}
                   onChange={(e) => setVideoForm((prev) => ({ ...prev, thumbnail_url: e.target.value }))}
                 />
-                <label className="flex flex-col gap-1 text-sm">
+                <label className="flex flex-col gap-1 text-data">
                   Nivel
                   <select
-                    className="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                    className="h-9 rounded-md border border-input bg-background px-3 text-data"
                     value={videoForm.trader_level}
                     onChange={(e) =>
                       setVideoForm((prev) => ({ ...prev, trader_level: e.target.value as TraderLevel }))
@@ -467,16 +467,16 @@ export default function AdminEducationPage() {
                     {levelOptions()}
                   </select>
                 </label>
-                <label className="md:col-span-2 flex flex-col gap-1 text-sm">
+                <label className="md:col-span-2 flex flex-col gap-1 text-data">
                   Descricao
                   <textarea
                     required
-                    className="min-h-24 rounded-md border border-input bg-background px-3 py-2 text-sm"
+                    className="min-h-24 rounded-md border border-input bg-background px-3 py-2 text-data"
                     value={videoForm.description}
                     onChange={(e) => setVideoForm((prev) => ({ ...prev, description: e.target.value }))}
                   />
                 </label>
-                <label className="flex items-center gap-2 text-sm">
+                <label className="flex items-center gap-2 text-data">
                   <input
                     type="checkbox"
                     checked={videoForm.is_active}
@@ -509,12 +509,12 @@ export default function AdminEducationPage() {
               <CardTitle className="text-base">Videos cadastrados</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
-              {videos.length === 0 ? <p className="text-sm text-muted-foreground">Sem videos cadastrados.</p> : null}
+              {videos.length === 0 ? <p className="text-data text-muted-foreground">Sem videos cadastrados.</p> : null}
               {videos.map((item) => (
                 <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3">
                   <div>
-                    <p className="text-sm font-medium">{item.title}</p>
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-data font-medium">{item.title}</p>
+                    <p className="text-caption text-muted-foreground">
                       {item.category} • {item.subject} • {item.trader_level}
                     </p>
                   </div>
@@ -573,10 +573,10 @@ export default function AdminEducationPage() {
                   value={materialMeta.category}
                   onChange={(e) => setMaterialMeta((prev) => ({ ...prev, category: e.target.value }))}
                 />
-                <label className="flex flex-col gap-1 text-sm">
+                <label className="flex flex-col gap-1 text-data">
                   Nivel
                   <select
-                    className="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                    className="h-9 rounded-md border border-input bg-background px-3 text-data"
                     value={materialMeta.trader_level}
                     onChange={(e) =>
                       setMaterialMeta((prev) => ({ ...prev, trader_level: e.target.value as TraderLevel }))
@@ -585,7 +585,7 @@ export default function AdminEducationPage() {
                     {levelOptions()}
                   </select>
                 </label>
-                <label className="flex items-center gap-2 text-sm">
+                <label className="flex items-center gap-2 text-data">
                   <input
                     type="checkbox"
                     checked={materialMeta.is_active}
@@ -593,16 +593,16 @@ export default function AdminEducationPage() {
                   />
                   Ativo
                 </label>
-                <label className="md:col-span-2 flex flex-col gap-1 text-sm">
+                <label className="md:col-span-2 flex flex-col gap-1 text-data">
                   Descricao
                   <textarea
                     required
-                    className="min-h-24 rounded-md border border-input bg-background px-3 py-2 text-sm"
+                    className="min-h-24 rounded-md border border-input bg-background px-3 py-2 text-data"
                     value={materialMeta.description}
                     onChange={(e) => setMaterialMeta((prev) => ({ ...prev, description: e.target.value }))}
                   />
                 </label>
-                <label className="md:col-span-2 flex flex-col gap-1 text-sm">
+                <label className="md:col-span-2 flex flex-col gap-1 text-data">
                   Arquivo (PDF, XLSX ou CSV)
                   <input
                     type="file"
@@ -610,7 +610,7 @@ export default function AdminEducationPage() {
                     onChange={(e) => setMaterialFile(e.target.files?.[0] ?? null)}
                   />
                   {editingMaterialId ? (
-                    <span className="text-xs text-muted-foreground">
+                    <span className="text-caption text-muted-foreground">
                       Upload opcional ao editar. Envie novo arquivo apenas se quiser substituir.
                     </span>
                   ) : null}
@@ -641,12 +641,12 @@ export default function AdminEducationPage() {
               <CardTitle className="text-base">Materiais cadastrados</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
-              {materials.length === 0 ? <p className="text-sm text-muted-foreground">Sem materiais cadastrados.</p> : null}
+              {materials.length === 0 ? <p className="text-data text-muted-foreground">Sem materiais cadastrados.</p> : null}
               {materials.map((item) => (
                 <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3">
                   <div>
-                    <p className="text-sm font-medium">{item.title}</p>
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-data font-medium">{item.title}</p>
+                    <p className="text-caption text-muted-foreground">
                       {item.category} • {item.file_type?.toUpperCase() ?? "-"} • {item.trader_level}
                     </p>
                   </div>

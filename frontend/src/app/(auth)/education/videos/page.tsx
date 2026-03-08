@@ -91,7 +91,7 @@ export default function RecordedVideosPage() {
         <div>
           <Link
             href="/education/live"
-            className="inline-flex items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground"
+            className="inline-flex items-center gap-1 text-data text-muted-foreground transition-colors hover:text-foreground"
           >
             <ArrowLeft className="size-4" /> Voltar para aulas ao vivo
           </Link>
@@ -99,8 +99,8 @@ export default function RecordedVideosPage() {
 
         <section className="space-y-4">
           <div className="space-y-2">
-            <h1 className="text-2xl font-bold tracking-tight">Videos Gravados</h1>
-            <p className="text-sm text-muted-foreground">
+            <h1 className="text-h1 tracking-tight">Videos Gravados</h1>
+            <p className="text-data text-muted-foreground">
               Conteudo sob demanda via Panda Video, organizado por categoria e assunto.
             </p>
             <div className="flex flex-wrap gap-2">
@@ -120,7 +120,7 @@ export default function RecordedVideosPage() {
             <Card>
               <CardHeader>
                 <CardTitle className="text-base">Biblioteca de videos</CardTitle>
-                <p className="text-xs text-muted-foreground">{videosCountLabel}</p>
+                <p className="text-caption text-muted-foreground">{videosCountLabel}</p>
               </CardHeader>
               <CardContent>
                 <RecordedVideosGrid
@@ -140,13 +140,13 @@ export default function RecordedVideosPage() {
                 <>
                   <PandaVideoEmbed title={selectedVideo.title} embedUrl={selectedVideo.embedUrl} />
                   <div className="rounded-xl border border-border/60 bg-card/30 p-4">
-                    <h3 className="text-sm font-semibold">{selectedVideo.title}</h3>
-                    <p className="mt-1 text-xs text-muted-foreground">{selectedVideo.description}</p>
+                    <h3 className="text-data font-semibold">{selectedVideo.title}</h3>
+                    <p className="mt-1 text-caption text-muted-foreground">{selectedVideo.description}</p>
                   </div>
                 </>
               ) : (
                 <div className="rounded-xl border border-border/60 bg-card/30 p-4">
-                  <p className="text-sm text-muted-foreground">Selecione um video para assistir.</p>
+                  <p className="text-data text-muted-foreground">Selecione um video para assistir.</p>
                 </div>
               )}
             </section>

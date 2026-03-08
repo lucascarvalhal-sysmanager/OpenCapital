@@ -105,7 +105,7 @@ function ThinkingIndicator() {
         <Bot className="size-3.5 text-primary" />
       </div>
       <div className="flex items-center gap-2 rounded-xl bg-muted px-3.5 py-2.5">
-        <span className="text-sm text-muted-foreground">Pensando</span>
+        <span className="text-data text-muted-foreground">Pensando</span>
         <span className="flex gap-0.5">
           <span className="size-1.5 animate-bounce rounded-full bg-muted-foreground/60 [animation-delay:0ms]" />
           <span className="size-1.5 animate-bounce rounded-full bg-muted-foreground/60 [animation-delay:150ms]" />
@@ -222,8 +222,8 @@ export function AgentChat({
             <Bot className="size-4 text-primary" />
           </div>
           <div>
-            <p className="text-sm font-medium leading-none">{agentName}</p>
-            <p className="mt-0.5 text-xs text-muted-foreground">Interacao em tempo real</p>
+            <p className="text-data font-medium leading-none">{agentName}</p>
+            <p className="mt-0.5 text-caption text-muted-foreground">Interacao em tempo real</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -247,8 +247,8 @@ export function AgentChat({
               <div className="mb-3 flex size-12 items-center justify-center rounded-2xl bg-primary/10">
                 <Bot className="size-6 text-primary" />
               </div>
-              <p className="text-sm font-medium text-foreground">Converse com seu agente</p>
-              <p className="mt-1 max-w-xs text-xs text-muted-foreground">
+              <p className="text-data font-medium text-foreground">Converse com seu agente</p>
+              <p className="mt-1 max-w-xs text-caption text-muted-foreground">
                 Envie uma mensagem para iniciar a conversa. As respostas chegam em tempo real.
               </p>
             </div>
@@ -275,7 +275,7 @@ export function AgentChat({
               )}
               <div
                 className={[
-                  "max-w-[80%] overflow-hidden rounded-xl px-3.5 py-2.5 text-sm leading-relaxed",
+                  "max-w-[80%] overflow-hidden rounded-xl px-3.5 py-2.5 text-data leading-relaxed",
                   message.role === "user"
                     ? "bg-primary text-primary-foreground"
                     : message.role === "assistant"
@@ -307,7 +307,7 @@ export function AgentChat({
       {connectionError && (
         <div className="flex items-center gap-2 border-t border-destructive/20 bg-destructive/5 px-4 py-2">
           <AlertCircle className="size-3.5 text-destructive" />
-          <p className="flex-1 text-xs text-destructive">{connectionError}</p>
+          <p className="flex-1 text-caption text-destructive">{connectionError}</p>
           <Button variant="destructive" size="xs" onClick={onReconnect}>
             Reconectar
           </Button>
@@ -322,7 +322,7 @@ export function AgentChat({
             alt="Preview"
             className="size-10 rounded-md object-cover"
           />
-          <span className="flex-1 truncate text-xs text-muted-foreground">
+          <span className="flex-1 truncate text-caption text-muted-foreground">
             {pendingImageName ?? "imagem"}
           </span>
           <Button variant="ghost" size="icon-xs" onClick={clearPendingImage}>
@@ -355,7 +355,7 @@ export function AgentChat({
           </Button>
           <textarea
             ref={textareaRef}
-            className="max-h-32 min-h-[2.5rem] flex-1 resize-none rounded-lg border border-input bg-transparent px-3 py-2 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 dark:bg-input/30"
+            className="max-h-32 min-h-[2.5rem] flex-1 resize-none rounded-lg border border-input bg-transparent px-3 py-2 text-data outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 dark:bg-input/30"
             rows={1}
             value={input}
             onChange={(event) => setInput(event.target.value)}

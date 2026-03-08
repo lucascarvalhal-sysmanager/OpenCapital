@@ -81,8 +81,8 @@ export function AgentPage({
         <div className="mb-3 flex size-12 items-center justify-center rounded-2xl bg-destructive/10">
           <AlertCircle className="size-6 text-destructive" />
         </div>
-        <p className="text-sm font-medium text-foreground">Erro ao carregar agente</p>
-        <p className="mt-1 text-xs text-muted-foreground">{error}</p>
+        <p className="text-data font-medium text-foreground">Erro ao carregar agente</p>
+        <p className="mt-1 text-caption text-muted-foreground">{error}</p>
       </div>
     );
   }
@@ -93,8 +93,8 @@ export function AgentPage({
         <div className="mb-3 flex size-12 items-center justify-center rounded-2xl bg-muted">
           <Bot className="size-6 text-muted-foreground" />
         </div>
-        <p className="text-sm font-medium text-foreground">Agente nao encontrado</p>
-        <p className="mt-1 text-xs text-muted-foreground">Verifique se o identificador esta correto.</p>
+        <p className="text-data font-medium text-foreground">Agente nao encontrado</p>
+        <p className="mt-1 text-caption text-muted-foreground">Verifique se o identificador esta correto.</p>
       </div>
     );
   }
@@ -106,7 +106,7 @@ export function AgentPage({
       {/* Sessions sidebar */}
       <aside className="flex w-72 shrink-0 flex-col rounded-2xl border border-border bg-background shadow-sm">
         <div className="flex items-center justify-between border-b border-border px-4 py-3">
-          <h2 className="text-sm font-semibold">Sessoes</h2>
+          <h2 className="text-data font-semibold">Sessoes</h2>
           <Button
             variant="outline"
             size="icon-xs"
@@ -136,7 +136,7 @@ export function AgentPage({
                     onClick={() => onSelectSession?.(session.session_id)}
                   >
                     <MessageSquare className={`size-4 shrink-0 ${isActive ? "text-primary" : "text-muted-foreground"}`} />
-                    <span className="truncate text-sm" title={session.name}>
+                    <span className="truncate text-data" title={session.name}>
                       {session.name}
                     </span>
                   </button>
@@ -166,8 +166,8 @@ export function AgentPage({
               <Bot className="size-5 text-primary" />
             </div>
             <div>
-              <h1 className="text-lg font-semibold leading-tight">{agent.name}</h1>
-              <p className="mt-0.5 max-w-lg text-xs text-muted-foreground">{agent.description}</p>
+              <h1 className="text-h3">{agent.name}</h1>
+              <p className="mt-0.5 max-w-lg text-caption text-muted-foreground">{agent.description}</p>
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2">
@@ -198,7 +198,7 @@ export function AgentPage({
         {/* Feedback bar */}
         {hasFeedback && (
           <div className="flex items-center gap-3 rounded-xl border border-border bg-muted/50 px-4 py-2.5">
-            <span className="text-xs font-medium text-muted-foreground">Essa resposta foi util?</span>
+            <span className="text-caption text-muted-foreground">Essa resposta foi util?</span>
             <div className="flex items-center gap-1">
               <Button
                 variant={feedbackRating === 5 ? "default" : "ghost"}
@@ -225,7 +225,7 @@ export function AgentPage({
             </div>
             <div className="mx-1 h-4 w-px bg-border" />
             <Input
-              className="h-7 max-w-xs flex-1 text-xs"
+              className="h-7 max-w-xs flex-1 text-caption"
               value={feedbackComment}
               onChange={(event) => onFeedbackCommentChange?.(event.target.value)}
               placeholder="Comentario opcional..."
@@ -240,10 +240,10 @@ export function AgentPage({
               {isSubmittingFeedback ? "Enviando..." : "Enviar"}
             </Button>
             {feedbackSuccessMessage && (
-              <span className="text-xs text-gain">{feedbackSuccessMessage}</span>
+              <span className="text-caption text-gain">{feedbackSuccessMessage}</span>
             )}
             {feedbackErrorMessage && (
-              <span className="text-xs text-loss">{feedbackErrorMessage}</span>
+              <span className="text-caption text-loss">{feedbackErrorMessage}</span>
             )}
           </div>
         )}

@@ -63,16 +63,16 @@ const components: Components = {
     );
   },
   h1({ children }) {
-    return <h1 className="mb-2 mt-4 text-lg font-bold first:mt-0">{children}</h1>;
+    return <h1 className="mb-2 mt-4 text-h3 first:mt-0">{children}</h1>;
   },
   h2({ children }) {
     return <h2 className="mb-2 mt-3 text-base font-bold first:mt-0">{children}</h2>;
   },
   h3({ children }) {
-    return <h3 className="mb-1.5 mt-2.5 text-sm font-bold first:mt-0">{children}</h3>;
+    return <h3 className="mb-1.5 mt-2.5 text-data font-bold first:mt-0">{children}</h3>;
   },
   h4({ children }) {
-    return <h4 className="mb-1 mt-2 text-sm font-semibold first:mt-0">{children}</h4>;
+    return <h4 className="mb-1 mt-2 text-data font-semibold first:mt-0">{children}</h4>;
   },
   ul({ children }) {
     return <ul className="mb-2 ml-4 list-disc space-y-1 last:mb-0 [&_ul]:mb-0 [&_ul]:mt-1">{children}</ul>;
@@ -94,13 +94,13 @@ const components: Components = {
     const isBlock = className?.includes("language-");
     if (isBlock) {
       return (
-        <code className={cn("text-xs", className)}>
+        <code className={cn("text-caption", className)}>
           {children}
         </code>
       );
     }
     return (
-      <code className="rounded-md bg-foreground/10 px-1.5 py-0.5 font-mono text-xs text-primary">
+      <code className="rounded-md bg-foreground/10 px-1.5 py-0.5 text-mono-sm font-mono text-primary">
         {children}
       </code>
     );
@@ -130,7 +130,7 @@ const components: Components = {
     }
 
     return (
-      <pre className="mb-2 overflow-x-auto rounded-lg bg-background/80 p-3 font-mono text-xs leading-relaxed last:mb-0 dark:bg-black/30">
+      <pre className="mb-2 overflow-x-auto rounded-lg bg-background/80 p-3 text-mono-sm font-mono leading-relaxed last:mb-0 dark:bg-black/30">
         {children}
       </pre>
     );
@@ -138,7 +138,7 @@ const components: Components = {
   table({ children }) {
     return (
       <div className="my-2 overflow-x-auto rounded-lg border border-border last:mb-0">
-        <table className="w-full border-collapse font-mono text-xs">{children}</table>
+        <table className="w-full border-collapse text-mono-sm font-mono">{children}</table>
       </div>
     );
   },
@@ -161,7 +161,7 @@ const components: Components = {
   },
   th({ children }) {
     return (
-      <th className="whitespace-nowrap px-4 py-3 text-left text-xs font-bold text-signal-green">
+      <th className="whitespace-nowrap px-4 py-3 text-left text-caption font-bold text-signal-green">
         {children}
       </th>
     );
@@ -174,7 +174,7 @@ const components: Components = {
     return (
       <td
         className={cn(
-          "whitespace-nowrap px-4 py-3 text-xs",
+          "whitespace-nowrap px-4 py-3 text-caption",
           isNumeric ? "text-right tabular-nums" : "text-left",
           sentiment === "gain" && "text-profit font-medium",
           sentiment === "loss" && "text-loss font-medium",
@@ -195,7 +195,7 @@ const components: Components = {
 
 export const ChatMarkdown = memo(function ChatMarkdown({ children, className }: ChatMarkdownProps) {
   return (
-    <div className={cn("text-sm leading-relaxed", className)}>
+    <div className={cn("text-data leading-relaxed", className)}>
       <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
         {children}
       </ReactMarkdown>

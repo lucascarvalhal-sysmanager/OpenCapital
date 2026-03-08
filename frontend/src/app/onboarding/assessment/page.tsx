@@ -154,7 +154,7 @@ export default function AssessmentOnboardingPage() {
         <div className="mb-8 flex justify-center">
           <OpenCapitalLogo
             className="inline-flex items-center gap-2"
-            textClassName="text-lg font-semibold tracking-tight text-foreground"
+            textClassName="text-h3 tracking-tight text-foreground"
             markClassName="size-6 text-signal-green"
           />
         </div>
@@ -165,7 +165,7 @@ export default function AssessmentOnboardingPage() {
               <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10">
                 <Brain className="size-5 text-primary" />
               </div>
-              <span className="text-sm font-medium text-muted-foreground">
+              <span className="text-data font-medium text-muted-foreground">
                 {currentStep + 1}/{steps.length}
               </span>
             </div>
@@ -177,7 +177,7 @@ export default function AssessmentOnboardingPage() {
               />
             </div>
 
-            <CardTitle className="text-lg font-bold">{step.title}</CardTitle>
+            <CardTitle className="text-h3">{step.title}</CardTitle>
             <CardDescription>
               {step.options ? "Selecione a opcao que melhor descreve voce." : "Preencha o campo para continuar."}
             </CardDescription>
@@ -201,8 +201,8 @@ export default function AssessmentOnboardingPage() {
                       )}
                       aria-pressed={active}
                     >
-                      <p className="text-sm font-semibold text-foreground">{option.label}</p>
-                      <p className="mt-0.5 text-sm text-muted-foreground">{option.description}</p>
+                      <p className="text-data font-semibold text-foreground">{option.label}</p>
+                      <p className="mt-0.5 text-data text-muted-foreground">{option.description}</p>
                     </button>
                   );
                 })}
@@ -213,12 +213,12 @@ export default function AssessmentOnboardingPage() {
                 value={selected}
                 onChange={(event) => setAnswers((prev) => ({ ...prev, [step.key]: event.target.value }))}
                 placeholder={step.inputPlaceholder}
-                className="w-full rounded-xl border border-border bg-card px-4 py-3 text-sm text-foreground outline-none transition-all focus:border-primary"
+                className="w-full rounded-xl border border-border bg-card px-4 py-3 text-data text-foreground outline-none transition-all focus:border-primary"
               />
             )}
 
             {error ? (
-              <p className="rounded-xl border border-loss/25 bg-loss/10 px-3 py-2 text-sm text-loss">
+              <p className="rounded-xl border border-loss/25 bg-loss/10 px-3 py-2 text-data text-loss">
                 {error}
               </p>
             ) : null}

@@ -125,7 +125,7 @@ function AgentCardComponent({ agent }: { agent: AgentCard }) {
           <Badge
             variant="outline"
             className={cn(
-              "text-xs",
+              "text-caption",
               agent.status === "active"
                 ? "border-profit/30 text-profit"
                 : "border-muted-foreground/30 text-muted-foreground"
@@ -142,15 +142,15 @@ function AgentCardComponent({ agent }: { agent: AgentCard }) {
         </div>
         <div>
           <CardTitle className="text-base font-bold">{agent.name}</CardTitle>
-          <p className={cn("text-sm font-medium", agent.taglineColor)}>{agent.tagline}</p>
+          <p className={cn("text-data font-medium", agent.taglineColor)}>{agent.tagline}</p>
         </div>
       </CardHeader>
       <CardContent className="space-y-4">
-        <p className="text-sm text-muted-foreground">{agent.description}</p>
+        <p className="text-data text-muted-foreground">{agent.description}</p>
 
         <ul className="space-y-1.5">
           {agent.features.map((feature) => (
-            <li key={feature} className="flex items-start gap-2 text-sm text-muted-foreground">
+            <li key={feature} className="flex items-start gap-2 text-data text-muted-foreground">
               <span className={cn("mt-1.5 inline-block size-1.5 shrink-0 rounded-full", agent.iconColor.replace("text-", "bg-"))} />
               {feature}
             </li>
@@ -160,7 +160,7 @@ function AgentCardComponent({ agent }: { agent: AgentCard }) {
         <button
           type="button"
           className={cn(
-            "flex w-full items-center justify-between rounded-lg border border-border px-4 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-muted/50"
+            "flex w-full items-center justify-between rounded-lg border border-border px-4 py-2.5 text-data font-medium text-foreground transition-colors hover:bg-muted/50"
           )}
         >
           {agent.cta}
@@ -201,19 +201,19 @@ export default function DashboardPage() {
       <div className="mx-auto max-w-7xl space-y-6 p-6">
         {/* Welcome bar */}
         <header className="animate-capital-reveal flex items-center gap-4 rounded-xl border border-border bg-card p-4">
-          <div className="flex size-12 items-center justify-center rounded-full bg-primary/20 text-lg font-bold text-primary">
+          <div className="flex size-12 items-center justify-center rounded-full bg-primary/20 text-h3 text-primary">
             {displayName.charAt(0).toUpperCase()}
           </div>
           <div className="flex-1">
-            <p className="text-sm text-muted-foreground">Bem-vindo de volta,</p>
-            <p className="text-lg font-bold text-foreground capitalize">{displayName}</p>
+            <p className="text-data text-muted-foreground">Bem-vindo de volta,</p>
+            <p className="text-h3 text-foreground capitalize">{displayName}</p>
           </div>
           <div className="hidden items-center gap-3 sm:flex">
             <Badge variant="outline" className="border-profit/30 text-profit">
               <span className="mr-1.5 inline-block size-1.5 rounded-full bg-profit animate-pulse-green" />
               Online
             </Badge>
-            <span className="text-sm text-muted-foreground">Plano Pro</span>
+            <span className="text-data text-muted-foreground">Plano Pro</span>
           </div>
         </header>
 
@@ -227,7 +227,7 @@ export default function DashboardPage() {
                   Ecossistema de IAs
                 </h2>
               </div>
-              <span className="text-sm text-muted-foreground">
+              <span className="text-data text-muted-foreground">
                 <span className="font-mono">{AGENTS.length}</span> ferramentas disponiveis
               </span>
             </div>
@@ -264,7 +264,7 @@ export default function DashboardPage() {
               <Card>
                 <CardHeader>
                   <div className="flex items-center justify-between">
-                    <CardTitle className="text-sm">Performance</CardTitle>
+                    <CardTitle className="text-data">Performance</CardTitle>
                     <Button variant="ghost" size="xs" className="gap-1 text-primary">
                       Ver completo <ArrowRight className="size-3" />
                     </Button>
@@ -274,9 +274,9 @@ export default function DashboardPage() {
                   {data && !data.emptyState ? (
                     <div className="space-y-3">
                       <div className="flex items-center justify-between">
-                        <span className="text-sm text-muted-foreground">Rentabilidade</span>
+                        <span className="text-data text-muted-foreground">Rentabilidade</span>
                         <span className={cn(
-                          "font-mono text-sm font-semibold",
+                          "font-mono text-data font-semibold",
                           data.kpis.totalReturnPct >= 0 ? "text-profit" : "text-loss"
                         )}>
                           {data.kpis.totalReturnPct >= 0 ? "+" : ""}
@@ -284,14 +284,14 @@ export default function DashboardPage() {
                         </span>
                       </div>
                       <div className="flex items-center justify-between">
-                        <span className="text-sm text-muted-foreground">vs CDI</span>
-                        <span className="font-mono text-sm font-semibold">
+                        <span className="text-data text-muted-foreground">vs CDI</span>
+                        <span className="font-mono text-data font-semibold">
                           {data.kpis.vsCdiMultiple.toFixed(2)}x
                         </span>
                       </div>
                       <div className="flex items-center justify-between">
-                        <span className="text-sm text-muted-foreground">Saldo</span>
-                        <span className="font-mono text-sm font-semibold">
+                        <span className="text-data text-muted-foreground">Saldo</span>
+                        <span className="font-mono text-data font-semibold">
                           {(data.kpis.currentBalanceCents / 100).toLocaleString("pt-BR", {
                             style: "currency",
                             currency: "BRL",
@@ -300,7 +300,7 @@ export default function DashboardPage() {
                       </div>
                     </div>
                   ) : (
-                    <p className="text-sm text-muted-foreground">
+                    <p className="text-data text-muted-foreground">
                       Dados de performance serao exibidos quando disponiveis.
                     </p>
                   )}

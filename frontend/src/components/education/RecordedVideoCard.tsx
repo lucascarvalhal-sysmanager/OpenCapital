@@ -52,12 +52,12 @@ export function RecordedVideoCard({ item, onOpen }: RecordedVideoCardProps) {
         </div>
 
         <div>
-          <h3 className="text-sm font-semibold leading-tight">{item.title}</h3>
-          <p className="mt-1 text-xs text-muted-foreground">{item.description}</p>
+          <h3 className="text-data font-semibold leading-tight">{item.title}</h3>
+          <p className="mt-1 text-caption text-muted-foreground">{item.description}</p>
         </div>
 
         <div className="flex items-center justify-between gap-2">
-          <span className="text-xs text-muted-foreground">{item.subject}</span>
+          <span className="text-caption text-muted-foreground">{item.subject}</span>
           <Button
             type="button"
             size="sm"

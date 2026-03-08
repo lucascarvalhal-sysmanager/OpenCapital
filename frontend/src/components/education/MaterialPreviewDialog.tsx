@@ -36,10 +36,10 @@ export function MaterialPreviewDialog({
   return (
     <section className="space-y-3 rounded-xl border border-border/60 bg-card/30 p-4" aria-live="polite">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold">Preview - {title}</h3>
+        <h3 className="text-data font-semibold">Preview - {title}</h3>
         <button
           type="button"
-          className="text-xs text-muted-foreground underline underline-offset-2"
+          className="text-caption text-muted-foreground underline underline-offset-2"
           onClick={() => onOpenChange(false)}
         >
           Fechar
@@ -47,7 +47,7 @@ export function MaterialPreviewDialog({
       </div>
 
       {!isPdf ? (
-        <p className="text-sm text-muted-foreground">Preview disponivel apenas para arquivos PDF.</p>
+        <p className="text-data text-muted-foreground">Preview disponivel apenas para arquivos PDF.</p>
       ) : null}
 
       {isPdf && isValidUrl ? (
@@ -60,7 +60,7 @@ export function MaterialPreviewDialog({
       ) : null}
 
       {isPdf && !isValidUrl ? (
-        <p className="text-sm text-muted-foreground">Nao foi possivel carregar o preview deste material.</p>
+        <p className="text-data text-muted-foreground">Nao foi possivel carregar o preview deste material.</p>
       ) : null}
     </section>
   );

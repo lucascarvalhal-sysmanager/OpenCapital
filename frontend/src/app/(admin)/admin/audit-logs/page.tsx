@@ -68,17 +68,17 @@ export default function AdminAuditLogsPage() {
       <div className="space-y-2">
         <Link
           href="/admin"
-          className="inline-flex items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground"
+          className="inline-flex items-center gap-1 text-data text-muted-foreground transition-colors hover:text-foreground"
         >
           <ArrowLeft className="size-4" /> Voltar para admin
         </Link>
-        <h1 className="text-2xl font-bold tracking-tight">Audit Logs</h1>
-        <p className="text-sm text-muted-foreground">
+        <h1 className="text-h1 tracking-tight">Audit Logs</h1>
+        <p className="text-data text-muted-foreground">
           Visualize logs de execucao dos agentes com filtros administrativos.
         </p>
       </div>
 
-      {error ? <p className="text-sm text-destructive">{error}</p> : null}
+      {error ? <p className="text-data text-destructive">{error}</p> : null}
 
       <AuditLogsFilters
         agentId={agentId}
@@ -109,10 +109,10 @@ export default function AdminAuditLogsPage() {
         }}
       />
 
-      {isLoading ? <p className="text-sm text-muted-foreground">Carregando logs...</p> : <AuditLogsTable logs={logs} />}
+      {isLoading ? <p className="text-data text-muted-foreground">Carregando logs...</p> : <AuditLogsTable logs={logs} />}
 
       <div className="flex items-center justify-between">
-        <p className="text-xs text-muted-foreground">
+        <p className="text-caption text-muted-foreground">
           Pagina {page} de {totalPages}
         </p>
         <div className="flex gap-2">

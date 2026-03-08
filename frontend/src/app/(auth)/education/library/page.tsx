@@ -138,7 +138,7 @@ export default function EducationLibraryPage() {
         <div>
           <Link
             href="/education/live"
-            className="inline-flex items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground"
+            className="inline-flex items-center gap-1 text-data text-muted-foreground transition-colors hover:text-foreground"
           >
             <ArrowLeft className="size-4" /> Voltar para aulas ao vivo
           </Link>
@@ -146,8 +146,8 @@ export default function EducationLibraryPage() {
 
         <section className="space-y-4">
           <div className="space-y-2">
-            <h1 className="text-2xl font-bold tracking-tight">Biblioteca de Materiais</h1>
-            <p className="text-sm text-muted-foreground">
+            <h1 className="text-h1 tracking-tight">Biblioteca de Materiais</h1>
+            <p className="text-data text-muted-foreground">
               PDFs e planilhas para estudo offline, filtrados pelo seu nivel.
             </p>
             <div className="flex flex-wrap gap-2">
@@ -166,7 +166,7 @@ export default function EducationLibraryPage() {
           <Card>
             <CardHeader>
               <CardTitle className="text-base">Materiais disponiveis</CardTitle>
-              <p className="text-xs text-muted-foreground">{materialsCountLabel}</p>
+              <p className="text-caption text-muted-foreground">{materialsCountLabel}</p>
             </CardHeader>
             <CardContent>
               <MaterialLibrary

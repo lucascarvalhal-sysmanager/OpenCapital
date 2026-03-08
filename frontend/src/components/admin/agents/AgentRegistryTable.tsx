@@ -63,7 +63,7 @@ export function AgentRegistryTable({
         <div className="grid gap-2 md:grid-cols-2">
           <Input placeholder="Buscar por nome, tipo ou descricao" value={search} onChange={(e) => onSearchChange(e.target.value)} />
           <select
-            className="h-9 rounded-md border border-input bg-background px-3 text-sm"
+            className="h-9 rounded-md border border-input bg-background px-3 text-data"
             value={filterType}
             onChange={(e) => onFilterTypeChange(e.target.value)}
           >
@@ -76,14 +76,14 @@ export function AgentRegistryTable({
           </select>
         </div>
 
-        {filtered.length === 0 ? <p className="text-sm text-muted-foreground">Nenhum agente encontrado.</p> : null}
+        {filtered.length === 0 ? <p className="text-data text-muted-foreground">Nenhum agente encontrado.</p> : null}
 
         {filtered.map((agent) => (
           <div key={agent.id} className="rounded-md border p-3">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
-                <p className="text-sm font-medium">{agent.name}</p>
-                <p className="text-xs text-muted-foreground">{agent.description}</p>
+                <p className="text-data font-medium">{agent.name}</p>
+                <p className="text-caption text-muted-foreground">{agent.description}</p>
                 <div className="mt-2 flex flex-wrap gap-2">
                   <Badge variant="secondary">{agent.type || "sem-tipo"}</Badge>
                   {agent.markets.map((market) => (

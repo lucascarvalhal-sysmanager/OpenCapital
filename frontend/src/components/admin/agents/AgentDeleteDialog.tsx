@@ -20,7 +20,7 @@ export function AgentDeleteDialog({ agentName, disabled, onConfirm }: AgentDelet
         <div className="fixed inset-0 z-50 grid place-items-center bg-black/30 p-4">
           <div className="w-full max-w-md rounded-lg border border-border bg-card p-4 shadow-sm">
             <h3 className="text-base font-semibold">Confirmar remocao</h3>
-            <p className="mt-2 text-sm text-muted-foreground">
+            <p className="mt-2 text-data text-muted-foreground">
               Deseja remover o agente <strong>{agentName}</strong>? Esta acao nao pode ser desfeita.
             </p>
             <div className="mt-4 flex justify-end gap-2">

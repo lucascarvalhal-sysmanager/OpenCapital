@@ -10,11 +10,11 @@ type AgentFiltersProps = {
 export function AgentFilters({ value, onChange }: AgentFiltersProps) {
   return (
     <div className="grid gap-3 rounded-lg border border-border p-3 sm:grid-cols-2">
-      <label className="space-y-1 text-sm" htmlFor="agents-market-filter">
+      <label className="space-y-1 text-data" htmlFor="agents-market-filter">
         <span className="text-muted-foreground">Filtrar por mercado</span>
         <select
           id="agents-market-filter"
-          className="h-10 w-full rounded-md border border-input bg-transparent px-3 text-sm outline-none"
+          className="h-10 w-full rounded-md border border-input bg-transparent px-3 text-data outline-none"
           value={value.market}
           onChange={(event) => onChange({ ...value, market: event.target.value as AgentFiltersValue["market"] })}
         >
@@ -25,7 +25,7 @@ export function AgentFilters({ value, onChange }: AgentFiltersProps) {
         </select>
       </label>
 
-      <label className="space-y-1 text-sm" htmlFor="agents-type-filter">
+      <label className="space-y-1 text-data" htmlFor="agents-type-filter">
         <span className="text-muted-foreground">Filtrar por tipo</span>
         <Input
           id="agents-type-filter"

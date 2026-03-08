@@ -89,8 +89,8 @@ export function AgentFormDialog({ open, mode, initialAgent, isSaving, onClose, o
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/30 p-4">
       <div className="w-full max-w-2xl rounded-lg border border-border bg-card p-4 shadow-sm">
-        <h3 className="text-lg font-semibold">{title}</h3>
-        <p className="mt-1 text-sm text-muted-foreground">Preencha os dados do agente do registry.</p>
+        <h3 className="text-h3">{title}</h3>
+        <p className="mt-1 text-data text-muted-foreground">Preencha os dados do agente do registry.</p>
 
         <form className="mt-4 grid gap-3 md:grid-cols-2" onSubmit={handleSubmit}>
           <Input
@@ -111,10 +111,10 @@ export function AgentFormDialog({ open, mode, initialAgent, isSaving, onClose, o
             value={form.engine_endpoint}
             onChange={(event) => setForm((prev) => ({ ...prev, engine_endpoint: event.target.value }))}
           />
-          <label className="flex flex-col gap-1 text-sm">
+          <label className="flex flex-col gap-1 text-data">
             Status
             <select
-              className="h-9 rounded-md border border-input bg-background px-3 text-sm"
+              className="h-9 rounded-md border border-input bg-background px-3 text-data"
               value={form.status}
               onChange={(event) => setForm((prev) => ({ ...prev, status: event.target.value as AgentStatus }))}
             >
@@ -123,19 +123,19 @@ export function AgentFormDialog({ open, mode, initialAgent, isSaving, onClose, o
             </select>
           </label>
 
-          <label className="md:col-span-2 flex flex-col gap-1 text-sm">
+          <label className="md:col-span-2 flex flex-col gap-1 text-data">
             Descricao
             <textarea
               required
-              className="min-h-24 rounded-md border border-input bg-background px-3 py-2 text-sm"
+              className="min-h-24 rounded-md border border-input bg-background px-3 py-2 text-data"
               value={form.description}
               onChange={(event) => setForm((prev) => ({ ...prev, description: event.target.value }))}
             />
           </label>
 
           <div className="md:col-span-2 grid gap-2">
-            <span className="text-sm">Mercados</span>
-            <label className="flex items-center gap-2 text-sm">
+            <span className="text-data">Mercados</span>
+            <label className="flex items-center gap-2 text-data">
               <input
                 type="checkbox"
                 checked={form.markets.includes("B3")}
@@ -143,7 +143,7 @@ export function AgentFormDialog({ open, mode, initialAgent, isSaving, onClose, o
               />
               B3
             </label>
-            <label className="flex items-center gap-2 text-sm">
+            <label className="flex items-center gap-2 text-data">
               <input
                 type="checkbox"
                 checked={form.markets.includes("indice")}
@@ -151,7 +151,7 @@ export function AgentFormDialog({ open, mode, initialAgent, isSaving, onClose, o
               />
               indice
             </label>
-            <label className="flex items-center gap-2 text-sm">
+            <label className="flex items-center gap-2 text-data">
               <input
                 type="checkbox"
                 checked={form.markets.includes("cripto")}
@@ -161,16 +161,16 @@ export function AgentFormDialog({ open, mode, initialAgent, isSaving, onClose, o
             </label>
           </div>
 
-          <label className="md:col-span-2 flex flex-col gap-1 text-sm">
+          <label className="md:col-span-2 flex flex-col gap-1 text-data">
             Config (JSON)
             <textarea
-              className="min-h-28 rounded-md border border-input bg-background px-3 py-2 text-sm"
+              className="min-h-28 rounded-md border border-input bg-background px-3 py-2 text-data"
               value={configText}
               onChange={(event) => setConfigText(event.target.value)}
             />
           </label>
 
-          {error ? <p className="md:col-span-2 text-sm text-destructive">{error}</p> : null}
+          {error ? <p className="md:col-span-2 text-data text-destructive">{error}</p> : null}
 
           <div className="md:col-span-2 flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={onClose}>
