@@ -91,7 +91,7 @@ export function OpenCapitalLogo({
   return (
     <span className={className ?? "inline-flex items-center gap-2"}>
       {showText ? (
-        <span className={textClassName ?? "text-lg font-semibold tracking-tight text-foreground"}>
+        <span className={textClassName ?? "text-h3 tracking-tight text-foreground"}>
           OpenCapital
         </span>
       ) : null}

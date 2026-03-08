@@ -68,27 +68,27 @@ export default function LoginPage() {
             <div className="animate-capital-reveal">
               <OpenCapitalLogo
                 className="inline-flex items-center gap-3"
-                textClassName="text-4xl font-semibold tracking-tight text-white"
+                textClassName="text-hero tracking-tight text-white"
                 markClassName="size-9 text-white"
               />
-              <h1 className="mt-8 max-w-lg text-4xl font-bold text-white">Bem-vindo de volta</h1>
-              <p className="mt-4 max-w-md text-lg text-white/80">
+              <h1 className="mt-8 max-w-lg text-hero text-white">Bem-vindo de volta</h1>
+              <p className="mt-4 max-w-md text-body-lg text-white/80">
                 Continue acompanhando performance, operacoes e evolucao da sua carteira.
               </p>
             </div>
 
             <div className="stagger-children mt-16 grid grid-cols-3 gap-8 text-center">
               <div>
-                <p className="font-mono text-3xl font-bold text-white">99.9%</p>
-                <p className="text-sm text-white/70">Uptime</p>
+                <p className="font-mono text-display text-white">99.9%</p>
+                <p className="text-data text-white/70">Uptime</p>
               </div>
               <div>
-                <p className="font-mono text-3xl font-bold text-white">&lt;50ms</p>
-                <p className="text-sm text-white/70">Latencia</p>
+                <p className="font-mono text-display text-white">&lt;50ms</p>
+                <p className="text-data text-white/70">Latencia</p>
               </div>
               <div>
-                <p className="font-mono text-3xl font-bold text-white">24/7</p>
-                <p className="text-sm text-white/70">Operacao</p>
+                <p className="font-mono text-display text-white">24/7</p>
+                <p className="text-data text-white/70">Operacao</p>
               </div>
             </div>
           </div>
@@ -105,14 +105,14 @@ export default function LoginPage() {
 
             <Card className="rounded-3xl border border-border bg-card p-1 shadow-xl">
               <CardHeader className="space-y-2 px-7 pt-7">
-                <CardTitle className="text-3xl font-bold">Entrar</CardTitle>
+                <CardTitle className="text-display">Entrar</CardTitle>
                 <CardDescription>Acesse sua conta de trader</CardDescription>
               </CardHeader>
 
               <CardContent className="px-7 pb-7">
                 <form onSubmit={onSubmit} className="space-y-5">
                   <div className="space-y-2">
-                    <label className="text-sm font-semibold text-foreground" htmlFor="email">
+                    <label className="text-data font-semibold text-foreground" htmlFor="email">
                       Email
                     </label>
                     <div className="relative">
@@ -131,7 +131,7 @@ export default function LoginPage() {
                   </div>
 
                   <div className="space-y-2">
-                    <label className="text-sm font-semibold text-foreground" htmlFor="password">
+                    <label className="text-data font-semibold text-foreground" htmlFor="password">
                       Senha
                     </label>
                     <div className="relative">
@@ -150,7 +150,7 @@ export default function LoginPage() {
                   </div>
 
                   {error ? (
-                    <p className="rounded-xl border border-loss/25 bg-loss/10 px-3 py-2 text-sm text-loss">
+                    <p className="rounded-xl border border-loss/25 bg-loss/10 px-3 py-2 text-data text-loss">
                       {error}
                     </p>
                   ) : null}
@@ -166,7 +166,7 @@ export default function LoginPage() {
               </CardContent>
             </Card>
 
-            <p className="mt-6 text-center text-sm text-muted-foreground">
+            <p className="mt-6 text-center text-data text-muted-foreground">
               <Link className="transition-colors hover:text-foreground" href="/">
                 ← Voltar para o site
               </Link>

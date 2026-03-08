@@ -89,7 +89,7 @@ export function PerformanceDashboard({
           <CardDescription>Falha ao carregar os dados de performance.</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
-          <p className="text-sm text-muted-foreground">{error}</p>
+          <p className="text-data text-muted-foreground">{error}</p>
           <Button onClick={onRetry}>Tentar novamente</Button>
         </CardContent>
       </Card>
@@ -104,7 +104,7 @@ export function PerformanceDashboard({
           <CardDescription>Resultado visivel primeiro.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
-          <p className="text-sm text-muted-foreground">
+          <p className="text-data text-muted-foreground">
             Ainda nao encontramos operacoes para gerar o comparativo. Assim que os dados forem inseridos,
             o grafico sera atualizado automaticamente.
           </p>

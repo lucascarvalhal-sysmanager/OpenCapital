@@ -11,6 +11,12 @@ describe("getRedirectPath", () => {
     expect(getRedirectPath("/login", { authToken: "token", mustChangePassword: false })).toBe("/dashboard");
   });
 
+  it("redirects authenticated admin from login to admin home", () => {
+    expect(getRedirectPath("/login", { authToken: "token", role: "admin", mustChangePassword: false })).toBe(
+      "/admin"
+    );
+  });
+
   it("forces password onboarding when claim is enabled", () => {
     expect(getRedirectPath("/dashboard", { authToken: "token", mustChangePassword: true })).toBe(
       "/onboarding/password"
@@ -27,6 +33,30 @@ describe("getRedirectPath", () => {
 
   it("blocks non-operator user from operator routes", () => {
     expect(getRedirectPath("/operator", { authToken: "token", role: "admin" })).toBe("/dashboard");
+  });
+
+  it("does not force onboarding for admin users and sends to admin home", () => {
+    expect(
+      getRedirectPath("/dashboard", {
+        authToken: "token",
+        role: "admin",
+        mustChangePassword: false,
+        termsAccepted: false,
+        assessmentCompleted: false
+      })
+    ).toBe("/admin");
+  });
+
+  it("redirects admin away from trader dashboard", () => {
+    expect(getRedirectPath("/dashboard", { authToken: "token", role: "admin" })).toBe("/admin");
+  });
+
+  it("redirects admin away from trader education area", () => {
+    expect(getRedirectPath("/education/live", { authToken: "token", role: "admin" })).toBe("/admin");
+  });
+
+  it("redirects admin away from trader agents area", () => {
+    expect(getRedirectPath("/agents", { authToken: "token", role: "admin" })).toBe("/admin");
   });
 
   it("forces terms onboarding before protected areas", () => {
@@ -97,5 +127,21 @@ describe("getRedirectPath", () => {
         assessmentCompleted: true
       })
     ).toBe("/dashboard");
+  });
+
+  it("keeps agents route accessible for authenticated trader", () => {
+    expect(
+      getRedirectPath("/agents", {
+        authToken: "token",
+        role: "trader",
+        mustChangePassword: false,
+        termsAccepted: true,
+        assessmentCompleted: true
+      })
+    ).toBeNull();
+  });
+
+  it("does not redirect authenticated user without role from dashboard (avoid redirect loop)", () => {
+    expect(getRedirectPath("/dashboard", { authToken: "token" })).toBeNull();
   });
 });

@@ -19,7 +19,7 @@ export default function OperatorPage() {
             </div>
           </CardHeader>
           <CardContent>
-            <p className="text-sm text-muted-foreground">
+            <p className="text-data text-muted-foreground">
               Funcionalidades operacionais serao adicionadas em breve.
             </p>
           </CardContent>

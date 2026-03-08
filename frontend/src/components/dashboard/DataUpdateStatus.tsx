@@ -50,7 +50,7 @@ export function DataUpdateStatus({
           <CardDescription>Falha ao carregar o status.</CardDescription>
         </CardHeader>
         <CardContent>
-          <p className="text-sm text-muted-foreground">{error}</p>
+          <p className="text-data text-muted-foreground">{error}</p>
         </CardContent>
       </Card>
     );
@@ -72,11 +72,11 @@ export function DataUpdateStatus({
       </CardHeader>
       <CardContent className="space-y-2">
         {lastDataUpdateAt ? (
-          <p className="text-sm text-muted-foreground">
+          <p className="text-data text-muted-foreground">
             Ultima atualizacao: <span className="font-mono">{formatDateTime(lastDataUpdateAt)}</span>
           </p>
         ) : (
-          <p className="text-sm text-muted-foreground">Sem atualizacao registrada</p>
+          <p className="text-data text-muted-foreground">Sem atualizacao registrada</p>
         )}
 
         <Badge

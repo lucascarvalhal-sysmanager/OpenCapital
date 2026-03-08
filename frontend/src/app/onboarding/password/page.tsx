@@ -65,7 +65,7 @@ export default function PasswordOnboardingPage() {
         <div className="mb-8 flex justify-center">
           <OpenCapitalLogo
             className="inline-flex items-center gap-2"
-            textClassName="text-lg font-semibold tracking-tight text-foreground"
+            textClassName="text-h3 tracking-tight text-foreground"
             markClassName="size-6 text-signal-green"
           />
         </div>
@@ -75,14 +75,14 @@ export default function PasswordOnboardingPage() {
             <div className="mx-auto flex size-12 items-center justify-center rounded-xl bg-primary/10">
               <Lock className="size-6 text-primary" />
             </div>
-            <CardTitle className="text-xl font-bold">Troca de senha obrigatoria</CardTitle>
+            <CardTitle className="text-h2">Troca de senha obrigatoria</CardTitle>
             <CardDescription>Defina uma nova senha para continuar.</CardDescription>
           </CardHeader>
 
           <CardContent>
             <form onSubmit={onSubmit} className="space-y-4">
               <div className="space-y-2">
-                <label className="text-sm font-semibold text-foreground" htmlFor="new-password">
+                <label className="text-data font-semibold text-foreground" htmlFor="new-password">
                   Nova senha
                 </label>
                 <Input
@@ -99,7 +99,7 @@ export default function PasswordOnboardingPage() {
               </div>
 
               <div className="space-y-2">
-                <label className="text-sm font-semibold text-foreground" htmlFor="confirm-password">
+                <label className="text-data font-semibold text-foreground" htmlFor="confirm-password">
                   Confirmar nova senha
                 </label>
                 <Input
@@ -115,11 +115,11 @@ export default function PasswordOnboardingPage() {
               </div>
 
               {newPassword && confirmPassword && newPassword !== confirmPassword ? (
-                <p className="text-sm text-caution">As senhas nao coincidem.</p>
+                <p className="text-data text-caution">As senhas nao coincidem.</p>
               ) : null}
 
               {error ? (
-                <p className="rounded-xl border border-loss/25 bg-loss/10 px-3 py-2 text-sm text-loss">
+                <p className="rounded-xl border border-loss/25 bg-loss/10 px-3 py-2 text-data text-loss">
                   {error}
                 </p>
               ) : null}

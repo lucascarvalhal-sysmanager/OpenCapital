@@ -1,27 +1,44 @@
-import { Shield } from "lucide-react";
+import Link from "next/link";
 
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 export default function AdminPage() {
   return (
-    <main className="mx-auto max-w-6xl p-6">
-      <div className="animate-capital-reveal">
-        <Card className="border border-border">
-          <CardHeader className="space-y-2">
-            <div className="flex items-center gap-2">
-              <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10">
-                <Shield className="size-5 text-primary" />
-              </div>
-              <div>
-                <CardTitle>Painel Admin</CardTitle>
-                <CardDescription>Acesso restrito para role admin.</CardDescription>
-              </div>
-            </div>
+    <main className="mx-auto max-w-6xl space-y-4 p-6">
+      <h1 className="text-h1 tracking-tight">Painel Admin</h1>
+      <p className="text-data text-muted-foreground">Gerencie modulos administrativos da plataforma.</p>
+
+      <div className="grid gap-3 md:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Educacao</CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-sm text-muted-foreground">
-              Funcionalidades administrativas serao adicionadas em breve.
-            </p>
+            <Link href="/admin/education" className="text-data font-medium text-primary underline-offset-4 hover:underline">
+              Ir para Educacao Admin
+            </Link>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Registry de Agentes</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Link href="/admin/agents" className="text-data font-medium text-primary underline-offset-4 hover:underline">
+              Ir para Agentes Admin
+            </Link>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Audit Logs</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Link href="/admin/audit-logs" className="text-data font-medium text-primary underline-offset-4 hover:underline">
+              Ir para Audit Logs
+            </Link>
           </CardContent>
         </Card>
       </div>

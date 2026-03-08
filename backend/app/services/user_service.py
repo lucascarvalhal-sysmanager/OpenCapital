@@ -119,6 +119,12 @@ class UserService:
         snapshot = self._user_doc(uid).get()
         data = snapshot.to_dict() if getattr(snapshot, "exists", False) else {}
         return {
+            "user_name": data.get("user_name"),
+            "investment_profile": data.get("investment_profile"),
+            "investment_mode": data.get("investment_mode"),
+            "experience_years": data.get("experience_years"),
+            "risk_tolerance_level": data.get("risk_tolerance_level"),
+            "market_knowledge": data.get("market_knowledge"),
             "trader_level": data.get("trader_level"),
             "assessment_completed": bool(data.get("assessment_completed", False)),
             "assessment_completed_at": data.get("assessment_completed_at"),
@@ -129,29 +135,34 @@ class UserService:
     @staticmethod
     def _compute_trader_level(
         *,
-        experience_level: str,
-        financial_knowledge: str,
-        risk_tolerance: str,
+        experience_years: str,
+        market_knowledge: str,
+        risk_tolerance_level: str,
+        investment_profile: str,
     ) -> str:
         score_map = {
-            "experiencia_zero": 0,
-            "alguma_experiencia": 1,
-            "experiente": 2,
+            "0_1": 0,
+            "2_5": 1,
+            "6_plus": 2,
+            "basico": 0,
+            "intermediario": 1,
+            "avancado": 2,
             "baixo": 0,
             "medio": 1,
             "alto": 2,
-            "conservador": 0,
-            "moderado": 1,
-            "agressivo": 2,
+            "preservacao": 0,
+            "equilibrado": 1,
+            "crescimento": 2,
         }
         score = (
-            score_map[experience_level]
-            + score_map[financial_knowledge]
-            + score_map[risk_tolerance]
+            score_map[experience_years]
+            + score_map[market_knowledge]
+            + score_map[risk_tolerance_level]
+            + score_map[investment_profile]
         )
-        if score <= 2:
+        if score <= 3:
             return "iniciante"
-        if score <= 4:
+        if score <= 6:
             return "intermediario"
         return "avancado"
 
@@ -159,9 +170,12 @@ class UserService:
         self,
         *,
         uid: str,
-        experience_level: str,
-        financial_knowledge: str,
-        risk_tolerance: str,
+        user_name: str,
+        investment_profile: str,
+        investment_mode: str,
+        experience_years: str,
+        risk_tolerance_level: str,
+        market_knowledge: str,
         assessment_version: str,
         assessment_source: str,
         request_id: str,
@@ -175,23 +189,33 @@ class UserService:
         now_iso = self._now_iso()
 
         trader_level = self._compute_trader_level(
-            experience_level=experience_level,
-            financial_knowledge=financial_knowledge,
-            risk_tolerance=risk_tolerance,
+            experience_years=experience_years,
+            market_knowledge=market_knowledge,
+            risk_tolerance_level=risk_tolerance_level,
+            investment_profile=investment_profile,
         )
         if not completed_at:
             completed_at = now_iso
 
         payload = {
+            "user_name": user_name,
+            "investment_profile": investment_profile,
+            "investment_mode": investment_mode,
+            "experience_years": experience_years,
+            "risk_tolerance_level": risk_tolerance_level,
+            "market_knowledge": market_knowledge,
             "trader_level": trader_level,
             "assessment_completed": True,
             "assessment_completed_at": completed_at,
             "assessment_version": assessment_version,
             "assessment_source": assessment_source,
             "assessment_answers": {
-                "experience_level": experience_level,
-                "financial_knowledge": financial_knowledge,
-                "risk_tolerance": risk_tolerance,
+                "user_name": user_name,
+                "investment_profile": investment_profile,
+                "investment_mode": investment_mode,
+                "experience_years": experience_years,
+                "risk_tolerance_level": risk_tolerance_level,
+                "market_knowledge": market_knowledge,
             },
             "education_profile_level": trader_level,
             "mission_profile_level": trader_level,

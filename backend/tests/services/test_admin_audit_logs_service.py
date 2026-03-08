@@ -1,0 +1,152 @@
+from __future__ import annotations
+
+from app.services.admin_audit_logs_service import AdminAuditLogsService
+
+
+class _FakeSnapshot:
+    def __init__(self, payload: dict, doc_id: str) -> None:
+        self._payload = payload
+        self.id = doc_id
+
+    def to_dict(self) -> dict:
+        return dict(self._payload)
+
+
+class _FakeCollection:
+    def __init__(self, docs: dict[str, dict]) -> None:
+        self._docs = docs
+
+    def stream(self):
+        return [_FakeSnapshot(payload, doc_id) for doc_id, payload in self._docs.items()]
+
+    def document(self, doc_id: str):
+        payload = self._docs.get(doc_id)
+        if payload is None:
+            return _FakeDocRef(None, doc_id)
+        return _FakeDocRef(payload, doc_id)
+
+
+class _FakeDocRef:
+    def __init__(self, payload: dict | None, doc_id: str) -> None:
+        self._payload = payload
+        self.id = doc_id
+
+    def get(self):
+        if self._payload is None:
+            return _FakeGetSnapshot(False, {})
+        return _FakeGetSnapshot(True, self._payload)
+
+
+class _FakeGetSnapshot:
+    def __init__(self, exists: bool, payload: dict) -> None:
+        self.exists = exists
+        self._payload = payload
+
+    def to_dict(self) -> dict:
+        return dict(self._payload)
+
+
+class _FakeDB:
+    def __init__(self, docs: dict[str, dict], users: dict[str, dict] | None = None, agents: dict[str, dict] | None = None) -> None:
+        self._docs = docs
+        self._users = users or {}
+        self._agents = agents or {}
+
+    def collection(self, name: str):
+        if name == "audit_logs":
+            return _FakeCollection(self._docs)
+        if name == "users":
+            return _FakeCollection(self._users)
+        if name == "agent_configs":
+            return _FakeCollection(self._agents)
+        raise AssertionError(f"unexpected collection {name}")
+
+
+def test_list_logs_filters_and_paginates() -> None:
+    service = AdminAuditLogsService(
+        db_client=_FakeDB(
+            {
+                "1": {
+                    "id": "1",
+                    "timestamp": "2026-03-07T10:00:00+00:00",
+                    "agentId": "agent-a",
+                    "userId": "user-1",
+                    "requestId": "req-1",
+                    "action": "agent.invoke",
+                    "status": "success",
+                },
+                "2": {
+                    "id": "2",
+                    "timestamp": "2026-03-07T11:00:00+00:00",
+                    "agentId": "agent-a",
+                    "userId": "user-2",
+                    "requestId": "req-2",
+                    "action": "agent.invoke",
+                    "status": "success",
+                },
+                "3": {
+                    "id": "3",
+                    "timestamp": "2026-03-07T12:00:00+00:00",
+                    "agentId": "agent-b",
+                    "userId": "user-1",
+                    "requestId": "req-3",
+                    "action": "agent.feedback",
+                    "status": "success",
+                },
+            }
+        )
+    )
+
+    payload = service.list_logs(page=1, page_size=1, agent_id="agent-a", action="agent.invoke")
+
+    assert payload["pagination"]["total"] == 2
+    assert len(payload["logs"]) == 1
+    assert payload["logs"][0]["agent_id"] == "agent-a"
+    assert payload["filters"]["action"] == "agent.invoke"
+
+
+def test_list_logs_sanitizes_sensitive_fields() -> None:
+    service = AdminAuditLogsService(
+        db_client=_FakeDB(
+            {
+                "1": {
+                    "id": "1",
+                    "timestamp": "2026-03-07T10:00:00+00:00",
+                    "agentId": "agent-a",
+                    "userId": "user-1",
+                    "requestId": "req-1",
+                    "action": "agent.invoke",
+                    "inputData": {"token": "secret-token", "asset": "PETR4"},
+                }
+            }
+        )
+    )
+
+    payload = service.list_logs()
+    item = payload["logs"][0]
+    assert item["input_data"]["token"] == "[REDACTED]"
+    assert item["input_data"]["asset"] == "PETR4"
+
+
+def test_list_logs_enriches_agent_and_user_names() -> None:
+    service = AdminAuditLogsService(
+        db_client=_FakeDB(
+            docs={
+                "1": {
+                    "id": "1",
+                    "timestamp": "2026-03-07T10:00:00+00:00",
+                    "agentId": "agent-a",
+                    "userId": "user-1",
+                    "requestId": "req-1",
+                    "action": "agent.invoke",
+                }
+            },
+            users={"user-1": {"user_name": "Lucas"}},
+            agents={"agent-a": {"name": "Scout IA"}},
+        )
+    )
+
+    payload = service.list_logs()
+    item = payload["logs"][0]
+    assert item["agent_name"] == "Scout IA"
+    assert item["user_name"] == "Lucas"

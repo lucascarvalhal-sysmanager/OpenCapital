@@ -9,7 +9,6 @@ import { WeeklySchedule } from "@/components/education/WeeklySchedule";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { apiRequest } from "@/lib/api-client";
 import type { LiveClass } from "@/components/education/LiveClassCard";
 
@@ -150,7 +149,7 @@ export default function LiveEducationPage() {
         <div>
           <Link
             href="/dashboard"
-            className="inline-flex items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground"
+            className="inline-flex items-center gap-1 text-data text-muted-foreground transition-colors hover:text-foreground"
           >
             <ArrowLeft className="size-4" /> Voltar
           </Link>
@@ -158,14 +157,18 @@ export default function LiveEducationPage() {
 
         <section className="space-y-4">
           <div className="space-y-3">
-            <h1 className="text-2xl font-bold tracking-tight">Educacao ao Vivo</h1>
-            <Tabs defaultValue="live">
-              <TabsList>
-                <TabsTrigger value="inicio">Inicio</TabsTrigger>
-                <TabsTrigger value="cursos">Cursos</TabsTrigger>
-                <TabsTrigger value="live">Gravacoes</TabsTrigger>
-              </TabsList>
-            </Tabs>
+            <h1 className="text-h1 tracking-tight">Educacao ao Vivo</h1>
+            <div className="flex flex-wrap gap-2">
+              <Link href="/education/live" className={buttonVariants({ size: "sm" })}>
+                Aulas ao vivo
+              </Link>
+              <Link href="/education/videos" className={buttonVariants({ variant: "outline", size: "sm" })}>
+                Gravacoes
+              </Link>
+              <Link href="/education/library" className={buttonVariants({ variant: "outline", size: "sm" })}>
+                Biblioteca
+              </Link>
+            </div>
           </div>
 
           <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
@@ -182,13 +185,13 @@ export default function LiveEducationPage() {
                   </div>
 
                   <div className="space-y-2">
-                    <h2 className="text-3xl font-bold tracking-tight">
+                    <h2 className="text-display tracking-tight">
                       {featuredClass?.title ?? "Analise Tecnica Avancada"}
                     </h2>
-                    <p className="text-sm text-white/75">
+                    <p className="text-data text-white/75">
                       Prof. {featuredClass?.professor ?? "Ricardo Almeida"} • {weekRange}
                     </p>
-                    <p className="max-w-2xl text-sm text-white/70">
+                    <p className="max-w-2xl text-data text-white/70">
                       Padroes graficos, suportes, resistencias e indicadores para operacoes de curto
                       prazo.
                     </p>
@@ -204,7 +207,7 @@ export default function LiveEducationPage() {
                       >
                         <PlayCircle className="size-4" /> Entrar na Sala
                       </a>
-                      <span className="inline-flex items-center gap-1 text-sm text-white/70">
+                      <span className="inline-flex items-center gap-1 text-data text-white/70">
                         <Clock3 className="size-4" /> {featuredClass.durationMinutes} min
                       </span>
                     </div>
@@ -216,7 +219,7 @@ export default function LiveEducationPage() {
                 <CardHeader className="pb-3">
                   <div className="flex items-center justify-between">
                     <CardTitle className="text-base">Grade da Semana</CardTitle>
-                    <span className="text-xs font-mono text-muted-foreground">{weekRange}</span>
+                    <span className="text-mono-sm font-mono text-muted-foreground">{weekRange}</span>
                   </div>
                 </CardHeader>
                 <CardContent>
@@ -233,7 +236,7 @@ export default function LiveEducationPage() {
             <aside className="space-y-3 rounded-xl border border-border/60 bg-card/30 p-4">
               <div className="flex items-center justify-between">
                 <h2 className="text-base font-semibold">Biblioteca</h2>
-                <span className="text-xs text-muted-foreground">Ver tudo</span>
+                <span className="text-caption text-muted-foreground">Ver tudo</span>
               </div>
               {libraryItems.map((item) => (
                 <div key={item.title} className="flex items-start gap-3 rounded-lg border border-border/60 px-3 py-2.5">
@@ -251,8 +254,8 @@ export default function LiveEducationPage() {
                     )}
                   </span>
                   <div>
-                    <p className="text-sm font-medium text-foreground">{item.title}</p>
-                    <p className="text-xs text-muted-foreground">{item.type}</p>
+                    <p className="text-data font-medium text-foreground">{item.title}</p>
+                    <p className="text-caption text-muted-foreground">{item.type}</p>
                   </div>
                 </div>
               ))}
@@ -261,12 +264,12 @@ export default function LiveEducationPage() {
         </section>
 
         <section className="rounded-xl border border-info/20 bg-info/10 px-4 py-3">
-          <p className="text-sm text-foreground/80">
+          <p className="text-data text-foreground/80">
             Grade da semana com aulas ao vivo via Zoom. Periodo atual:{" "}
             <span className="font-mono">{weekRange}</span>
           </p>
           {shouldUseMock ? (
-            <p className="mt-1 text-xs font-medium text-info">
+            <p className="mt-1 text-caption text-info">
               Exibindo grade mock para demonstracao visual.
             </p>
           ) : null}

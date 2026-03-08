@@ -116,10 +116,10 @@ export default function HomePage() {
           <div className="stagger-children mx-auto mt-16 grid max-w-2xl grid-cols-2 gap-6 sm:grid-cols-4">
             {STATS.map((stat) => (
               <div key={stat.label} className="space-y-1">
-                <p className="font-mono text-2xl font-bold text-foreground sm:text-3xl">
+                <p className="font-mono text-h1 text-foreground sm:text-display">
                   {stat.value}
                 </p>
-                <p className="text-sm text-muted-foreground">{stat.label}</p>
+                <p className="text-data text-muted-foreground">{stat.label}</p>
               </div>
             ))}
           </div>
@@ -134,7 +134,7 @@ export default function HomePage() {
       <section id="features" className="mx-auto max-w-6xl px-6 py-20">
         <div className="text-center">
           <p className="text-overline uppercase tracking-wider text-primary">Funcionalidades</p>
-          <h2 className="mt-2 text-h1 font-bold text-foreground">
+          <h2 className="mt-2 text-h1 text-foreground">
             Tudo que voce precisa em uma plataforma
           </h2>
           <p className="mx-auto mt-3 max-w-xl text-muted-foreground">
@@ -153,7 +153,7 @@ export default function HomePage() {
                 <feature.icon className="size-5 text-primary" />
               </div>
               <h3 className="mt-4 text-base font-semibold text-foreground">{feature.title}</h3>
-              <p className="mt-2 text-sm text-muted-foreground">{feature.description}</p>
+              <p className="mt-2 text-data text-muted-foreground">{feature.description}</p>
             </div>
           ))}
         </div>
@@ -167,7 +167,7 @@ export default function HomePage() {
       <section className="mx-auto max-w-6xl px-6 py-20">
         <div className="text-center">
           <p className="text-overline uppercase tracking-wider text-primary">Ecossistema</p>
-          <h2 className="mt-2 text-h1 font-bold text-foreground">
+          <h2 className="mt-2 text-h1 text-foreground">
             Tres agentes, uma estrategia
           </h2>
         </div>
@@ -177,8 +177,8 @@ export default function HomePage() {
             <div className="flex size-12 items-center justify-center rounded-xl bg-primary/10">
               <Layers className="size-6 text-primary" />
             </div>
-            <h3 className="mt-4 text-lg font-semibold text-foreground">Trading Agent</h3>
-            <p className="mt-2 text-sm text-muted-foreground">
+            <h3 className="mt-4 text-h3 text-foreground">Trading Agent</h3>
+            <p className="mt-2 text-data text-muted-foreground">
               Executa operacoes automaticas baseadas em sinais dos agentes de analise, respeitando
               limites de risco pre-definidos.
             </p>
@@ -188,8 +188,8 @@ export default function HomePage() {
             <div className="flex size-12 items-center justify-center rounded-xl bg-info/10">
               <BarChart3 className="size-6 text-info" />
             </div>
-            <h3 className="mt-4 text-lg font-semibold text-foreground">Analysis Agent</h3>
-            <p className="mt-2 text-sm text-muted-foreground">
+            <h3 className="mt-4 text-h3 text-foreground">Analysis Agent</h3>
+            <p className="mt-2 text-data text-muted-foreground">
               Analise tecnica e fundamentalista em tempo real. Identifica padroes, tendencias e
               pontos de entrada/saida.
             </p>
@@ -199,8 +199,8 @@ export default function HomePage() {
             <div className="flex size-12 items-center justify-center rounded-xl bg-caution/10">
               <Globe className="size-6 text-caution" />
             </div>
-            <h3 className="mt-4 text-lg font-semibold text-foreground">Risk Agent</h3>
-            <p className="mt-2 text-sm text-muted-foreground">
+            <h3 className="mt-4 text-h3 text-foreground">Risk Agent</h3>
+            <p className="mt-2 text-data text-muted-foreground">
               Monitora exposicao, correlacao e drawdown continuamente. Ajusta posicoes
               automaticamente em cenarios de estresse.
             </p>
@@ -216,7 +216,7 @@ export default function HomePage() {
           style={{ background: "var(--gradient-surface)" }}
         />
         <div className="relative mx-auto max-w-6xl px-6 py-20 text-center">
-          <h2 className="text-h1 font-bold text-foreground">
+          <h2 className="text-h1 text-foreground">
             Pronto para comecar?
           </h2>
           <p className="mx-auto mt-3 max-w-md text-muted-foreground">
@@ -238,7 +238,7 @@ export default function HomePage() {
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
           <OpenCapitalLogo
             className="inline-flex items-center gap-2"
-            textClassName="text-sm font-semibold tracking-tight text-muted-foreground"
+            textClassName="text-data font-semibold tracking-tight text-muted-foreground"
             markClassName="size-4 text-muted-foreground"
           />
           <span className="font-mono text-caption text-muted-foreground">

@@ -29,10 +29,10 @@ export function WeeklySchedule({ classes, isLoading, error, onRetry }: WeeklySch
       <section>
         <div className="space-y-1">
           <h2 className="text-base font-semibold">Grade da Semana</h2>
-          <p className="text-sm text-muted-foreground">Falha ao carregar aulas ao vivo.</p>
+          <p className="text-data text-muted-foreground">Falha ao carregar aulas ao vivo.</p>
         </div>
         <div className="mt-3 space-y-3">
-          <p className="text-sm text-muted-foreground">{error}</p>
+          <p className="text-data text-muted-foreground">{error}</p>
           <Button onClick={onRetry}>Tentar novamente</Button>
         </div>
       </section>
@@ -44,12 +44,12 @@ export function WeeklySchedule({ classes, isLoading, error, onRetry }: WeeklySch
       <section>
         <div className="space-y-1">
           <h2 className="text-base font-semibold">Grade da Semana</h2>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-data text-muted-foreground">
             Aulas ao vivo organizadas em formato de timeline semanal.
           </p>
         </div>
         <div className="mt-3">
-          <p className="text-sm text-muted-foreground">Nenhuma aula programada para esta semana</p>
+          <p className="text-data text-muted-foreground">Nenhuma aula programada para esta semana</p>
         </div>
       </section>
     );

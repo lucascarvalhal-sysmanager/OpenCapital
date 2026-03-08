@@ -68,7 +68,7 @@ export default function TermsOnboardingPage() {
         <div className="mb-8 flex justify-center">
           <OpenCapitalLogo
             className="inline-flex items-center gap-2"
-            textClassName="text-lg font-semibold tracking-tight text-foreground"
+            textClassName="text-h3 tracking-tight text-foreground"
             markClassName="size-6 text-signal-green"
           />
         </div>
@@ -78,14 +78,14 @@ export default function TermsOnboardingPage() {
             <div className="mx-auto flex size-12 items-center justify-center rounded-xl bg-primary/10">
               <ShieldCheck className="size-6 text-primary" />
             </div>
-            <CardTitle className="text-xl font-bold">Termos de Uso e Disclaimer de Risco</CardTitle>
+            <CardTitle className="text-h2">Termos de Uso e Disclaimer de Risco</CardTitle>
             <CardDescription>
               Leia atentamente antes de prosseguir.
             </CardDescription>
           </CardHeader>
 
           <CardContent>
-            <div className="mb-6 space-y-3 rounded-xl border border-border bg-muted/50 p-4 text-sm text-muted-foreground">
+            <div className="mb-6 space-y-3 rounded-xl border border-border bg-muted/50 p-4 text-data text-muted-foreground">
               <p>
                 Este produto oferece conteudo educacional e suporte a decisao. Operacoes em renda variavel envolvem risco de
                 perda parcial ou total do capital.
@@ -108,13 +108,13 @@ export default function TermsOnboardingPage() {
                   onChange={(event) => setAccepted(event.target.checked)}
                   className="mt-0.5 size-4 accent-primary"
                 />
-                <span className="text-sm text-foreground">
+                <span className="text-data text-foreground">
                   Li e aceito os Termos de Uso, Disclaimer de Risco e o consentimento LGPD.
                 </span>
               </label>
 
               {error ? (
-                <p className="rounded-xl border border-loss/25 bg-loss/10 px-3 py-2 text-sm text-loss">
+                <p className="rounded-xl border border-loss/25 bg-loss/10 px-3 py-2 text-data text-loss">
                   {error}
                 </p>
               ) : null}

@@ -1,7 +1,7 @@
 "use client";
 
 import { signOut } from "firebase/auth";
-import { GraduationCap, LayoutDashboard, LogOut } from "lucide-react";
+import { Brain, GraduationCap, LayoutDashboard, LogOut, ScrollText, Shield, Wrench } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 
@@ -10,17 +10,30 @@ import { useAuthStore } from "@/stores/auth-store";
 import { cn } from "@/lib/utils";
 
 import { OpenCapitalLogo } from "./brand/open-capital-logo";
+import { ThemeToggle } from "./theme-toggle";
 import { Button } from "./ui/button";
-
-const NAV_ITEMS = [
-  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/education/live", label: "Capital School", icon: GraduationCap },
-] as const;
 
 export function AppHeader() {
   const pathname = usePathname();
   const router = useRouter();
   const email = useAuthStore((s) => s.email);
+  const role = useAuthStore((s) => s.role);
+
+  const navItems =
+    role === "admin"
+      ? ([
+          { href: "/admin", label: "Painel Admin", icon: Shield },
+          { href: "/admin/education", label: "Educacao Admin", icon: GraduationCap },
+          { href: "/admin/agents", label: "Agentes Admin", icon: Brain },
+          { href: "/admin/audit-logs", label: "Audit Logs", icon: ScrollText },
+        ] as const)
+      : role === "operador"
+      ? ([{ href: "/operator", label: "Painel Operador", icon: Wrench }] as const)
+      : ([
+          { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+          { href: "/agents", label: "Agentes", icon: Brain },
+          { href: "/education/live", label: "Capital School", icon: GraduationCap },
+        ] as const);
 
   async function handleLogout() {
     if (auth) {
@@ -47,14 +60,14 @@ export function AppHeader() {
           </Link>
 
           <nav className="hidden items-center gap-1 sm:flex">
-            {NAV_ITEMS.map((item) => {
+            {navItems.map((item) => {
               const active = pathname === item.href;
               return (
                 <Link
                   key={item.href}
                   href={item.href}
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors",
+                    "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-data font-medium transition-colors",
                     active
                       ? "bg-primary/10 text-primary"
                       : "text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -70,10 +83,11 @@ export function AppHeader() {
 
         <div className="flex items-center gap-3">
           {email ? (
-            <span className="hidden text-sm text-muted-foreground sm:block">
+            <span className="hidden text-data text-muted-foreground sm:block">
               {email}
             </span>
           ) : null}
+          <ThemeToggle />
           <Button variant="ghost" size="sm" onClick={handleLogout}>
             <LogOut className="size-4" />
             <span className="hidden sm:inline">Sair</span>

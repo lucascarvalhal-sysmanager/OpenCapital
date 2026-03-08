@@ -44,7 +44,7 @@ export function AgentAccuracyCard({ data, isLoading, error, onRetry }: AgentAccu
           <CardDescription>Falha ao carregar a acertividade.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
-          <p className="text-sm text-muted-foreground">{error}</p>
+          <p className="text-data text-muted-foreground">{error}</p>
           <Button onClick={onRetry}>Tentar novamente</Button>
         </CardContent>
       </Card>
@@ -68,21 +68,21 @@ export function AgentAccuracyCard({ data, isLoading, error, onRetry }: AgentAccu
             <p className="font-mono text-price-lg text-foreground">
               {formatPercent(data.accuracyRatePct ?? 0)}
             </p>
-            <p className="text-sm text-muted-foreground">
+            <p className="text-data text-muted-foreground">
               Base de <span className="font-mono">{data.accuracySampleSize}</span> recomendacoes com resultado.
             </p>
           </>
         ) : (
-          <p className="text-sm text-muted-foreground">{fallbackMessage}</p>
+          <p className="text-data text-muted-foreground">{fallbackMessage}</p>
         )}
 
         <TooltipProvider>
           <Tooltip>
-            <TooltipTrigger className="text-sm text-info underline underline-offset-2">
+            <TooltipTrigger className="text-data text-info underline underline-offset-2">
               Como calculamos
             </TooltipTrigger>
             <TooltipContent>
-              <span className="font-mono text-xs">
+              <span className="text-mono-sm font-mono">
                 {data?.accuracyFormulaHint ?? "acertos / recomendacoes_com_resultado * 100"}
               </span>
             </TooltipContent>

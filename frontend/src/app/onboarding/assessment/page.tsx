@@ -19,7 +19,8 @@ import { cn } from "@/lib/utils";
 type AssessmentStep = {
   key: keyof AssessmentAnswers;
   title: string;
-  options: Array<{ value: AssessmentAnswers[keyof AssessmentAnswers]; label: string; description: string }>;
+  options?: Array<{ value: AssessmentAnswers[keyof AssessmentAnswers]; label: string; description: string }>;
+  inputPlaceholder?: string;
 };
 
 type AssessmentResponse = {
@@ -30,30 +31,53 @@ type AssessmentResponse = {
 
 const steps: AssessmentStep[] = [
   {
-    key: "experienceLevel",
-    title: "Qual seu nivel de experiencia com trading?",
+    key: "userName",
+    title: "Como voce gostaria de ser chamado?",
+    inputPlaceholder: "Digite seu nome",
+  },
+  {
+    key: "investmentProfile",
+    title: "Qual seu perfil de investimento?",
     options: [
-      { value: "experiencia_zero", label: "Iniciante", description: "Estou comecando agora" },
-      { value: "alguma_experiencia", label: "Intermediario", description: "Ja operei algumas vezes" },
-      { value: "experiente", label: "Experiente", description: "Opero com frequencia" },
+      { value: "preservacao", label: "Preservacao", description: "Foco em manter capital e volatilidade baixa" },
+      { value: "equilibrado", label: "Equilibrado", description: "Busca equilibrio entre risco e retorno" },
+      { value: "crescimento", label: "Crescimento", description: "Busca crescimento com maior tolerancia a risco" },
     ],
   },
   {
-    key: "financialKnowledge",
-    title: "Como voce classifica seu conhecimento financeiro?",
+    key: "investmentMode",
+    title: "Qual seu modo de investimento preferido?",
     options: [
-      { value: "baixo", label: "Basico", description: "Conheco o essencial" },
-      { value: "medio", label: "Intermediario", description: "Entendo os principais conceitos" },
-      { value: "alto", label: "Avancado", description: "Domino analise tecnica e fundamentalista" },
+      { value: "curto_prazo", label: "Curto prazo", description: "Operacoes rapidas e frequentes" },
+      { value: "medio_prazo", label: "Medio prazo", description: "Posicoes por dias ou semanas" },
+      { value: "longo_prazo", label: "Longo prazo", description: "Foco em horizonte de meses/anos" },
     ],
   },
   {
-    key: "riskTolerance",
-    title: "Qual seu apetite a risco?",
+    key: "experienceYears",
+    title: "Ha quanto tempo voce investe ou opera?",
     options: [
-      { value: "conservador", label: "Conservador", description: "Prefiro seguranca a rentabilidade" },
-      { value: "moderado", label: "Moderado", description: "Aceito algum risco por retorno maior" },
-      { value: "agressivo", label: "Agressivo", description: "Busco maximo retorno, aceito alta volatilidade" },
+      { value: "0_1", label: "0 a 1 ano", description: "Estou no inicio da jornada" },
+      { value: "2_5", label: "2 a 5 anos", description: "Tenho experiencia intermediaria" },
+      { value: "6_plus", label: "6+ anos", description: "Tenho experiencia avancada" },
+    ],
+  },
+  {
+    key: "riskToleranceLevel",
+    title: "Qual seu nivel de tolerancia a risco?",
+    options: [
+      { value: "baixo", label: "Baixo", description: "Prefiro menor volatilidade" },
+      { value: "medio", label: "Medio", description: "Aceito oscilacoes moderadas" },
+      { value: "alto", label: "Alto", description: "Aceito oscilacoes altas por retorno potencial" },
+    ],
+  },
+  {
+    key: "marketKnowledge",
+    title: "Como voce avalia seu conhecimento de mercado?",
+    options: [
+      { value: "basico", label: "Basico", description: "Conheco o essencial" },
+      { value: "intermediario", label: "Intermediario", description: "Entendo os principais conceitos" },
+      { value: "avancado", label: "Avancado", description: "Domino estrategias e analises" },
     ],
   },
 ];
@@ -70,12 +94,19 @@ export default function AssessmentOnboardingPage() {
   const [error, setError] = useState<string | null>(null);
 
   const step = steps[currentStep];
-  const selected = (answers[step.key] as string | undefined) ?? null;
+  const selected = (answers[step.key] as string | undefined) ?? "";
   const isLastStep = currentStep === steps.length - 1;
   const progressPct = useMemo(() => ((currentStep + 1) / steps.length) * 100, [currentStep]);
 
   async function submitAssessment() {
-    if (!answers.experienceLevel || !answers.financialKnowledge || !answers.riskTolerance) {
+    if (
+      !answers.userName ||
+      !answers.investmentProfile ||
+      !answers.investmentMode ||
+      !answers.experienceYears ||
+      !answers.riskToleranceLevel ||
+      !answers.marketKnowledge
+    ) {
       return;
     }
 
@@ -86,9 +117,12 @@ export default function AssessmentOnboardingPage() {
       const data = await apiRequest<AssessmentResponse>("/api/v1/users/me/assessment", {
         method: "POST",
         body: buildAssessmentPayload({
-          experienceLevel: answers.experienceLevel,
-          financialKnowledge: answers.financialKnowledge,
-          riskTolerance: answers.riskTolerance,
+          userName: answers.userName,
+          investmentProfile: answers.investmentProfile,
+          investmentMode: answers.investmentMode,
+          experienceYears: answers.experienceYears,
+          riskToleranceLevel: answers.riskToleranceLevel,
+          marketKnowledge: answers.marketKnowledge,
         }),
       });
 
@@ -102,7 +136,7 @@ export default function AssessmentOnboardingPage() {
   }
 
   async function handlePrimaryAction() {
-    if (isAssessmentStepActionDisabled(selected, isSubmitting)) {
+    if (isAssessmentStepActionDisabled(selected || null, isSubmitting)) {
       return;
     }
 
@@ -120,7 +154,7 @@ export default function AssessmentOnboardingPage() {
         <div className="mb-8 flex justify-center">
           <OpenCapitalLogo
             className="inline-flex items-center gap-2"
-            textClassName="text-lg font-semibold tracking-tight text-foreground"
+            textClassName="text-h3 tracking-tight text-foreground"
             markClassName="size-6 text-signal-green"
           />
         </div>
@@ -131,12 +165,11 @@ export default function AssessmentOnboardingPage() {
               <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10">
                 <Brain className="size-5 text-primary" />
               </div>
-              <span className="text-sm font-medium text-muted-foreground">
+              <span className="text-data font-medium text-muted-foreground">
                 {currentStep + 1}/{steps.length}
               </span>
             </div>
 
-            {/* Progress bar */}
             <div className="h-1 w-full overflow-hidden rounded-full bg-muted">
               <div
                 className="h-full rounded-full bg-primary transition-all duration-300 ease-out"
@@ -144,36 +177,48 @@ export default function AssessmentOnboardingPage() {
               />
             </div>
 
-            <CardTitle className="text-lg font-bold">{step.title}</CardTitle>
-            <CardDescription>Selecione a opcao que melhor descreve voce.</CardDescription>
+            <CardTitle className="text-h3">{step.title}</CardTitle>
+            <CardDescription>
+              {step.options ? "Selecione a opcao que melhor descreve voce." : "Preencha o campo para continuar."}
+            </CardDescription>
           </CardHeader>
 
           <CardContent className="space-y-4">
-            <div className="stagger-children space-y-3">
-              {step.options.map((option) => {
-                const active = selected === option.value;
-                return (
-                  <button
-                    key={option.value}
-                    type="button"
-                    onClick={() => setAnswers((prev) => ({ ...prev, [step.key]: option.value }))}
-                    className={cn(
-                      "w-full rounded-xl border p-4 text-left transition-all",
-                      active
-                        ? "border-primary bg-primary/10 shadow-glow"
-                        : "border-border bg-card hover:border-border-hover hover:bg-muted/50"
-                    )}
-                    aria-pressed={active}
-                  >
-                    <p className="text-sm font-semibold text-foreground">{option.label}</p>
-                    <p className="mt-0.5 text-sm text-muted-foreground">{option.description}</p>
-                  </button>
-                );
-              })}
-            </div>
+            {step.options ? (
+              <div className="stagger-children space-y-3">
+                {step.options.map((option) => {
+                  const active = selected === option.value;
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      onClick={() => setAnswers((prev) => ({ ...prev, [step.key]: option.value }))}
+                      className={cn(
+                        "w-full rounded-xl border p-4 text-left transition-all",
+                        active
+                          ? "border-primary bg-primary/10 shadow-glow"
+                          : "border-border bg-card hover:border-border-hover hover:bg-muted/50"
+                      )}
+                      aria-pressed={active}
+                    >
+                      <p className="text-data font-semibold text-foreground">{option.label}</p>
+                      <p className="mt-0.5 text-data text-muted-foreground">{option.description}</p>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <input
+                type="text"
+                value={selected}
+                onChange={(event) => setAnswers((prev) => ({ ...prev, [step.key]: event.target.value }))}
+                placeholder={step.inputPlaceholder}
+                className="w-full rounded-xl border border-border bg-card px-4 py-3 text-data text-foreground outline-none transition-all focus:border-primary"
+              />
+            )}
 
             {error ? (
-              <p className="rounded-xl border border-loss/25 bg-loss/10 px-3 py-2 text-sm text-loss">
+              <p className="rounded-xl border border-loss/25 bg-loss/10 px-3 py-2 text-data text-loss">
                 {error}
               </p>
             ) : null}
@@ -191,7 +236,7 @@ export default function AssessmentOnboardingPage() {
               <Button
                 type="button"
                 onClick={handlePrimaryAction}
-                disabled={isAssessmentStepActionDisabled(selected, isSubmitting)}
+                disabled={isAssessmentStepActionDisabled(selected || null, isSubmitting)}
                 className="flex-1"
               >
                 {isSubmitting ? "Enviando..." : isLastStep ? "Concluir" : "Proximo"}

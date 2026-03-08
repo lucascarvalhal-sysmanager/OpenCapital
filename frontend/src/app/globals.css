@@ -5,7 +5,7 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  color-scheme: dark;
+  color-scheme: dark light;
 
   /* === OpenCapital Brand Tokens (hex — referencia direta) === */
 
@@ -77,7 +77,7 @@
   --popover: #1A1A1A;
   --popover-foreground: #F5F5F0;
   --primary: #1C7C54;
-  --primary-foreground: #F5F5F0;
+  --primary-foreground: #0A0A0A;
   --secondary: #2A2A2A;
   --secondary-foreground: #F5F5F0;
   --muted: #2A2A2A;
@@ -104,27 +104,44 @@
   --sidebar-ring: #1C7C54;
 }
 
-/* Light theme override (para uso futuro com toggle) */
+/* Light theme override */
 .light {
   color-scheme: light;
-  --background: #F5F5F0;
-  --foreground: #0A0A0A;
+
+  /* Surfaces (brandbook light) */
+  --bg-primary: #F1F1F1;
+  --bg-secondary: #FFFFFF;
+  --bg-tertiary: #E8E8E8;
+
+  /* Text (brandbook light) */
+  --text-primary: #1A1A1A;
+  --text-secondary: #4B5563;
+  --text-tertiary: #9CA3AF;
+
+  /* Borders (brandbook light) */
+  --border-default: rgba(0,0,0,0.06);
+  --border-hover: rgba(0,0,0,0.12);
+  --border-active: rgba(28,124,84,0.3);
+
+  /* shadcn/ui tokens */
+  --background: #F1F1F1;
+  --foreground: #1A1A1A;
   --card: #FFFFFF;
-  --card-foreground: #0A0A0A;
+  --card-foreground: #1A1A1A;
   --popover: #FFFFFF;
-  --popover-foreground: #0A0A0A;
+  --popover-foreground: #1A1A1A;
   --primary: #1C7C54;
-  --primary-foreground: #F5F5F0;
-  --secondary: #F3F4F6;
-  --secondary-foreground: #0A0A0A;
-  --muted: #F3F4F6;
-  --muted-foreground: #6B7280;
-  --accent: #F3F4F6;
-  --accent-foreground: #0A0A0A;
+  --primary-foreground: #0A0A0A;
+  --secondary: #E8E8E8;
+  --secondary-foreground: #1A1A1A;
+  --muted: #E8E8E8;
+  --muted-foreground: #4B5563;
+  --accent: #E8E8E8;
+  --accent-foreground: #1A1A1A;
   --destructive: #EF4444;
   --destructive-foreground: #F5F5F0;
-  --border: rgba(0,0,0,0.08);
-  --input: rgba(0,0,0,0.08);
+  --border: rgba(0,0,0,0.06);
+  --input: rgba(0,0,0,0.06);
   --ring: #1C7C54;
   --chart-1: #1C7C54;
   --chart-2: #2A9D6E;
@@ -132,12 +149,12 @@
   --chart-4: #22C55E;
   --chart-5: #3B82F6;
   --sidebar: #FFFFFF;
-  --sidebar-foreground: #0A0A0A;
+  --sidebar-foreground: #1A1A1A;
   --sidebar-primary: #1C7C54;
-  --sidebar-primary-foreground: #F5F5F0;
-  --sidebar-accent: #F3F4F6;
-  --sidebar-accent-foreground: #0A0A0A;
-  --sidebar-border: rgba(0,0,0,0.08);
+  --sidebar-primary-foreground: #0A0A0A;
+  --sidebar-accent: #E8E8E8;
+  --sidebar-accent-foreground: #1A1A1A;
+  --sidebar-border: rgba(0,0,0,0.06);
   --sidebar-ring: #1C7C54;
 }
 

@@ -23,9 +23,12 @@ class TermsConsentRequest(BaseModel):
 
 
 class AssessmentRequest(BaseModel):
-    experience_level: Literal["experiencia_zero", "alguma_experiencia", "experiente"]
-    financial_knowledge: Literal["baixo", "medio", "alto"]
-    risk_tolerance: Literal["conservador", "moderado", "agressivo"]
+    user_name: str = Field(min_length=1, max_length=120)
+    investment_profile: Literal["preservacao", "equilibrado", "crescimento"]
+    investment_mode: Literal["curto_prazo", "medio_prazo", "longo_prazo"]
+    experience_years: Literal["0_1", "2_5", "6_plus"]
+    risk_tolerance_level: Literal["baixo", "medio", "alto"]
+    market_knowledge: Literal["basico", "intermediario", "avancado"]
     assessment_version: str = Field(min_length=1, max_length=64)
     assessment_source: str = Field(min_length=1, max_length=64)
 
@@ -60,9 +63,12 @@ def post_assessment(payload: AssessmentRequest, request: Request, user: UserCont
     request_id = getattr(request.state, "request_id", None)
     data = get_user_service().record_assessment(
         uid=user.uid,
-        experience_level=payload.experience_level,
-        financial_knowledge=payload.financial_knowledge,
-        risk_tolerance=payload.risk_tolerance,
+        user_name=payload.user_name,
+        investment_profile=payload.investment_profile,
+        investment_mode=payload.investment_mode,
+        experience_years=payload.experience_years,
+        risk_tolerance_level=payload.risk_tolerance_level,
+        market_knowledge=payload.market_knowledge,
         assessment_version=payload.assessment_version,
         assessment_source=payload.assessment_source,
         request_id=request_id or user.uid,

@@ -6,9 +6,16 @@ export type GuardCookies = {
   assessmentCompleted?: boolean;
 };
 
+function getHomePathByRole(role?: string): string {
+  if (role === "admin") return "/admin";
+  if (role === "operador") return "/operator";
+  return "/dashboard";
+}
+
 export function getRedirectPath(pathname: string, cookies: GuardCookies): string | null {
   const authToken = cookies.authToken;
   const role = cookies.role;
+  const isTrader = role === "trader";
   const mustChangePassword = cookies.mustChangePassword === true;
   const termsAccepted = cookies.termsAccepted;
   const assessmentCompleted = cookies.assessmentCompleted;
@@ -16,6 +23,8 @@ export function getRedirectPath(pathname: string, cookies: GuardCookies): string
   const isProtectedPath =
     pathname === "/" ||
     pathname.startsWith("/dashboard") ||
+    pathname.startsWith("/agents") ||
+    pathname.startsWith("/education") ||
     pathname.startsWith("/admin") ||
     pathname.startsWith("/operator") ||
     pathname.startsWith("/onboarding");
@@ -25,20 +34,20 @@ export function getRedirectPath(pathname: string, cookies: GuardCookies): string
   }
 
   if (authToken && pathname === "/") {
-    return "/dashboard";
+    return getHomePathByRole(role);
   }
 
   if (authToken && pathname === "/login") {
     if (mustChangePassword) {
       return "/onboarding/password";
     }
-    if (termsAccepted === false) {
+    if (isTrader && termsAccepted === false) {
       return "/onboarding/terms";
     }
-    if (termsAccepted === true && assessmentCompleted === false) {
+    if (isTrader && termsAccepted === true && assessmentCompleted === false) {
       return "/onboarding/assessment";
     }
-    return "/dashboard";
+    return getHomePathByRole(role);
   }
 
   if (authToken && mustChangePassword && pathname !== "/onboarding/password") {
@@ -47,6 +56,7 @@ export function getRedirectPath(pathname: string, cookies: GuardCookies): string
 
   if (
     authToken &&
+    isTrader &&
     termsAccepted === false &&
     (pathname.startsWith("/dashboard") || pathname.startsWith("/admin") || pathname.startsWith("/operator"))
   ) {
@@ -55,6 +65,7 @@ export function getRedirectPath(pathname: string, cookies: GuardCookies): string
 
   if (
     authToken &&
+    isTrader &&
     termsAccepted === true &&
     assessmentCompleted === false &&
     (pathname.startsWith("/dashboard") || pathname.startsWith("/admin") || pathname.startsWith("/operator"))
@@ -62,20 +73,28 @@ export function getRedirectPath(pathname: string, cookies: GuardCookies): string
     return "/onboarding/assessment";
   }
 
-  if (authToken && termsAccepted === true && pathname.startsWith("/onboarding/terms")) {
+  if (authToken && isTrader && termsAccepted === true && pathname.startsWith("/onboarding/terms")) {
     return assessmentCompleted ? "/dashboard" : "/onboarding/assessment";
   }
 
-  if (authToken && assessmentCompleted === true && pathname.startsWith("/onboarding/assessment")) {
+  if (authToken && isTrader && assessmentCompleted === true && pathname.startsWith("/onboarding/assessment")) {
     return "/dashboard";
   }
 
-  if (pathname.startsWith("/admin") && role !== "admin") {
+  if (pathname.startsWith("/admin") && role && role !== "admin") {
     return "/dashboard";
   }
 
-  if (pathname.startsWith("/operator") && role !== "operador") {
+  if (pathname.startsWith("/operator") && role && role !== "operador") {
     return "/dashboard";
+  }
+
+  if (
+    (pathname.startsWith("/dashboard") || pathname.startsWith("/agents") || pathname.startsWith("/education")) &&
+    role &&
+    role !== "trader"
+  ) {
+    return getHomePathByRole(role);
   }
 
   return null;

@@ -6,6 +6,18 @@ type ApiOptions = {
   headers?: Record<string, string>;
 };
 
+export class ApiError extends Error {
+  status: number;
+  code?: string;
+
+  constructor(message: string, status: number, code?: string) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.code = code;
+  }
+}
+
 function readCookie(name: string): string | null {
   if (typeof document === "undefined") {
     return null;
@@ -20,7 +32,7 @@ function readCookie(name: string): string | null {
   return null;
 }
 
-async function resolveAuthToken(): Promise<string | null> {
+export async function resolveAuthToken(): Promise<string | null> {
   const currentUser = auth?.currentUser;
   if (currentUser) {
     return currentUser.getIdToken();
@@ -46,9 +58,17 @@ export async function apiRequest<T>(path: string, options: ApiOptions = {}): Pro
     body: options.body ? JSON.stringify(options.body) : undefined
   });
 
-  const payload = await response.json();
+  const text = await response.text();
+  let payload: any = {};
+  if (text) {
+    try {
+      payload = JSON.parse(text);
+    } catch {
+      payload = {};
+    }
+  }
   if (!response.ok) {
-    throw new Error(payload?.error?.detail ?? "Request failed");
+    throw new ApiError(payload?.error?.detail ?? "Request failed", response.status, payload?.error?.code);
   }
 
   return payload.data as T;

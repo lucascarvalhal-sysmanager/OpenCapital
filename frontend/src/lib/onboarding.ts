@@ -5,9 +5,12 @@ export type OnboardingStatus = {
 };
 
 export type AssessmentAnswers = {
-  experienceLevel: "experiencia_zero" | "alguma_experiencia" | "experiente";
-  financialKnowledge: "baixo" | "medio" | "alto";
-  riskTolerance: "conservador" | "moderado" | "agressivo";
+  userName: string;
+  investmentProfile: "preservacao" | "equilibrado" | "crescimento";
+  investmentMode: "curto_prazo" | "medio_prazo" | "longo_prazo";
+  experienceYears: "0_1" | "2_5" | "6_plus";
+  riskToleranceLevel: "baixo" | "medio" | "alto";
+  marketKnowledge: "basico" | "intermediario" | "avancado";
 };
 
 type ApiOnboardingStatus = {
@@ -37,16 +40,22 @@ export function isAssessmentStepActionDisabled(answer: string | null, isSubmitti
 }
 
 export function buildAssessmentPayload(answers: AssessmentAnswers): {
-  experience_level: AssessmentAnswers["experienceLevel"];
-  financial_knowledge: AssessmentAnswers["financialKnowledge"];
-  risk_tolerance: AssessmentAnswers["riskTolerance"];
+  user_name: string;
+  investment_profile: AssessmentAnswers["investmentProfile"];
+  investment_mode: AssessmentAnswers["investmentMode"];
+  experience_years: AssessmentAnswers["experienceYears"];
+  risk_tolerance_level: AssessmentAnswers["riskToleranceLevel"];
+  market_knowledge: AssessmentAnswers["marketKnowledge"];
   assessment_version: string;
   assessment_source: string;
 } {
   return {
-    experience_level: answers.experienceLevel,
-    financial_knowledge: answers.financialKnowledge,
-    risk_tolerance: answers.riskTolerance,
+    user_name: answers.userName.trim(),
+    investment_profile: answers.investmentProfile,
+    investment_mode: answers.investmentMode,
+    experience_years: answers.experienceYears,
+    risk_tolerance_level: answers.riskToleranceLevel,
+    market_knowledge: answers.marketKnowledge,
     assessment_version: "2026-03-07",
     assessment_source: "onboarding_assessment_wizard",
   };
