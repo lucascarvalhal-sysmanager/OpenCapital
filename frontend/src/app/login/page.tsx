@@ -13,11 +13,63 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { auth } from "@/lib/firebase";
 
+type AppRole = "trader" | "operador" | "admin" | "suporte";
+
+function setCookie(name: string, value: string): void {
+  document.cookie = `${name}=${encodeURIComponent(value)}; Path=/; SameSite=Lax`;
+}
+
+function clearCookie(name: string): void {
+  document.cookie = `${name}=; Path=/; Max-Age=0; SameSite=Lax`;
+}
+
 function normalizeError(error: unknown): string {
   if (error instanceof FirebaseError) {
     return error.message;
   }
   return "Falha ao autenticar. Verifique suas credenciais e tente novamente.";
+}
+
+async function getOnboardingStatus(idToken: string): Promise<{
+  termsAccepted: boolean;
+  assessmentCompleted: boolean;
+}> {
+  const baseUrl = process.env.NEXT_PUBLIC_API_URL;
+  if (!baseUrl) {
+    return { termsAccepted: false, assessmentCompleted: false };
+  }
+
+  try {
+    const response = await fetch(`${baseUrl}/api/v1/users/me/onboarding-status`, {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${idToken}`,
+      },
+    });
+    if (!response.ok) {
+      return { termsAccepted: false, assessmentCompleted: false };
+    }
+
+    const payload = (await response.json()) as {
+      data?: {
+        terms_accepted?: boolean;
+        assessment_completed?: boolean;
+      };
+    };
+
+    return {
+      termsAccepted: Boolean(payload.data?.terms_accepted),
+      assessmentCompleted: Boolean(payload.data?.assessment_completed),
+    };
+  } catch {
+    return { termsAccepted: false, assessmentCompleted: false };
+  }
+}
+
+function getHomePathByRole(role?: AppRole | null): string {
+  if (role === "admin") return "/admin";
+  if (role === "operador") return "/operator";
+  return "/dashboard";
 }
 
 export default function LoginPage() {
@@ -39,10 +91,40 @@ export default function LoginPage() {
         throw new Error("Firebase nao configurado no frontend.");
       }
       const credential = await signInWithEmailAndPassword(auth, email, password);
+      const idToken = await credential.user.getIdToken();
       const tokenResult = await credential.user.getIdTokenResult();
+      const role = (tokenResult.claims.role as AppRole | undefined) ?? null;
       const mustChangePassword = Boolean(tokenResult.claims.must_change_password);
 
-      router.replace(mustChangePassword ? "/onboarding/password" : "/dashboard");
+      setCookie("auth_token", idToken);
+      if (role) {
+        setCookie("user_role", role);
+      } else {
+        clearCookie("user_role");
+      }
+      setCookie("must_change_password", mustChangePassword ? "true" : "false");
+
+      if (mustChangePassword) {
+        router.replace("/onboarding/password");
+        return;
+      }
+
+      if (role !== "admin" && role !== "operador") {
+        const onboarding = await getOnboardingStatus(idToken);
+        setCookie("terms_accepted", onboarding.termsAccepted ? "true" : "false");
+        setCookie("assessment_completed", onboarding.assessmentCompleted ? "true" : "false");
+
+        if (!onboarding.termsAccepted) {
+          router.replace("/onboarding/terms");
+          return;
+        }
+        if (!onboarding.assessmentCompleted) {
+          router.replace("/onboarding/assessment");
+          return;
+        }
+      }
+
+      router.replace(getHomePathByRole(role));
     } catch (submitError) {
       setError(normalizeError(submitError));
     } finally {
