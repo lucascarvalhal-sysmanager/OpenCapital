@@ -38,6 +38,7 @@ export function useWebSocket({ agentId, enabled = true, onEvent }: UseWebSocketO
   const reconnectAttemptsRef = useRef<number>(0);
   const closedByUserRef = useRef<boolean>(false);
   const onEventRef = useRef<UseWebSocketOptions["onEvent"]>(onEvent);
+  const connectRef = useRef<() => void>(() => {});
 
   useEffect(() => {
     onEventRef.current = onEvent;
@@ -110,7 +111,7 @@ export function useWebSocket({ agentId, enabled = true, onEvent }: UseWebSocketO
         setStatus("reconnecting");
         const delay = nextBackoffMs(reconnectAttemptsRef.current);
         reconnectTimeoutRef.current = setTimeout(() => {
-          void connect();
+          connectRef.current();
         }, delay);
       };
     } catch (err) {
@@ -120,7 +121,14 @@ export function useWebSocket({ agentId, enabled = true, onEvent }: UseWebSocketO
   }, [agentId, clearReconnectTimer, closeSocket, enabled]);
 
   useEffect(() => {
+    connectRef.current = () => {
+      void connect();
+    };
+  }, [connect]);
+
+  useEffect(() => {
     if (!enabled || !agentId) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setStatus("idle");
       return;
     }

@@ -368,6 +368,7 @@ export default function AgentsListPage() {
     return () => {
       cancelled = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedAgentId]);
 
   const selectedAgentSummary = useMemo(

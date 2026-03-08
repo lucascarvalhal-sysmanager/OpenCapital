@@ -145,7 +145,6 @@ export function AgentChat({
 }: AgentChatProps) {
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [isThinking, setIsThinking] = useState(false);
   const [pendingImage, setPendingImage] = useState<string | null>(null);
   const [pendingImageMimeType, setPendingImageMimeType] = useState<string | null>(null);
   const [pendingImageName, setPendingImageName] = useState<string | null>(null);
@@ -165,13 +164,7 @@ export function AgentChat({
 
     for (const event of nextEvents) {
       if (event.type === "agent_thinking") {
-        setIsThinking(true);
         continue;
-      }
-
-      // Any response or error clears thinking
-      if (event.type === "agent_response" || event.type === "agent_error") {
-        setIsThinking(false);
       }
 
       // Handle user messages from session history
@@ -198,9 +191,12 @@ export function AgentChat({
     }
 
     if (newMessages.length > 0) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setMessages((prev) => [...prev, ...newMessages]);
     }
   }, [events]);
+
+  const isThinking = events.length > 0 && events[events.length - 1]?.type === "agent_thinking";
 
   useEffect(() => {
     if (!feedRef.current) return;
@@ -322,6 +318,7 @@ export function AgentChat({
                       setLightboxImage({ base64: message.imageBase64!, mimeType: message.imageMimeType })
                     }
                   >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={buildImageDataUrl(message.imageBase64, message.imageMimeType)}
                       alt="Imagem enviada"
@@ -356,6 +353,7 @@ export function AgentChat({
       {/* Pending image preview */}
       {pendingImage && (
         <div className="flex items-center gap-2 border-t border-border bg-muted/50 px-4 py-2">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={buildImageDataUrl(pendingImage, pendingImageMimeType)}
             alt="Preview"
@@ -433,11 +431,14 @@ export function AgentChat({
       <Dialog open={!!lightboxImage} onOpenChange={() => setLightboxImage(null)}>
         <DialogContent className="flex max-w-[90vw] items-center justify-center rounded-none bg-transparent p-0 ring-0 sm:max-w-[90vw] [&>button]:text-white">
           {lightboxImage && (
-            <img
-              src={buildImageDataUrl(lightboxImage.base64, lightboxImage.mimeType)}
-              alt="Imagem ampliada"
-              className="max-h-[85vh] w-auto rounded-lg object-contain"
-            />
+            <>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={buildImageDataUrl(lightboxImage.base64, lightboxImage.mimeType)}
+                alt="Imagem ampliada"
+                className="max-h-[85vh] w-auto rounded-lg object-contain"
+              />
+            </>
           )}
         </DialogContent>
       </Dialog>
