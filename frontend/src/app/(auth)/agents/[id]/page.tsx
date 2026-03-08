@@ -126,6 +126,9 @@ export default function AgentDetailRoute() {
       const payload = await apiRequest<AgentSessionDetailPayload>(
         `/api/v1/agents/${id}/sessions/${targetSessionId}`,
       );
+      // Debug: log raw engine events to understand their structure
+      console.log("[loadSession] raw payload.events:", JSON.stringify(payload.events, null, 2));
+
       const events: AgentStreamEvent[] = [];
       if (Array.isArray(payload.events)) {
         for (const engineEvent of payload.events) {
@@ -133,28 +136,87 @@ export default function AgentDetailRoute() {
           const evt = engineEvent as Record<string, unknown>;
           const author = typeof evt.author === "string" ? evt.author : null;
           const content = evt.content as Record<string, unknown> | null | undefined;
+          const contentRole = content && typeof content.role === "string" ? content.role : null;
           const parts = content && Array.isArray(content.parts) ? (content.parts as Array<Record<string, unknown>>) : null;
-          if (!parts || parts.length === 0) continue;
+
+          // Detect user events: author === "user" OR content.role === "user"
+          const isUser = author === "user" || contentRole === "user";
+
+          // If no parts, try to extract text from other fields (defensive)
+          if (!parts || parts.length === 0) {
+            // Some events may carry text at the event level (e.g., message field)
+            const message = typeof evt.message === "string" ? evt.message.trim() : null;
+            if (message) {
+              events.push({
+                type: "agent_response",
+                payload: isUser
+                  ? { _user_message: message }
+                  : { result: { events: [evt] } },
+              });
+            }
+            continue;
+          }
 
           const textParts = parts
             .filter((p) => typeof p.text === "string" && p.text.trim() && p.thought !== true)
             .map((p) => (p.text as string).trim());
-          if (textParts.length === 0) continue;
 
-          const joinedText = textParts.join("\n\n");
+          // Extract inlineData/inline_data (images) from parts
+          let imageBase64: string | null = null;
+          let imageMimeType: string | null = null;
+          for (const p of parts) {
+            const inlineData =
+              (p.inlineData as Record<string, unknown> | undefined) ??
+              (p.inline_data as Record<string, unknown> | undefined);
+            if (inlineData && typeof inlineData.data === "string") {
+              imageBase64 = inlineData.data as string;
+              imageMimeType =
+                typeof inlineData.mimeType === "string"
+                  ? inlineData.mimeType
+                  : typeof inlineData.mime_type === "string"
+                    ? inlineData.mime_type
+                    : null;
+              break;
+            }
+          }
 
-          if (author === "user") {
-            events.push({ type: "agent_response", payload: { _user_message: joinedText } });
-          } else {
+          let joinedText = textParts.join("\n\n");
+
+          if (isUser) {
+            // Strip [SESSION_STATE]...[/SESSION_STATE] prefix injected by backend
+            joinedText = joinedText.replace(/^\[SESSION_STATE\][\s\S]*?\[\/SESSION_STATE\]\s*/i, "").trim();
+            // Strip image placeholder texts from old messages
+            if (/^\(imagem( anexada)?\)$/i.test(joinedText)) {
+              joinedText = "";
+            }
+            if (!joinedText && !imageBase64) continue;
             events.push({
               type: "agent_response",
-              payload: { result: { events: [engineEvent] } },
+              payload: {
+                _user_message: joinedText,
+                ...(imageBase64 ? { _user_image: imageBase64 } : {}),
+                ...(imageMimeType ? { _user_image_mime_type: imageMimeType } : {}),
+              },
+            });
+          } else {
+            // For agent events, filter out thought parts before passing through
+            const filteredParts = parts.filter((p) => p.thought !== true);
+            if (filteredParts.length === 0 && textParts.length === 0) continue;
+            const cleanEvent = {
+              ...evt,
+              content: { ...content, parts: filteredParts.length > 0 ? filteredParts : parts },
+            };
+            events.push({
+              type: "agent_response",
+              payload: { result: { events: [cleanEvent] } },
             });
           }
         }
       }
+      console.log("[loadSession] parsed events count:", events.length);
       setStreamEvents(events);
-    } catch {
+    } catch (err) {
+      console.error("[loadSession] error:", err);
       setStreamEvents([]);
     }
   }
@@ -274,6 +336,7 @@ export default function AgentDetailRoute() {
           sessions={sessions}
           activeSessionId={sessionId}
           onSelectSession={(nextSessionId) => {
+            setStreamEvents([]);
             setSessionId(nextSessionId);
             setRecommendationId(null);
             setFeedbackComment("");

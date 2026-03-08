@@ -3,6 +3,7 @@ import { AlertCircle, Bot, ImagePlus, RefreshCw, Send, User, Wifi, WifiOff, X } 
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 
 import { ChatMarkdown } from "./ChatMarkdown";
 import type { AgentStreamEvent } from "./types";
@@ -20,7 +21,21 @@ type ChatMessage = {
   role: "user" | "assistant" | "system";
   text: string;
   imageBase64?: string | null;
+  imageMimeType?: string | null;
 };
+
+function normalizeBase64ForDataUrl(value: string): string {
+  // Some contracts may send base64url (using "_" and "-"), which browsers do not accept in data URLs.
+  const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+  const padding = normalized.length % 4;
+  if (padding === 0) return normalized;
+  return normalized + "=".repeat(4 - padding);
+}
+
+function buildImageDataUrl(imageBase64: string, imageMimeType?: string | null): string {
+  const mime = typeof imageMimeType === "string" && imageMimeType.trim() ? imageMimeType : "image/png";
+  return `data:${mime};base64,${normalizeBase64ForDataUrl(imageBase64)}`;
+}
 
 function getAssistantTextFromEvent(event: AgentStreamEvent): string | null {
   if (event.type === "agent_thinking") {
@@ -44,8 +59,12 @@ function getAssistantTextFromEvent(event: AgentStreamEvent): string | null {
             const content = (entry as { content?: { parts?: unknown[] } }).content;
             if (!content || !Array.isArray(content.parts)) return [];
             return content.parts
+              .filter((part) => {
+                if (!part || typeof part !== "object") return false;
+                if ((part as { thought?: unknown }).thought === true) return false;
+                return true;
+              })
               .map((part) => {
-                if (!part || typeof part !== "object") return "";
                 const text = (part as { text?: unknown }).text;
                 return typeof text === "string" ? text.trim() : "";
               })
@@ -128,7 +147,9 @@ export function AgentChat({
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isThinking, setIsThinking] = useState(false);
   const [pendingImage, setPendingImage] = useState<string | null>(null);
+  const [pendingImageMimeType, setPendingImageMimeType] = useState<string | null>(null);
   const [pendingImageName, setPendingImageName] = useState<string | null>(null);
+  const [lightboxImage, setLightboxImage] = useState<{ base64: string; mimeType?: string | null } | null>(null);
   const processedEventsRef = useRef(0);
   const feedRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -155,8 +176,15 @@ export function AgentChat({
 
       // Handle user messages from session history
       const userMessage = event.payload["_user_message"];
-      if (typeof userMessage === "string" && userMessage) {
-        newMessages.push({ role: "user", text: userMessage });
+      const userImage = event.payload["_user_image"];
+      const userImageMimeType = event.payload["_user_image_mime_type"];
+      if (typeof userMessage === "string" || typeof userImage === "string") {
+        newMessages.push({
+          role: "user",
+          text: typeof userMessage === "string" ? userMessage : "",
+          imageBase64: typeof userImage === "string" ? userImage : null,
+          imageMimeType: typeof userImageMimeType === "string" ? userImageMimeType : null,
+        });
         continue;
       }
 
@@ -189,11 +217,12 @@ export function AgentChat({
     const value = input.trim();
     setMessages((prev) => [
       ...prev,
-      { role: "user", text: value || "(imagem)", imageBase64: pendingImage },
+      { role: "user", text: value, imageBase64: pendingImage, imageMimeType: pendingImageMimeType },
     ]);
-    onSendMessage(value || "(imagem anexada)", pendingImage);
+    onSendMessage(value, pendingImage);
     setInput("");
     setPendingImage(null);
+    setPendingImageMimeType(null);
     setPendingImageName(null);
     textareaRef.current?.focus();
   }
@@ -202,11 +231,13 @@ export function AgentChat({
     if (!file.type.startsWith("image/")) return;
     const base64 = await fileToBase64(file);
     setPendingImage(base64);
+    setPendingImageMimeType(file.type || "image/png");
     setPendingImageName(file.name);
   }, []);
 
   function clearPendingImage() {
     setPendingImage(null);
+    setPendingImageMimeType(null);
     setPendingImageName(null);
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
@@ -284,17 +315,25 @@ export function AgentChat({
                 ].join(" ")}
               >
                 {message.imageBase64 && (
-                  <img
-                    src={`data:image/png;base64,${message.imageBase64}`}
-                    alt="Imagem enviada"
-                    className="mb-2 max-h-48 rounded-lg object-contain"
-                  />
+                  <button
+                    type="button"
+                    className={`block cursor-zoom-in ${message.text ? "mb-2" : ""}`}
+                    onClick={() =>
+                      setLightboxImage({ base64: message.imageBase64!, mimeType: message.imageMimeType })
+                    }
+                  >
+                    <img
+                      src={buildImageDataUrl(message.imageBase64, message.imageMimeType)}
+                      alt="Imagem enviada"
+                      className="max-h-48 rounded-lg object-contain transition-opacity hover:opacity-80"
+                    />
+                  </button>
                 )}
-                {message.role === "user" ? (
+                {message.text && (message.role === "user" ? (
                   <span className="whitespace-pre-wrap">{message.text}</span>
                 ) : (
                   <ChatMarkdown>{message.text}</ChatMarkdown>
-                )}
+                ))}
               </div>
             </div>
           ))}
@@ -318,7 +357,7 @@ export function AgentChat({
       {pendingImage && (
         <div className="flex items-center gap-2 border-t border-border bg-muted/50 px-4 py-2">
           <img
-            src={`data:image/png;base64,${pendingImage}`}
+            src={buildImageDataUrl(pendingImage, pendingImageMimeType)}
             alt="Preview"
             className="size-10 rounded-md object-cover"
           />
@@ -389,6 +428,19 @@ export function AgentChat({
           </Button>
         </div>
       </div>
+
+      {/* Image lightbox */}
+      <Dialog open={!!lightboxImage} onOpenChange={() => setLightboxImage(null)}>
+        <DialogContent className="flex max-w-[90vw] items-center justify-center rounded-none bg-transparent p-0 ring-0 sm:max-w-[90vw] [&>button]:text-white">
+          {lightboxImage && (
+            <img
+              src={buildImageDataUrl(lightboxImage.base64, lightboxImage.mimeType)}
+              alt="Imagem ampliada"
+              className="max-h-[85vh] w-auto rounded-lg object-contain"
+            />
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

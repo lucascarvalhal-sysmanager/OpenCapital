@@ -57,6 +57,9 @@ def _sanitize_agent_result(result: object) -> dict:
                     text = part.get("text")
                     if isinstance(text, str) and text.strip():
                         visible_parts.append({"text": text})
+                    inline_data = part.get("inline_data")
+                    if isinstance(inline_data, dict) and inline_data.get("data"):
+                        visible_parts.append({"inline_data": inline_data})
                 if visible_parts:
                     sanitized_event["content"] = {"role": content.get("role"), "parts": visible_parts}
 
@@ -143,8 +146,9 @@ async def stream_agent(websocket: WebSocket, agent_id: str) -> None:
                 )
                 continue
 
-            user_input = str(payload.get("input") or "").strip() or "ping"
+            user_input = str(payload.get("input") or "").strip()
             session_id = payload.get("session_id")
+            image_base64 = payload.get("image_base64") if isinstance(payload.get("image_base64"), str) else None
 
             await websocket.send_json(
                 {
@@ -165,6 +169,7 @@ async def stream_agent(websocket: WebSocket, agent_id: str) -> None:
                     session_id=session_id,
                     request_id=request_id,
                     caller_uid=user.uid,
+                    image_base64=image_base64,
                 )
                 await websocket.send_json(
                     {

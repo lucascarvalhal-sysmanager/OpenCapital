@@ -41,6 +41,7 @@ class _DummyAgentService:
         session_id: str | None = None,
         request_id: str | None = None,
         caller_uid: str | None = None,
+        image_base64: str | None = None,
     ) -> dict:
         return {
             "agent_id": agent_id,

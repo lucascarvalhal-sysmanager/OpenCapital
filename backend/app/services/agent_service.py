@@ -58,6 +58,9 @@ class AgentService:
     def _to_json_safe(value: Any) -> Any:
         if value is None or isinstance(value, (str, int, float, bool)):
             return value
+        if isinstance(value, (bytes, bytearray)):
+            import base64
+            return base64.b64encode(value).decode("ascii")
         if isinstance(value, dict):
             return {str(k): AgentService._to_json_safe(v) for k, v in value.items()}
         if isinstance(value, (list, tuple, set)):
@@ -155,7 +158,7 @@ class AgentService:
         *,
         adk_app: Any,
         user_id: str,
-        message: str,
+        message: str | Any,
         session_id: str | None,
         session_state: dict[str, Any] | None,
         timeout_seconds: float,
@@ -216,7 +219,7 @@ class AgentService:
         *,
         adk_app: Any,
         user_id: str,
-        message: str,
+        message: str | Any,
         session_id: str | None,
         session_state: dict[str, Any] | None,
         timeout_seconds: float,
@@ -268,6 +271,7 @@ class AgentService:
         session_state: dict[str, Any] | None,
         timeout_seconds: float,
         caller_uid: str | None,
+        image_base64: str | None = None,
     ) -> dict[str, Any]:
         try:
             vertexai = import_module("vertexai")
@@ -296,11 +300,29 @@ class AgentService:
 
         user_id = (caller_uid or "anonymous").strip()[:128] or "anonymous"
 
+        # Build multimodal message when image is provided
+        effective_message: str | Any = user_input
+        if image_base64:
+            try:
+                import base64
+                genai_types = import_module("google.genai.types")
+                image_bytes = base64.b64decode(image_base64)
+                effective_message = genai_types.Content(
+                    role="user",
+                    parts=[
+                        genai_types.Part.from_bytes(data=image_bytes, mime_type="image/png"),
+                        genai_types.Part.from_text(text=user_input),
+                    ],
+                )
+            except Exception:
+                # Fallback to text-only if Content building fails
+                logger.warning("image_content_build_failed", user_id=user_id)
+
         try:
             events = await self._stream_query_with_fallback(
                 adk_app=adk_app,
                 user_id=user_id,
-                message=user_input,
+                message=effective_message,
                 session_id=session_id,
                 session_state=session_state,
                 timeout_seconds=timeout_seconds,
@@ -335,6 +357,7 @@ class AgentService:
         request_id: str | None,
         caller_uid: str | None,
         attempt: int,
+        image_base64: str | None = None,
     ) -> dict[str, Any]:
         started_at = perf_counter()
         try:
@@ -345,6 +368,7 @@ class AgentService:
                 session_state=session_state,
                 timeout_seconds=timeout_seconds,
                 caller_uid=caller_uid,
+                image_base64=image_base64,
             )
             duration_ms = int((perf_counter() - started_at) * 1000)
             logger.info(
@@ -390,6 +414,7 @@ class AgentService:
         timeout_seconds: float,
         request_id: str | None,
         caller_uid: str | None,
+        image_base64: str | None = None,
     ) -> dict[str, Any]:
         attempts = max(1, int(self.settings.agent_engine_retry_attempts))
         min_wait = max(0.1, float(self.settings.agent_engine_backoff_min_seconds))
@@ -408,6 +433,7 @@ class AgentService:
                     request_id=request_id,
                     caller_uid=caller_uid,
                     attempt=attempt,
+                    image_base64=image_base64,
                 )
             except _TransientAgentEngineError as transient_exc:
                 last_exc = transient_exc
@@ -430,6 +456,7 @@ class AgentService:
         session_id: str | None = None,
         request_id: str | None = None,
         caller_uid: str | None = None,
+        image_base64: str | None = None,
     ) -> dict[str, Any]:
         agent = self._get_agent_config(agent_id)
         normalized_agent_id = str(agent.get("id") or agent_id).strip()
@@ -458,8 +485,8 @@ class AgentService:
 
         timeout_seconds = self._resolve_timeout(agent, self.settings.agent_engine_timeout_seconds)
         normalized_input = str(user_input or "").strip()
-        if not normalized_input:
-            normalized_input = "ping"
+        if not normalized_input and not image_base64:
+            normalized_input = "Ola"
         effective_session_id = session_id
         effective_user_id = (caller_uid or "anonymous").strip() or "anonymous"
 
@@ -500,6 +527,7 @@ class AgentService:
                 timeout_seconds=timeout_seconds,
                 request_id=request_id,
                 caller_uid=caller_uid,
+                image_base64=image_base64,
             )
         except _TransientAgentEngineError as exc:
             self._record_failure_and_maybe_open(normalized_agent_id)
