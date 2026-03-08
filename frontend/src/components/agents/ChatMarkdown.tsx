@@ -137,31 +137,31 @@ const components: Components = {
   },
   table({ children }) {
     return (
-      <div className="my-2 overflow-x-auto rounded-xl border border-border last:mb-0">
-        <table className="w-full border-collapse text-xs">{children}</table>
+      <div className="my-2 overflow-x-auto rounded-lg border border-border last:mb-0">
+        <table className="w-full border-collapse font-mono text-xs">{children}</table>
       </div>
     );
   },
   thead({ children }) {
     return (
-      <thead className="bg-muted/60 dark:bg-muted/40">
+      <thead className="bg-secondary">
         {children}
       </thead>
     );
   },
   tbody({ children }) {
-    return <tbody className="divide-y divide-border/50">{children}</tbody>;
+    return <tbody>{children}</tbody>;
   },
   tr({ children }) {
     return (
-      <tr className="transition-colors hover:bg-muted/30">
+      <tr className="border-b border-border transition-colors duration-150 last:border-b-0 hover:bg-muted/30">
         {children}
       </tr>
     );
   },
   th({ children }) {
     return (
-      <th className="whitespace-nowrap px-3 py-2 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+      <th className="whitespace-nowrap px-4 py-3 text-left text-xs font-bold text-signal-green">
         {children}
       </th>
     );
@@ -174,11 +174,11 @@ const components: Components = {
     return (
       <td
         className={cn(
-          "whitespace-nowrap px-3 py-2 text-sm",
-          isNumeric ? "text-right font-mono tabular-nums" : "text-left",
+          "whitespace-nowrap px-4 py-3 text-xs",
+          isNumeric ? "text-right tabular-nums" : "text-left",
           sentiment === "gain" && "text-profit font-medium",
           sentiment === "loss" && "text-loss font-medium",
-          !sentiment && "text-foreground",
+          !sentiment && "text-muted-foreground",
         )}
       >
         {children}

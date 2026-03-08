@@ -74,95 +74,16 @@ class _FakeDB:
         return self._collections[name]
 
 
-def test_create_or_update_session_is_per_user_and_agent() -> None:
+def test_load_user_profile_returns_data() -> None:
     service = AgentService(db_client=_FakeDB())
-
-    created = service.create_or_update_session(
-        agent_id="agent-1",
-        caller_uid="user-1",
-        user_role="trader",
-        subscription="active",
-        state_overrides={"runtime": {"asset": "PETR4"}},
-    )
-
-    assert created["session_id"] == "user-1__agent-1"
-    assert created["state"]["userName"] == "Alex"
-    assert created["state"]["investmentProfile"] == "equilibrado"
-    assert created["state"]["investmentMode"] == "medio_prazo"
-    assert created["state"]["experienceYears"] == "2_5"
-    assert created["state"]["riskToleranceLevel"] == "medio"
-    assert created["state"]["marketKnowledge"] == "intermediario"
-    assert created["state"]["runtime"]["asset"] == "PETR4"
+    profile = service._load_user_profile(user_id="user-1")
+    assert profile["user_name"] == "Alex"
+    assert profile["investment_profile"] == "equilibrado"
 
 
-def test_get_session_state_enforces_ownership() -> None:
+def test_get_agent_config_returns_data() -> None:
     service = AgentService(db_client=_FakeDB())
-    created = service.create_or_update_session(
-        agent_id="agent-1",
-        caller_uid="user-1",
-        user_role="trader",
-        subscription="active",
-        state_overrides={},
-    )
-
-    state = service.get_session_state(
-        session_id=created["session_id"],
-        agent_id="agent-1",
-        user_id="user-1",
-    )
-    assert state["userId"] == "user-1"
-
-
-def test_create_session_supports_conversation_purpose() -> None:
-    service = AgentService(db_client=_FakeDB())
-
-    created = service.create_session(
-        agent_id="agent-1",
-        caller_uid="user-1",
-        user_role="trader",
-        subscription="active",
-        state_overrides={},
-        conversation_purpose="Planejar aposentadoria",
-    )
-
-    assert created["session_id"].startswith("user-1__agent-1__")
-    assert created["name"] == "Sentido da conversa: Planejar aposentadoria"
-    assert created["conversation_purpose"] == "Planejar aposentadoria"
-
-
-def test_list_sessions_filters_deleted() -> None:
-    db = _FakeDB()
-    service = AgentService(db_client=db)
-    created = service.create_session(
-        agent_id="agent-1",
-        caller_uid="user-1",
-        user_role="trader",
-        subscription="active",
-        conversation_purpose="Carteira de dividendos",
-    )
-    service.delete_session(
-        agent_id="agent-1",
-        session_id=created["session_id"],
-        caller_uid="user-1",
-    )
-
-    listed = service.list_sessions(agent_id="agent-1", caller_uid="user-1")
-    assert listed["sessions"] == []
-
-
-def test_delete_session_marks_deleted() -> None:
-    service = AgentService(db_client=_FakeDB())
-    created = service.create_session(
-        agent_id="agent-1",
-        caller_uid="user-1",
-        user_role="trader",
-        subscription="active",
-        conversation_purpose="Swing trade",
-    )
-
-    deleted = service.delete_session(
-        agent_id="agent-1",
-        session_id=created["session_id"],
-        caller_uid="user-1",
-    )
-    assert deleted["deleted"] is True
+    config = service._get_agent_config("agent-1")
+    assert config["id"] == "agent-1"
+    assert config["status"] == "active"
+    assert config["engine_endpoint"] == "projects/p/locations/us/reasoningEngines/1"

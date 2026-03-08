@@ -1,36 +1,41 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 
 import { AgentPage } from "@/components/agents/AgentPage";
 import type { AgentDetail, AgentStreamEvent } from "@/components/agents/types";
 import { useWebSocket } from "@/hooks/use-websocket";
-import { ApiError, apiRequest } from "@/lib/api-client";
+import { apiRequest } from "@/lib/api-client";
 
 type AgentDetailPayload = {
   agent?: AgentDetail;
 };
 
-type AgentInvokePayload = {
-  recommendation_id?: string | null;
-  session_id?: string | null;
-};
-
 type AgentSessionPayload = {
   session_id: string;
   name?: string;
-  conversation_purpose?: string;
+};
+
+type AgentSessionTitlePayload = {
+  name: string;
 };
 
 type AgentSessionItem = {
   session_id: string;
   name: string;
-  conversation_purpose?: string | null;
+  user_id?: string;
+  last_update_time?: number | null;
+  status?: string;
 };
 
 type AgentSessionListPayload = {
   sessions: AgentSessionItem[];
+};
+
+type AgentSessionDetailPayload = {
+  session_id: string;
+  events: Array<Record<string, unknown>>;
 };
 
 export default function AgentDetailRoute() {
@@ -39,8 +44,6 @@ export default function AgentDetailRoute() {
   const [agent, setAgent] = useState<AgentDetail | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
-  const [isEngineUnavailable, setIsEngineUnavailable] = useState<boolean>(false);
-  const [isCheckingEngine, setIsCheckingEngine] = useState<boolean>(false);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [sessions, setSessions] = useState<AgentSessionItem[]>([]);
   const [recommendationId, setRecommendationId] = useState<string | null>(null);
@@ -50,6 +53,8 @@ export default function AgentDetailRoute() {
   const [feedbackSuccessMessage, setFeedbackSuccessMessage] = useState<string | null>(null);
   const [feedbackErrorMessage, setFeedbackErrorMessage] = useState<string | null>(null);
   const [streamEvents, setStreamEvents] = useState<AgentStreamEvent[]>([]);
+  const firstUserMessageRef = useRef<string | null>(null);
+  const titleGeneratedRef = useRef<Set<string>>(new Set());
 
   const { status: streamStatus, error: streamError, sendAgentRequest, reconnect } = useWebSocket({
     agentId,
@@ -60,51 +65,98 @@ export default function AgentDetailRoute() {
       if (event.type === "agent_response" && typeof recommendationIdFromStream === "string") {
         setRecommendationId(recommendationIdFromStream);
       }
+      if (event.type === "agent_response" && firstUserMessageRef.current && sessionId) {
+        const currentSessionId = sessionId;
+        if (!titleGeneratedRef.current.has(currentSessionId)) {
+          titleGeneratedRef.current.add(currentSessionId);
+          const agentText = String(event.payload["output"] ?? event.payload["detail"] ?? "");
+          void generateSessionTitle(agentId, currentSessionId, firstUserMessageRef.current, agentText);
+          firstUserMessageRef.current = null;
+        }
+      }
     },
   });
 
-  async function checkAgentEngine(id: string, activeSessionId: string | null) {
-    if (!id) return;
-    setIsCheckingEngine(true);
-    try {
-      const invokePayload = await apiRequest<AgentInvokePayload>(`/api/v1/agents/${id}/invoke`, {
-        method: "POST",
-        body: { input: "ping", session_id: activeSessionId },
-      });
-      setIsEngineUnavailable(false);
-      setRecommendationId(invokePayload.recommendation_id ?? null);
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 503) {
-        setIsEngineUnavailable(true);
-      } else {
-        setIsEngineUnavailable(false);
-      }
-      setRecommendationId(null);
-    } finally {
-      setIsCheckingEngine(false);
-    }
-  }
 
   async function listAgentSessions(id: string): Promise<AgentSessionItem[]> {
     if (!id) return [];
     const payload = await apiRequest<AgentSessionListPayload>(`/api/v1/agents/${id}/sessions`);
     const list = Array.isArray(payload.sessions) ? payload.sessions : [];
     setSessions(list);
+    for (const s of list) {
+      if (s.name && s.name !== "Nova conversa") {
+        titleGeneratedRef.current.add(s.session_id);
+      }
+    }
     return list;
   }
 
-  async function createAgentSession(id: string, conversationPurpose?: string) {
+  async function createAgentSession(id: string) {
     if (!id) return null;
     const payload = await apiRequest<AgentSessionPayload>(`/api/v1/agents/${id}/sessions`, {
       method: "POST",
-      body: {
-        state: {},
-        conversation_purpose: conversationPurpose,
-      },
+      body: { state: {} },
     });
     await listAgentSessions(id);
     setSessionId(payload.session_id);
+    firstUserMessageRef.current = null;
     return payload.session_id;
+  }
+
+  async function generateSessionTitle(id: string, targetSessionId: string, userMessage: string, agentResponse: string) {
+    try {
+      const result = await apiRequest<AgentSessionTitlePayload>(
+        `/api/v1/agents/${id}/sessions/${targetSessionId}/generate-title`,
+        {
+          method: "POST",
+          body: { user_message: userMessage, agent_response: agentResponse },
+        },
+      );
+      setSessions((prev) =>
+        prev.map((s) => (s.session_id === targetSessionId ? { ...s, name: result.name } : s)),
+      );
+    } catch {
+      // fallback silencioso - titulo nao e critico
+    }
+  }
+
+  async function loadSession(id: string, targetSessionId: string) {
+    if (!id || !targetSessionId) return;
+    try {
+      const payload = await apiRequest<AgentSessionDetailPayload>(
+        `/api/v1/agents/${id}/sessions/${targetSessionId}`,
+      );
+      const events: AgentStreamEvent[] = [];
+      if (Array.isArray(payload.events)) {
+        for (const engineEvent of payload.events) {
+          if (!engineEvent || typeof engineEvent !== "object") continue;
+          const evt = engineEvent as Record<string, unknown>;
+          const author = typeof evt.author === "string" ? evt.author : null;
+          const content = evt.content as Record<string, unknown> | null | undefined;
+          const parts = content && Array.isArray(content.parts) ? (content.parts as Array<Record<string, unknown>>) : null;
+          if (!parts || parts.length === 0) continue;
+
+          const textParts = parts
+            .filter((p) => typeof p.text === "string" && p.text.trim() && p.thought !== true)
+            .map((p) => (p.text as string).trim());
+          if (textParts.length === 0) continue;
+
+          const joinedText = textParts.join("\n\n");
+
+          if (author === "user") {
+            events.push({ type: "agent_response", payload: { _user_message: joinedText } });
+          } else {
+            events.push({
+              type: "agent_response",
+              payload: { result: { events: [engineEvent] } },
+            });
+          }
+        }
+      }
+      setStreamEvents(events);
+    } catch {
+      setStreamEvents([]);
+    }
   }
 
   async function deleteAgentSession(id: string, targetSessionId: string) {
@@ -161,7 +213,6 @@ export default function AgentDetailRoute() {
     async function load() {
       setIsLoading(true);
       setError(null);
-      setIsEngineUnavailable(false);
       setSessionId(null);
       setSessions([]);
       setRecommendationId(null);
@@ -174,9 +225,13 @@ export default function AgentDetailRoute() {
         if (cancelled) return;
         setAgent(payload.agent ?? null);
         const existingSessions = await listAgentSessions(agentId);
-        const activeSessionId =
-          existingSessions[0]?.session_id ?? (await createAgentSession(agentId, "Sentido da conversa"));
-        await checkAgentEngine(agentId, activeSessionId);
+        let activeSessionId: string | null = existingSessions[0]?.session_id ?? null;
+        if (!activeSessionId) {
+          activeSessionId = (await createAgentSession(agentId)) ?? null;
+        } else {
+          setSessionId(activeSessionId);
+          await loadSession(agentId, activeSessionId);
+        }
       } catch (err) {
         if (cancelled) return;
         const message = err instanceof Error ? err.message : "Falha ao carregar agente";
@@ -200,12 +255,11 @@ export default function AgentDetailRoute() {
 
   return (
     <main className="h-screen overflow-hidden">
-      <div className="mx-auto h-full max-w-5xl px-6 py-4">
+      <div className="mx-auto h-full px-6 py-4">
         <AgentPage
           agent={agent}
           isLoading={isLoading}
           error={error}
-          isEngineUnavailable={isEngineUnavailable}
           recommendationId={recommendationId}
           feedbackRating={feedbackRating}
           feedbackComment={feedbackComment}
@@ -217,10 +271,6 @@ export default function AgentDetailRoute() {
           isSubmittingFeedback={isSubmittingFeedback}
           feedbackSuccessMessage={feedbackSuccessMessage}
           feedbackErrorMessage={feedbackErrorMessage}
-          isCheckingEngine={isCheckingEngine}
-          onRetryEngineCheck={() => {
-            void checkAgentEngine(agentId, sessionId);
-          }}
           sessions={sessions}
           activeSessionId={sessionId}
           onSelectSession={(nextSessionId) => {
@@ -229,12 +279,11 @@ export default function AgentDetailRoute() {
             setFeedbackComment("");
             setFeedbackSuccessMessage(null);
             setFeedbackErrorMessage(null);
-            setStreamEvents([]);
+            firstUserMessageRef.current = null;
+            void loadSession(agentId, nextSessionId);
           }}
           onCreateSession={() => {
-            const input = window.prompt("Qual o sentido da conversa?", "Sentido da conversa");
-            if (input === null) return;
-            void createAgentSession(agentId, input.trim() || "Sentido da conversa");
+            void createAgentSession(agentId);
           }}
           onDeleteSession={(targetSessionId) => {
             void deleteAgentSession(agentId, targetSessionId);
@@ -245,6 +294,9 @@ export default function AgentDetailRoute() {
           onStreamReconnect={reconnect}
           chatKey={sessionId ?? "no-session"}
           onSendStreamMessage={(input, imageBase64) => {
+            if (sessionId && !titleGeneratedRef.current.has(sessionId) && !firstUserMessageRef.current) {
+              firstUserMessageRef.current = input;
+            }
             const sent = sendAgentRequest({ input, session_id: sessionId, image_base64: imageBase64 });
             if (!sent) {
               setStreamEvents((prev) => [

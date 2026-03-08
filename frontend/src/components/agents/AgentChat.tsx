@@ -153,6 +153,13 @@ export function AgentChat({
         setIsThinking(false);
       }
 
+      // Handle user messages from session history
+      const userMessage = event.payload["_user_message"];
+      if (typeof userMessage === "string" && userMessage) {
+        newMessages.push({ role: "user", text: userMessage });
+        continue;
+      }
+
       const text = getAssistantTextFromEvent(event);
       if (text) {
         newMessages.push({

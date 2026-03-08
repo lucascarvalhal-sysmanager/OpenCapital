@@ -9,7 +9,6 @@ describe("AgentPage", () => {
       <AgentPage
         isLoading={false}
         error={null}
-        onRetryEngineCheck={() => {}}
         agent={{
           id: "agent-1",
           name: "News IA",
@@ -34,29 +33,6 @@ describe("AgentPage", () => {
     );
 
     expect(html).toContain("Agente nao encontrado");
-  });
-
-  it("renderiza fallback de indisponibilidade do engine", () => {
-    const html = renderToStaticMarkup(
-      <AgentPage
-        isLoading={false}
-        error={null}
-        isEngineUnavailable
-        onRetryEngineCheck={() => {}}
-        agent={{
-          id: "agent-1",
-          name: "News IA",
-          description: "Noticias",
-          type: "news",
-          markets: ["B3"],
-          status: "active",
-          config: {},
-        }}
-      />
-    );
-
-    expect(html).toContain("temporariamente indisponivel");
-    expect(html).toContain("Tentar novamente");
   });
 
   it("renderiza feedback quando recommendationId presente", () => {

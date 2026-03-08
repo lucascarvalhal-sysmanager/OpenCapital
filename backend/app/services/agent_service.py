@@ -463,28 +463,26 @@ class AgentService:
         effective_session_id = session_id
         effective_user_id = (caller_uid or "anonymous").strip() or "anonymous"
 
-        if not effective_session_id and caller_uid:
-            session_payload = self.create_or_update_session(
-                agent_id=normalized_agent_id,
-                caller_uid=effective_user_id,
-                user_role="trader",
-                subscription=None,
-                state_overrides={},
-            )
-            effective_session_id = session_payload["session_id"]
-
+        # Build user context state from profile (not Firestore session)
         effective_session_state: dict[str, Any] | None = None
-        remote_session_id = self._remote_session_id(effective_session_id)
-        if effective_session_id:
-            session_state = self.get_session_state(
-                session_id=effective_session_id,
-                agent_id=normalized_agent_id,
-                user_id=effective_user_id,
-            )
-            session_state = self._ensure_required_session_state(
-                session_state=session_state,
-                fallback_user_id=effective_user_id,
-            )
+        if caller_uid and normalized_input.lower() != "ping":
+            user_profile = self._load_user_profile(user_id=effective_user_id)
+            session_state = {
+                "userName": user_profile.get("user_name")
+                or user_profile.get("display_name")
+                or user_profile.get("name")
+                or user_profile.get("email")
+                or effective_user_id,
+                "investmentProfile": user_profile.get("investment_profile"),
+                "investmentMode": user_profile.get("investment_mode"),
+                "experienceYears": user_profile.get("experience_years"),
+                "riskToleranceLevel": user_profile.get("risk_tolerance_level"),
+                "marketKnowledge": user_profile.get("market_knowledge"),
+                "agentId": normalized_agent_id,
+                "agentType": agent.get("type"),
+                "agentMarkets": agent.get("markets") if isinstance(agent.get("markets"), list) else [],
+                "userId": effective_user_id,
+            }
             normalized_input = self._compose_input_with_state(
                 user_input=normalized_input,
                 session_state=session_state,
@@ -497,7 +495,7 @@ class AgentService:
                 agent_id=normalized_agent_id,
                 endpoint=endpoint,
                 user_input=normalized_input,
-                session_id=remote_session_id,
+                session_id=effective_session_id,
                 session_state=effective_session_state,
                 timeout_seconds=timeout_seconds,
                 request_id=request_id,
@@ -519,25 +517,11 @@ class AgentService:
             ) from exc
 
         self._record_success(normalized_agent_id)
-        recommendation_id: str | None = None
-        # Skip audit/recommendation creation for health-check probes.
-        if normalized_input.lower() != "ping":
-            recommendation_id = self._safe_record_recommendation(
-                user_id=(caller_uid or "anonymous").strip() or "anonymous",
-                agent_id=normalized_agent_id,
-                action="agent.invoke",
-                input_data={"input": normalized_input},
-                decision=result,
-                justification="Resultado retornado pela invocacao do agente",
-                result=result,
-                request_id=request_id,
-            )
         return {
             "agent_id": normalized_agent_id,
             "status": "success",
             "duration_ms": int((perf_counter() - started_at) * 1000),
             "result": result,
-            "recommendation_id": recommendation_id,
             "session_id": effective_session_id,
         }
 
@@ -645,124 +629,7 @@ class AgentService:
         state_blob = json.dumps(session_state, ensure_ascii=False)
         return f"[SESSION_STATE]{state_blob}[/SESSION_STATE]\n{user_input}"
 
-    def create_or_update_session(
-        self,
-        *,
-        agent_id: str,
-        caller_uid: str,
-        user_role: str,
-        subscription: str | None,
-        state_overrides: dict[str, Any] | None = None,
-    ) -> dict[str, Any]:
-        user_id = str(caller_uid or "").strip()
-        if not user_id:
-            raise AppException(code="UNAUTHORIZED", detail="Usuario nao autenticado", status_code=401)
-
-        agent = self._get_agent_config(agent_id)
-        normalized_agent_id = str(agent.get("id") or agent_id).strip()
-        if not self._is_active(agent):
-            raise AppException(code="AGENT_INACTIVE", detail="Agente inativo no registry", status_code=409)
-
-        user_profile = self._load_user_profile(user_id=user_id)
-        base_state = {
-            "userName": user_profile.get("user_name")
-            or user_profile.get("display_name")
-            or user_profile.get("name")
-            or user_profile.get("email")
-            or user_id,
-            "investmentProfile": user_profile.get("investment_profile"),
-            "investmentMode": user_profile.get("investment_mode"),
-            "experienceYears": user_profile.get("experience_years"),
-            "riskToleranceLevel": user_profile.get("risk_tolerance_level"),
-            "marketKnowledge": user_profile.get("market_knowledge"),
-            "agentId": normalized_agent_id,
-            "agentType": agent.get("type"),
-            "agentMarkets": agent.get("markets") if isinstance(agent.get("markets"), list) else [],
-            "userId": user_id,
-            "userRole": user_role,
-            "subscription": subscription,
-        }
-        overrides = state_overrides if isinstance(state_overrides, dict) else {}
-        merged_state = self._merge_state(base_state, self._to_json_safe(overrides))
-        session_id = self._session_doc_id(user_id=user_id, agent_id=normalized_agent_id)
-
-        session_ref = self.db.collection("agent_sessions").document(session_id)
-        snapshot = session_ref.get()
-        exists = bool(getattr(snapshot, "exists", False))
-        previous = snapshot.to_dict() if exists and hasattr(snapshot, "to_dict") else {}
-        if not isinstance(previous, dict):
-            previous = {}
-
-        payload = {
-            "id": session_id,
-            "sessionId": session_id,
-            "userId": user_id,
-            "agentId": normalized_agent_id,
-            "status": "active",
-            "state": merged_state,
-            "updatedAt": firestore.SERVER_TIMESTAMP,
-        }
-        if exists:
-            payload["createdAt"] = previous.get("createdAt", firestore.SERVER_TIMESTAMP)
-        else:
-            payload["createdAt"] = firestore.SERVER_TIMESTAMP
-
-        session_ref.set(payload)
-        return {
-            "session_id": session_id,
-            "agent_id": normalized_agent_id,
-            "user_id": user_id,
-            "state": merged_state,
-            "created": not exists,
-            "status": "active",
-        }
-
-    def get_session_state(self, *, session_id: str, agent_id: str, user_id: str) -> dict[str, Any]:
-        normalized_session_id = str(session_id or "").strip()
-        if not normalized_session_id:
-            raise AppException(
-                code="AGENT_SESSION_NOT_FOUND",
-                detail="Sessao do agente nao encontrada",
-                status_code=404,
-            )
-
-        snapshot = self.db.collection("agent_sessions").document(normalized_session_id).get()
-        if not getattr(snapshot, "exists", False):
-            raise AppException(
-                code="AGENT_SESSION_NOT_FOUND",
-                detail="Sessao do agente nao encontrada",
-                status_code=404,
-            )
-
-        payload = snapshot.to_dict() if hasattr(snapshot, "to_dict") else {}
-        if not isinstance(payload, dict):
-            payload = {}
-
-        if str(payload.get("userId") or "") != str(user_id or ""):
-            raise AppException(
-                code="AGENT_SESSION_FORBIDDEN",
-                detail="Sessao nao pertence ao usuario autenticado",
-                status_code=403,
-            )
-        if str(payload.get("agentId") or "") != str(agent_id or ""):
-            raise AppException(
-                code="AGENT_SESSION_NOT_FOUND",
-                detail="Sessao nao corresponde ao agente informado",
-                status_code=404,
-            )
-        if str(payload.get("status") or "").lower() == "deleted":
-            raise AppException(
-                code="AGENT_SESSION_NOT_FOUND",
-                detail="Sessao do agente nao encontrada",
-                status_code=404,
-            )
-
-        state = payload.get("state")
-        if isinstance(state, dict):
-            return state
-        return {}
-
-    def create_session(
+    async def create_session(
         self,
         *,
         agent_id: str,
@@ -781,101 +648,201 @@ class AgentService:
         if not self._is_active(agent):
             raise AppException(code="AGENT_INACTIVE", detail="Agente inativo no registry", status_code=409)
 
-        user_profile = self._load_user_profile(user_id=user_id)
-        base_state = {
-            "userName": user_profile.get("user_name")
-            or user_profile.get("display_name")
-            or user_profile.get("name")
-            or user_profile.get("email")
-            or user_id,
-            "investmentProfile": user_profile.get("investment_profile"),
-            "investmentMode": user_profile.get("investment_mode"),
-            "experienceYears": user_profile.get("experience_years"),
-            "riskToleranceLevel": user_profile.get("risk_tolerance_level"),
-            "marketKnowledge": user_profile.get("market_knowledge"),
-            "agentId": normalized_agent_id,
-            "agentType": agent.get("type"),
-            "agentMarkets": agent.get("markets") if isinstance(agent.get("markets"), list) else [],
-            "userId": user_id,
-            "userRole": user_role,
-            "subscription": subscription,
-        }
-        overrides = state_overrides if isinstance(state_overrides, dict) else {}
-        merged_state = self._merge_state(base_state, self._to_json_safe(overrides))
-        purpose = self._normalize_conversation_purpose(conversation_purpose)
-        session_name = f"Sentido da conversa: {purpose}"
-        session_id = self._new_session_doc_id(user_id=user_id, agent_id=normalized_agent_id)
+        endpoint = str(agent.get("engine_endpoint") or "").strip()
+        if not endpoint:
+            raise AppException(
+                code="AGENT_ENGINE_ENDPOINT_MISSING",
+                detail="Agente sem engine_endpoint configurado",
+                status_code=422,
+            )
 
-        payload = {
-            "id": session_id,
-            "sessionId": session_id,
-            "name": session_name,
-            "conversationPurpose": purpose,
-            "userId": user_id,
-            "agentId": normalized_agent_id,
-            "status": "active",
-            "state": merged_state,
-            "createdAt": firestore.SERVER_TIMESTAMP,
-            "updatedAt": firestore.SERVER_TIMESTAMP,
-        }
+        try:
+            vertexai = import_module("vertexai")
+        except Exception as exc:
+            raise AppException(
+                code="AGENT_ENGINE_SDK_MISSING",
+                detail=f"SDK do Agent Engine nao esta disponivel no ambiente: {exc}",
+                status_code=500,
+            ) from exc
 
-        self.db.collection("agent_sessions").document(session_id).set(payload)
+        endpoint_project, endpoint_location = self._parse_endpoint_parts(endpoint)
+        project_id = self.settings.agent_engine_project_id or self.settings.firebase_project_id or endpoint_project
+        location = self.settings.agent_engine_location or endpoint_location or "us-central1"
+        client = vertexai.Client(project=project_id, location=location)
+
+        try:
+            try:
+                adk_app = client.agent_engines.get(name=endpoint)
+            except TypeError:
+                adk_app = client.agent_engines.get(resource_name=endpoint)
+
+            # Build initial session state with user profile so agent context
+            # variables (e.g. userName) are available from the first interaction.
+            user_profile = self._load_user_profile(user_id=user_id)
+            initial_state = {
+                "userName": user_profile.get("user_name")
+                or user_profile.get("display_name")
+                or user_profile.get("name")
+                or user_profile.get("email")
+                or user_id,
+                "investmentProfile": user_profile.get("investment_profile"),
+                "investmentMode": user_profile.get("investment_mode"),
+                "experienceYears": user_profile.get("experience_years"),
+                "riskToleranceLevel": user_profile.get("risk_tolerance_level"),
+                "marketKnowledge": user_profile.get("market_knowledge"),
+                "agentId": normalized_agent_id,
+                "agentType": agent.get("type"),
+                "agentMarkets": agent.get("markets") if isinstance(agent.get("markets"), list) else [],
+                "userId": user_id,
+            }
+            if state_overrides and isinstance(state_overrides, dict):
+                initial_state.update(state_overrides)
+
+            created = await adk_app.async_create_session(user_id=user_id, state=initial_state)
+
+            if isinstance(created, dict):
+                session_id = str(created.get("id") or created.get("session_id") or "")
+            else:
+                session_id = str(getattr(created, "id", "") or getattr(created, "session_id", "") or "")
+
+            if not session_id:
+                raise AppException(
+                    code="AGENT_SESSION_CREATE_FAILED",
+                    detail="Agent Engine nao retornou session_id",
+                    status_code=502,
+                )
+        finally:
+            aclose = getattr(client, "aclose", None) or getattr(client, "close", None)
+            if callable(aclose):
+                try:
+                    result = aclose()
+                    if asyncio.iscoroutine(result):
+                        await result
+                except Exception:
+                    pass
+
         return {
             "session_id": session_id,
             "agent_id": normalized_agent_id,
             "user_id": user_id,
-            "name": session_name,
-            "conversation_purpose": purpose,
-            "state": merged_state,
+            "name": "Nova conversa",
             "created": True,
             "status": "active",
         }
 
-    def list_sessions(self, *, agent_id: str, caller_uid: str) -> dict[str, Any]:
+    async def list_sessions(self, *, agent_id: str, caller_uid: str) -> dict[str, Any]:
         user_id = str(caller_uid or "").strip()
         if not user_id:
             raise AppException(code="UNAUTHORIZED", detail="Usuario nao autenticado", status_code=401)
 
         agent = self._get_agent_config(agent_id)
         normalized_agent_id = str(agent.get("id") or agent_id).strip()
-
-        sessions: list[dict[str, Any]] = []
-        for snapshot in self.db.collection("agent_sessions").stream():
-            payload = snapshot.to_dict() if hasattr(snapshot, "to_dict") else {}
-            if not isinstance(payload, dict):
-                continue
-            if str(payload.get("userId") or "") != user_id:
-                continue
-            if str(payload.get("agentId") or "") != normalized_agent_id:
-                continue
-            if str(payload.get("status") or "").lower() == "deleted":
-                continue
-
-            session_id = str(payload.get("sessionId") or payload.get("id") or snapshot.id)
-            purpose = self._normalize_conversation_purpose(payload.get("conversationPurpose"))
-            name = str(payload.get("name") or "").strip() or f"Sentido da conversa: {purpose}"
-            sessions.append(
-                {
-                    "session_id": session_id,
-                    "name": name,
-                    "conversation_purpose": purpose,
-                    "created_at": payload.get("createdAt"),
-                    "updated_at": payload.get("updatedAt"),
-                    "status": "active",
-                }
+        endpoint = str(agent.get("engine_endpoint") or "").strip()
+        if not endpoint:
+            raise AppException(
+                code="AGENT_ENGINE_ENDPOINT_MISSING",
+                detail="Agente sem engine_endpoint configurado",
+                status_code=422,
             )
 
-        sessions.sort(
-            key=lambda item: str(item.get("updated_at") or item.get("created_at") or ""),
-            reverse=True,
-        )
+        try:
+            vertexai = import_module("vertexai")
+        except Exception as exc:
+            raise AppException(
+                code="AGENT_ENGINE_SDK_MISSING",
+                detail=f"SDK do Agent Engine nao esta disponivel no ambiente: {exc}",
+                status_code=500,
+            ) from exc
+
+        endpoint_project, endpoint_location = self._parse_endpoint_parts(endpoint)
+        project_id = self.settings.agent_engine_project_id or self.settings.firebase_project_id or endpoint_project
+        if not project_id:
+            raise AppException(
+                code="AGENT_ENGINE_CONFIG_INVALID",
+                detail="agent_engine_project_id nao configurado",
+                status_code=500,
+            )
+
+        location = self.settings.agent_engine_location or endpoint_location or "us-central1"
+        client = vertexai.Client(project=project_id, location=location)
+        try:
+            try:
+                adk_app = client.agent_engines.get(name=endpoint)
+            except TypeError:
+                adk_app = client.agent_engines.get(resource_name=endpoint)
+
+            response = await adk_app.async_list_sessions(user_id=user_id)
+
+            if isinstance(response, dict):
+                remote_sessions = response.get("sessions", [])
+            elif hasattr(response, "sessions"):
+                remote_sessions = response.sessions
+            else:
+                remote_sessions = []
+
+            if not isinstance(remote_sessions, list):
+                remote_sessions = list(remote_sessions) if remote_sessions else []
+
+            logger.info(
+                "agent_engine_list_sessions",
+                user_id=user_id,
+                agent_id=normalized_agent_id,
+                count=len(remote_sessions),
+            )
+
+            sessions: list[dict[str, Any]] = []
+            for s in remote_sessions:
+                if isinstance(s, dict):
+                    session_id = str(s.get("id") or s.get("session_id") or "")
+                    s_user_id = str(s.get("userId") or s.get("user_id") or "")
+                    last_update = s.get("last_update_time") or s.get("updateTime")
+                    state = s.get("state") or {}
+                else:
+                    session_id = str(getattr(s, "id", "") or getattr(s, "session_id", "") or "")
+                    s_user_id = str(getattr(s, "userId", "") or getattr(s, "user_id", "") or "")
+                    last_update = getattr(s, "last_update_time", None) or getattr(s, "updateTime", None)
+                    state = getattr(s, "state", None) or {}
+
+                if not session_id:
+                    continue
+
+                name = ""
+                if isinstance(state, dict):
+                    name = str(state.get("session_name") or state.get("name") or "").strip()
+                if not name:
+                    name = session_id
+
+                sessions.append(
+                    {
+                        "session_id": session_id,
+                        "name": name,
+                        "user_id": s_user_id,
+                        "last_update_time": last_update,
+                        "status": "active",
+                    }
+                )
+
+            sessions.sort(
+                key=lambda item: float(item.get("last_update_time") or 0),
+                reverse=True,
+            )
+        finally:
+            aclose = getattr(client, "aclose", None) or getattr(client, "close", None)
+            if callable(aclose):
+                try:
+                    result = aclose()
+                    if asyncio.iscoroutine(result):
+                        await result
+                except Exception:
+                    pass
+
         return {
             "agent_id": normalized_agent_id,
             "user_id": user_id,
             "sessions": sessions,
         }
 
-    def delete_session(self, *, agent_id: str, session_id: str, caller_uid: str) -> dict[str, Any]:
+    async def get_session(self, *, agent_id: str, session_id: str, caller_uid: str) -> dict[str, Any]:
         user_id = str(caller_uid or "").strip()
         if not user_id:
             raise AppException(code="UNAUTHORIZED", detail="Usuario nao autenticado", status_code=401)
@@ -886,60 +853,182 @@ class AgentService:
 
         agent = self._get_agent_config(agent_id)
         normalized_agent_id = str(agent.get("id") or agent_id).strip()
-        session_ref = self.db.collection("agent_sessions").document(normalized_session_id)
-        snapshot = session_ref.get()
-        if not getattr(snapshot, "exists", False):
+        endpoint = str(agent.get("engine_endpoint") or "").strip()
+        if not endpoint:
+            raise AppException(
+                code="AGENT_ENGINE_ENDPOINT_MISSING",
+                detail="Agente sem engine_endpoint configurado",
+                status_code=422,
+            )
+
+        try:
+            vertexai = import_module("vertexai")
+        except Exception as exc:
+            raise AppException(
+                code="AGENT_ENGINE_SDK_MISSING",
+                detail=f"SDK do Agent Engine nao esta disponivel no ambiente: {exc}",
+                status_code=500,
+            ) from exc
+
+        endpoint_project, endpoint_location = self._parse_endpoint_parts(endpoint)
+        project_id = self.settings.agent_engine_project_id or self.settings.firebase_project_id or endpoint_project
+        location = self.settings.agent_engine_location or endpoint_location or "us-central1"
+        client = vertexai.Client(project=project_id, location=location)
+
+        try:
+            try:
+                adk_app = client.agent_engines.get(name=endpoint)
+            except TypeError:
+                adk_app = client.agent_engines.get(resource_name=endpoint)
+
+            session = await adk_app.async_get_session(user_id=user_id, session_id=normalized_session_id)
+
+            if isinstance(session, dict):
+                events = session.get("events", [])
+                state = session.get("state", {})
+            else:
+                events = getattr(session, "events", []) or []
+                state = getattr(session, "state", {}) or {}
+
+            serializable_events = self._to_json_safe(events) if events else []
+        except Exception as exc:
+            logger.warning("agent_engine_get_session_error", session_id=normalized_session_id, error=str(exc))
+            raise AppException(
+                code="AGENT_SESSION_NOT_FOUND",
+                detail="Sessao nao encontrada no Agent Engine",
+                status_code=404,
+            ) from exc
+        finally:
+            aclose = getattr(client, "aclose", None) or getattr(client, "close", None)
+            if callable(aclose):
+                try:
+                    result = aclose()
+                    if asyncio.iscoroutine(result):
+                        await result
+                except Exception:
+                    pass
+
+        return {
+            "session_id": normalized_session_id,
+            "agent_id": normalized_agent_id,
+            "user_id": user_id,
+            "events": serializable_events,
+        }
+
+    def generate_session_title(
+        self,
+        *,
+        agent_id: str,
+        session_id: str,
+        caller_uid: str,
+        user_message: str,
+        agent_response: str,
+    ) -> dict[str, Any]:
+        user_id = str(caller_uid or "").strip()
+        if not user_id:
+            raise AppException(code="UNAUTHORIZED", detail="Usuario nao autenticado", status_code=401)
+
+        agent = self._get_agent_config(agent_id)
+        normalized_agent_id = str(agent.get("id") or agent_id).strip()
+        normalized_session_id = str(session_id or "").strip()
+
+        title = self._generate_title_via_llm(user_message=user_message, agent_response=agent_response)
+
+        return {
+            "session_id": normalized_session_id,
+            "agent_id": normalized_agent_id,
+            "name": title,
+        }
+
+    @staticmethod
+    def _generate_title_via_llm(*, user_message: str, agent_response: str) -> str:
+        settings = get_settings()
+        project_id = settings.agent_engine_project_id
+        location = settings.agent_engine_location
+
+        try:
+            vertexai = import_module("vertexai")
+            vertexai.init(project=project_id, location=location)
+            generative_models = import_module("vertexai.generative_models")
+            model = generative_models.GenerativeModel("gemini-2.0-flash")
+            prompt = (
+                "Com base na primeira troca de mensagens abaixo, gere um titulo CURTO (maximo 6 palavras) "
+                "que resuma o assunto da conversa. Responda SOMENTE com o titulo, sem aspas, sem pontuacao final.\n\n"
+                f"Usuario: {user_message[:300]}\n"
+                f"Agente: {agent_response[:300]}"
+            )
+            response = model.generate_content(prompt)
+            title = str(response.text or "").strip()
+            if title:
+                return title[:80]
+        except Exception:
+            logger.warning("generate_session_title_fallback", exc_info=True)
+
+        fallback = str(user_message or "").strip()[:60]
+        return fallback or "Nova conversa"
+
+    async def delete_session(self, *, agent_id: str, session_id: str, caller_uid: str) -> dict[str, Any]:
+        user_id = str(caller_uid or "").strip()
+        if not user_id:
+            raise AppException(code="UNAUTHORIZED", detail="Usuario nao autenticado", status_code=401)
+
+        normalized_session_id = str(session_id or "").strip()
+        if not normalized_session_id:
             raise AppException(code="AGENT_SESSION_NOT_FOUND", detail="Sessao do agente nao encontrada", status_code=404)
 
-        payload = snapshot.to_dict() if hasattr(snapshot, "to_dict") else {}
-        if not isinstance(payload, dict):
-            payload = {}
-        if str(payload.get("userId") or "") != user_id:
-            raise AppException(code="AGENT_SESSION_FORBIDDEN", detail="Sessao nao pertence ao usuario autenticado", status_code=403)
-        if str(payload.get("agentId") or "") != normalized_agent_id:
-            raise AppException(code="AGENT_SESSION_NOT_FOUND", detail="Sessao nao corresponde ao agente informado", status_code=404)
+        agent = self._get_agent_config(agent_id)
+        normalized_agent_id = str(agent.get("id") or agent_id).strip()
+        endpoint = str(agent.get("engine_endpoint") or "").strip()
+        if not endpoint:
+            raise AppException(
+                code="AGENT_ENGINE_ENDPOINT_MISSING",
+                detail="Agente sem engine_endpoint configurado",
+                status_code=422,
+            )
 
-        payload["status"] = "deleted"
-        payload["updatedAt"] = firestore.SERVER_TIMESTAMP
-        session_ref.set(payload)
+        try:
+            vertexai = import_module("vertexai")
+        except Exception as exc:
+            raise AppException(
+                code="AGENT_ENGINE_SDK_MISSING",
+                detail=f"SDK do Agent Engine nao esta disponivel no ambiente: {exc}",
+                status_code=500,
+            ) from exc
+
+        endpoint_project, endpoint_location = self._parse_endpoint_parts(endpoint)
+        project_id = self.settings.agent_engine_project_id or self.settings.firebase_project_id or endpoint_project
+        location = self.settings.agent_engine_location or endpoint_location or "us-central1"
+        client = vertexai.Client(project=project_id, location=location)
+        try:
+            try:
+                adk_app = client.agent_engines.get(name=endpoint)
+            except TypeError:
+                adk_app = client.agent_engines.get(resource_name=endpoint)
+
+            await adk_app.async_delete_session(user_id=user_id, session_id=normalized_session_id)
+        except Exception as exc:
+            logger.warning("agent_engine_delete_session_error", session_id=normalized_session_id, error=str(exc))
+            raise AppException(
+                code="AGENT_SESSION_DELETE_FAILED",
+                detail="Falha ao excluir sessao no Agent Engine",
+                status_code=502,
+            ) from exc
+        finally:
+            aclose = getattr(client, "aclose", None) or getattr(client, "close", None)
+            if callable(aclose):
+                try:
+                    result = aclose()
+                    if asyncio.iscoroutine(result):
+                        await result
+                except Exception:
+                    pass
+
         return {
             "session_id": normalized_session_id,
             "agent_id": normalized_agent_id,
             "user_id": user_id,
             "deleted": True,
         }
-
-    def _safe_record_recommendation(
-        self,
-        *,
-        user_id: str,
-        agent_id: str,
-        action: str,
-        input_data: Any,
-        decision: Any,
-        justification: str,
-        result: Any,
-        request_id: str | None,
-    ) -> str | None:
-        try:
-            return self.audit_service.record_recommendation(
-                user_id=user_id,
-                agent_id=agent_id,
-                action=action,
-                input_data=self._to_json_safe(input_data),
-                decision=self._to_json_safe(decision),
-                justification=justification,
-                result=self._to_json_safe(result),
-                request_id=request_id,
-            )
-        except Exception as exc:
-            logger.warning(
-                "audit_log_write_failed",
-                request_id=request_id,
-                agent_id=agent_id,
-                error=str(exc),
-            )
-            return None
 
     @staticmethod
     def _ensure_required_session_state(

@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, Request
 from app.api.deps import require_role
 from app.core.response import success_response
 from app.core.security import UserContext
-from app.schemas.agent import AgentFeedbackPayload, AgentInvokePayload, AgentSessionPayload
+from app.schemas.agent import AgentFeedbackPayload, AgentInvokePayload, AgentSessionPayload, AgentSessionTitlePayload
 from app.services.agent_service import AgentService
 
 router = APIRouter(prefix="/api/v1/agents", tags=["agent-engine"])
@@ -35,14 +35,14 @@ async def invoke_agent(
 
 
 @router.post("/{agent_id}/sessions")
-def create_agent_session(
+async def create_agent_session(
     agent_id: str,
     payload: AgentSessionPayload,
     request: Request,
     user: UserContext = TRADER_USER_DEP,
 ):
     request_id = getattr(request.state, "request_id", None)
-    data = get_agent_service().create_session(
+    data = await get_agent_service().create_session(
         agent_id=agent_id,
         caller_uid=user.uid,
         user_role=user.role,
@@ -54,28 +54,63 @@ def create_agent_session(
 
 
 @router.get("/{agent_id}/sessions")
-def list_agent_sessions(
+async def list_agent_sessions(
     agent_id: str,
     request: Request,
     user: UserContext = TRADER_USER_DEP,
 ):
     request_id = getattr(request.state, "request_id", None)
-    data = get_agent_service().list_sessions(
+    data = await get_agent_service().list_sessions(
         agent_id=agent_id,
         caller_uid=user.uid,
     )
     return success_response(data, request_id=request_id)
 
 
-@router.delete("/{agent_id}/sessions/{session_id}")
-def delete_agent_session(
+@router.get("/{agent_id}/sessions/{session_id}")
+async def get_agent_session(
     agent_id: str,
     session_id: str,
     request: Request,
     user: UserContext = TRADER_USER_DEP,
 ):
     request_id = getattr(request.state, "request_id", None)
-    data = get_agent_service().delete_session(
+    data = await get_agent_service().get_session(
+        agent_id=agent_id,
+        session_id=session_id,
+        caller_uid=user.uid,
+    )
+    return success_response(data, request_id=request_id)
+
+
+@router.post("/{agent_id}/sessions/{session_id}/generate-title")
+def generate_session_title(
+    agent_id: str,
+    session_id: str,
+    payload: AgentSessionTitlePayload,
+    request: Request,
+    user: UserContext = TRADER_USER_DEP,
+):
+    request_id = getattr(request.state, "request_id", None)
+    data = get_agent_service().generate_session_title(
+        agent_id=agent_id,
+        session_id=session_id,
+        caller_uid=user.uid,
+        user_message=payload.user_message,
+        agent_response=payload.agent_response,
+    )
+    return success_response(data, request_id=request_id)
+
+
+@router.delete("/{agent_id}/sessions/{session_id}")
+async def delete_agent_session(
+    agent_id: str,
+    session_id: str,
+    request: Request,
+    user: UserContext = TRADER_USER_DEP,
+):
+    request_id = getattr(request.state, "request_id", None)
+    data = await get_agent_service().delete_session(
         agent_id=agent_id,
         session_id=session_id,
         caller_uid=user.uid,
