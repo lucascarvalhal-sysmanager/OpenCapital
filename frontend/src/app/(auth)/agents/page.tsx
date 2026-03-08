@@ -419,16 +419,16 @@ export default function AgentsListPage() {
                       onClick={() => setSelectedAgentId(item.id)}
                     >
                       <div className="flex items-start gap-2.5">
-                        <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted">
-                          <Icon className="size-4 text-primary" />
+                        <div className="flex shrink-0 flex-col items-center gap-1">
+                          <div className="mt-0.5 flex size-8 items-center justify-center rounded-lg bg-muted">
+                            <Icon className="size-4 text-primary" />
+                          </div>
+                          <Badge variant={item.status === "active" ? "default" : "secondary"} className="px-1.5 text-[10px]">
+                            {item.status === "active" ? "Ativo" : "Inativo"}
+                          </Badge>
                         </div>
                         <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2">
-                            <p className="truncate text-data font-medium">{item.name}</p>
-                            <Badge variant={item.status === "active" ? "default" : "secondary"} className="text-[10px]">
-                              {item.status === "active" ? "Ativo" : "Inativo"}
-                            </Badge>
-                          </div>
+                          <p className="truncate text-data font-medium">{item.name}</p>
                           <p className="line-clamp-2 text-caption text-muted-foreground">{item.description}</p>
                         </div>
                       </div>
