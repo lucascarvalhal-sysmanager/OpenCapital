@@ -33,7 +33,7 @@ def _patch_auth(monkeypatch: pytest.MonkeyPatch, *, role: str = "trader") -> Non
 
 
 class _DummyAgentService:
-    def invoke_agent(
+    async def invoke_agent(
         self,
         *,
         agent_id: str,

@@ -23,10 +23,9 @@ describe("AgentPage", () => {
     );
 
     expect(html).toContain("News IA");
-    expect(html).toContain("Interação em Tempo Real");
-    expect(html).toContain("Conversa com o agente");
-    expect(html).toContain("Essa resposta foi útil?");
-    expect(html).not.toContain("Tentar novamente");
+    expect(html).toContain("Noticias");
+    expect(html).toContain("B3");
+    expect(html).toContain("Ativo");
   });
 
   it("renderiza fallback quando agente nao existe", () => {
@@ -56,8 +55,41 @@ describe("AgentPage", () => {
       />
     );
 
-    expect(html).toContain("Agente temporariamente indisponivel");
+    expect(html).toContain("temporariamente indisponivel");
     expect(html).toContain("Tentar novamente");
-    expect(html).toContain("Reconectar");
+  });
+
+  it("renderiza feedback quando recommendationId presente", () => {
+    const html = renderToStaticMarkup(
+      <AgentPage
+        isLoading={false}
+        error={null}
+        recommendationId="rec-123"
+        onSubmitFeedback={() => {}}
+        onFeedbackRatingChange={() => {}}
+        onFeedbackCommentChange={() => {}}
+        agent={{
+          id: "agent-1",
+          name: "News IA",
+          description: "Noticias",
+          type: "news",
+          markets: ["B3"],
+          status: "active",
+          config: {},
+        }}
+      />
+    );
+
+    expect(html).toContain("Essa resposta foi util?");
+    expect(html).toContain("Enviar");
+  });
+
+  it("renderiza erro de carregamento", () => {
+    const html = renderToStaticMarkup(
+      <AgentPage isLoading={false} error="Falha na rede" agent={null} />
+    );
+
+    expect(html).toContain("Erro ao carregar agente");
+    expect(html).toContain("Falha na rede");
   });
 });

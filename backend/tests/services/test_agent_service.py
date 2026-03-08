@@ -106,16 +106,16 @@ def _build_service(
     return service
 
 
-def test_invoke_agent_success(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.asyncio
+async def test_invoke_agent_success(monkeypatch: pytest.MonkeyPatch) -> None:
     service = _build_service()
 
-    monkeypatch.setattr(
-        service,
-        "_call_agent_engine",
-        lambda **_: {"output": "pong"},
-    )
+    async def _fake_engine(**_):
+        return {"output": "pong"}
 
-    payload = service.invoke_agent(agent_id="agent-1", user_input="ping", request_id="req-1", caller_uid="u1")
+    monkeypatch.setattr(service, "_call_agent_engine", _fake_engine)
+
+    payload = await service.invoke_agent(agent_id="agent-1", user_input="ping", request_id="req-1", caller_uid="u1")
 
     assert payload["agent_id"] == "agent-1"
     assert payload["status"] == "success"
@@ -123,56 +123,60 @@ def test_invoke_agent_success(monkeypatch: pytest.MonkeyPatch) -> None:
     assert service._breaker_by_agent["agent-1"].failure_count == 0
 
 
-def test_invoke_agent_inactive_returns_409() -> None:
+@pytest.mark.asyncio
+async def test_invoke_agent_inactive_returns_409() -> None:
     service = _build_service(status="inactive")
 
     with pytest.raises(AppException) as exc:
-        service.invoke_agent(agent_id="agent-1", user_input="ping")
+        await service.invoke_agent(agent_id="agent-1", user_input="ping")
 
     assert exc.value.code == "AGENT_INACTIVE"
     assert exc.value.status_code == 409
 
 
-def test_invoke_agent_missing_endpoint_returns_422() -> None:
+@pytest.mark.asyncio
+async def test_invoke_agent_missing_endpoint_returns_422() -> None:
     service = _build_service(endpoint="")
 
     with pytest.raises(AppException) as exc:
-        service.invoke_agent(agent_id="agent-1", user_input="ping")
+        await service.invoke_agent(agent_id="agent-1", user_input="ping")
 
     assert exc.value.code == "AGENT_ENGINE_ENDPOINT_MISSING"
     assert exc.value.status_code == 422
 
 
-def test_invoke_agent_transient_error_opens_breaker(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.asyncio
+async def test_invoke_agent_transient_error_opens_breaker(monkeypatch: pytest.MonkeyPatch) -> None:
     service = _build_service()
 
-    def _raise_timeout(**_):
+    async def _raise_timeout(**_):
         raise TimeoutError("upstream timeout")
 
     monkeypatch.setattr(service, "_call_agent_engine", _raise_timeout)
 
     with pytest.raises(AppException) as exc:
-        service.invoke_agent(agent_id="agent-1", user_input="ping")
+        await service.invoke_agent(agent_id="agent-1", user_input="ping")
 
     assert exc.value.code == "AGENT_ENGINE_UNAVAILABLE"
     assert exc.value.status_code == 503
     assert service._breaker_by_agent["agent-1"].open_until is not None
 
 
-def test_invoke_agent_fast_fails_when_breaker_open(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.asyncio
+async def test_invoke_agent_fast_fails_when_breaker_open(monkeypatch: pytest.MonkeyPatch) -> None:
     service = _build_service()
     service._breaker_by_agent["agent-1"] = _CircuitBreakerState(
         failure_count=3,
         open_until=datetime.now(UTC) + timedelta(seconds=30),
     )
 
-    def _unexpected(**_):
+    async def _unexpected(**_):
         raise AssertionError("should not call engine while breaker is open")
 
     monkeypatch.setattr(service, "_call_agent_engine", _unexpected)
 
     with pytest.raises(AppException) as exc:
-        service.invoke_agent(agent_id="agent-1", user_input="ping")
+        await service.invoke_agent(agent_id="agent-1", user_input="ping")
 
     assert exc.value.code == "AGENT_ENGINE_UNAVAILABLE"
     assert exc.value.status_code == 503

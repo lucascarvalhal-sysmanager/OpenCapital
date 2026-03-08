@@ -1,4 +1,8 @@
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { AlertCircle, Bot, RefreshCw, ThumbsDown, ThumbsUp } from "lucide-react";
+
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 
 import { AgentChat } from "./AgentChat";
@@ -24,7 +28,7 @@ type AgentPageProps = {
   streamStatus?: "idle" | "connecting" | "open" | "reconnecting" | "closed" | "error";
   streamError?: string | null;
   onStreamReconnect?: () => void;
-  onSendStreamMessage?: (input: string) => void;
+  onSendStreamMessage?: (input: string, imageBase64?: string | null) => void;
 };
 
 export function AgentPage({
@@ -53,108 +57,155 @@ export function AgentPage({
 
   if (isLoading) {
     return (
-      <div className="space-y-3">
-        <Skeleton className="h-10 w-60" />
-        <Skeleton className="h-28 w-full" />
+      <div className="space-y-4">
+        <div className="flex items-center gap-3">
+          <Skeleton className="size-10 rounded-xl" />
+          <div className="space-y-2">
+            <Skeleton className="h-5 w-48" />
+            <Skeleton className="h-3 w-72" />
+          </div>
+        </div>
+        <Skeleton className="h-[70vh] w-full rounded-2xl" />
       </div>
     );
   }
 
   if (error) {
-    return <p className="text-sm text-loss">{error}</p>;
+    return (
+      <div className="flex flex-col items-center justify-center py-20">
+        <div className="mb-3 flex size-12 items-center justify-center rounded-2xl bg-destructive/10">
+          <AlertCircle className="size-6 text-destructive" />
+        </div>
+        <p className="text-sm font-medium text-foreground">Erro ao carregar agente</p>
+        <p className="mt-1 text-xs text-muted-foreground">{error}</p>
+      </div>
+    );
   }
 
   if (!agent) {
-    return <p className="text-sm text-muted-foreground">Agente nao encontrado</p>;
+    return (
+      <div className="flex flex-col items-center justify-center py-20">
+        <div className="mb-3 flex size-12 items-center justify-center rounded-2xl bg-muted">
+          <Bot className="size-6 text-muted-foreground" />
+        </div>
+        <p className="text-sm font-medium text-foreground">Agente nao encontrado</p>
+        <p className="mt-1 text-xs text-muted-foreground">Verifique se o identificador esta correto.</p>
+      </div>
+    );
   }
 
+  const hasFeedback = Boolean(recommendationId && onSubmitFeedback);
+
   return (
-    <section className="space-y-5">
-      <header className="space-y-2">
-        <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">Sala do Agente</p>
-        <h1 className="text-3xl font-bold leading-tight">{agent.name}</h1>
-        <p className="max-w-3xl text-sm text-muted-foreground">{agent.description}</p>
+    <section className="flex h-[calc(100vh-5rem)] flex-col gap-4">
+      {/* Header */}
+      <header className="flex items-start justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10">
+            <Bot className="size-5 text-primary" />
+          </div>
+          <div>
+            <h1 className="text-lg font-semibold leading-tight">{agent.name}</h1>
+            <p className="mt-0.5 max-w-lg text-xs text-muted-foreground">{agent.description}</p>
+          </div>
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          {agent.markets.map((market) => (
+            <Badge key={market} variant="outline">
+              {market}
+            </Badge>
+          ))}
+          <Badge variant={agent.status === "active" ? "default" : "secondary"}>
+            {agent.status === "active" ? "Ativo" : "Inativo"}
+          </Badge>
+        </div>
       </header>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Interação em Tempo Real</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-3">
-            {isEngineUnavailable ? (
-              <p className="text-sm text-loss">Agente temporariamente indisponivel</p>
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                Este espaco sera usado para interacao em tempo real quando os agentes estiverem operacionais.
-              </p>
-            )}
-            {showRetryEngineCheck ? (
-              <button
-                type="button"
-                onClick={onRetryEngineCheck}
-                className="inline-flex rounded-md border px-3 py-1 text-sm font-medium hover:bg-muted disabled:opacity-60"
-                disabled={isCheckingEngine}
-              >
-                {isCheckingEngine ? "Verificando..." : "Tentar novamente"}
-              </button>
-            ) : null}
+      {/* Engine unavailable banner */}
+      {isEngineUnavailable && (
+        <div className="flex items-center gap-3 rounded-xl border border-caution/20 bg-caution/5 px-4 py-3">
+          <AlertCircle className="size-4 shrink-0 text-caution" />
+          <p className="flex-1 text-sm text-caution">
+            O motor do agente esta temporariamente indisponivel.
+          </p>
+          {showRetryEngineCheck && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={onRetryEngineCheck}
+              disabled={isCheckingEngine}
+            >
+              <RefreshCw className={`size-3.5 ${isCheckingEngine ? "animate-spin" : ""}`} />
+              {isCheckingEngine ? "Verificando..." : "Tentar novamente"}
+            </Button>
+          )}
+        </div>
+      )}
 
-            <div className="space-y-2 border-t pt-3">
-              <AgentChat
-                events={streamEvents}
-                connectionStatus={streamStatus}
-                connectionError={streamError}
-                onReconnect={() => onStreamReconnect?.()}
-                onSendMessage={(input) => onSendStreamMessage?.(input)}
-              />
-            </div>
+      {/* Chat area */}
+      <div className="min-h-0 flex-1 overflow-hidden rounded-2xl border border-border bg-background shadow-sm">
+        <AgentChat
+          events={streamEvents}
+          connectionStatus={streamStatus}
+          connectionError={streamError}
+          onReconnect={() => onStreamReconnect?.()}
+          onSendMessage={(input, imageBase64) => onSendStreamMessage?.(input, imageBase64)}
+          agentName={agent.name}
+        />
+      </div>
 
-            <div className="flex flex-wrap items-center gap-2 border-t pt-3">
-              <span className="text-xs text-muted-foreground">Essa resposta foi útil?</span>
-              <button
-                type="button"
-                onClick={() => {
-                  onFeedbackRatingChange?.(5);
-                  onSubmitFeedback?.();
-                }}
-                className="rounded-full border px-3 py-1 text-xs hover:bg-muted disabled:opacity-60"
-                disabled={!recommendationId || !onSubmitFeedback || isSubmittingFeedback}
-              >
-                Sim
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  onFeedbackRatingChange?.(2);
-                  onSubmitFeedback?.();
-                }}
-                className="rounded-full border px-3 py-1 text-xs hover:bg-muted disabled:opacity-60"
-                disabled={!recommendationId || !onSubmitFeedback || isSubmittingFeedback}
-              >
-                Não
-              </button>
-              <input
-                className="min-w-56 flex-1 rounded-full border bg-background px-3 py-1 text-xs"
-                value={feedbackComment}
-                onChange={(event) => onFeedbackCommentChange?.(event.target.value)}
-                placeholder="Comentário opcional"
-                disabled={!recommendationId || isSubmittingFeedback}
-              />
-              <button
-                type="button"
-                onClick={onSubmitFeedback}
-                className="rounded-full border px-3 py-1 text-xs hover:bg-muted disabled:opacity-60"
-                disabled={!recommendationId || !onSubmitFeedback || isSubmittingFeedback}
-              >
-                {isSubmittingFeedback ? "Enviando..." : "Enviar"}
-              </button>
-              {feedbackSuccessMessage ? <p className="text-xs text-gain">{feedbackSuccessMessage}</p> : null}
-              {feedbackErrorMessage ? <p className="text-xs text-loss">{feedbackErrorMessage}</p> : null}
-            </div>
+      {/* Feedback bar */}
+      {hasFeedback && (
+        <div className="flex items-center gap-3 rounded-xl border border-border bg-muted/50 px-4 py-2.5">
+          <span className="text-xs font-medium text-muted-foreground">Essa resposta foi util?</span>
+          <div className="flex items-center gap-1">
+            <Button
+              variant={feedbackRating === 5 ? "default" : "ghost"}
+              size="icon-xs"
+              onClick={() => {
+                onFeedbackRatingChange?.(5);
+                onSubmitFeedback?.();
+              }}
+              disabled={isSubmittingFeedback}
+            >
+              <ThumbsUp className="size-3.5" />
+            </Button>
+            <Button
+              variant={feedbackRating === 2 ? "destructive" : "ghost"}
+              size="icon-xs"
+              onClick={() => {
+                onFeedbackRatingChange?.(2);
+                onSubmitFeedback?.();
+              }}
+              disabled={isSubmittingFeedback}
+            >
+              <ThumbsDown className="size-3.5" />
+            </Button>
           </div>
-        </CardContent>
-      </Card>
+          <div className="mx-1 h-4 w-px bg-border" />
+          <Input
+            className="h-7 max-w-xs flex-1 text-xs"
+            value={feedbackComment}
+            onChange={(event) => onFeedbackCommentChange?.(event.target.value)}
+            placeholder="Comentario opcional..."
+            disabled={isSubmittingFeedback}
+          />
+          <Button
+            variant="outline"
+            size="xs"
+            onClick={onSubmitFeedback}
+            disabled={isSubmittingFeedback}
+          >
+            {isSubmittingFeedback ? "Enviando..." : "Enviar"}
+          </Button>
+          {feedbackSuccessMessage && (
+            <span className="text-xs text-gain">{feedbackSuccessMessage}</span>
+          )}
+          {feedbackErrorMessage && (
+            <span className="text-xs text-loss">{feedbackErrorMessage}</span>
+          )}
+        </div>
+      )}
     </section>
   );
 }

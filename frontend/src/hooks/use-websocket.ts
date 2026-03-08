@@ -16,6 +16,7 @@ type ConnectionStatus = "idle" | "connecting" | "open" | "reconnecting" | "close
 type AgentRequestMessage = {
   input: string;
   session_id?: string | null;
+  image_base64?: string | null;
 };
 
 const MAX_RETRIES = 8;

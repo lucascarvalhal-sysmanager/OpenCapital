@@ -7,7 +7,7 @@ import re
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from importlib import import_module
-from time import perf_counter, sleep
+from time import perf_counter
 from typing import Any
 
 import structlog
@@ -253,7 +253,7 @@ class AgentService:
                 return True
         return False
 
-    def _call_agent_engine(
+    async def _call_agent_engine(
         self,
         *,
         endpoint: str,
@@ -291,15 +291,13 @@ class AgentService:
         user_id = (caller_uid or "anonymous").strip()[:128] or "anonymous"
 
         try:
-            events = asyncio.run(
-                self._stream_query_with_fallback(
-                    adk_app=adk_app,
-                    user_id=user_id,
-                    message=user_input,
-                    session_id=session_id,
-                    session_state=session_state,
-                    timeout_seconds=timeout_seconds,
-                )
+            events = await self._stream_query_with_fallback(
+                adk_app=adk_app,
+                user_id=user_id,
+                message=user_input,
+                session_id=session_id,
+                session_state=session_state,
+                timeout_seconds=timeout_seconds,
             )
         except TimeoutError as exc:
             raise _TransientAgentEngineError("stream query timeout") from exc
@@ -307,10 +305,19 @@ class AgentService:
             raise
         except Exception as exc:
             raise _TransientAgentEngineError(str(exc)) from exc
+        finally:
+            aclose = getattr(client, "aclose", None) or getattr(client, "close", None)
+            if callable(aclose):
+                try:
+                    result = aclose()
+                    if asyncio.iscoroutine(result):
+                        await result
+                except Exception:
+                    pass
 
         return self._to_json_safe({"events": events})
 
-    def _invoke_once(
+    async def _invoke_once(
         self,
         *,
         agent_id: str,
@@ -325,7 +332,7 @@ class AgentService:
     ) -> dict[str, Any]:
         started_at = perf_counter()
         try:
-            payload = self._call_agent_engine(
+            payload = await self._call_agent_engine(
                 endpoint=endpoint,
                 user_input=user_input,
                 session_id=session_id,
@@ -341,6 +348,7 @@ class AgentService:
                 status="success",
                 attempt=attempt,
                 duration_ms=duration_ms,
+                timeout_seconds=timeout_seconds,
             )
             return payload
         except AppException:
@@ -354,6 +362,7 @@ class AgentService:
                 status="error",
                 attempt=attempt,
                 duration_ms=duration_ms,
+                timeout_seconds=timeout_seconds,
                 error=str(exc),
             )
             if self._is_transient_exception(exc):
@@ -364,7 +373,7 @@ class AgentService:
                 status_code=502,
             ) from exc
 
-    def _invoke_with_retry(
+    async def _invoke_with_retry(
         self,
         *,
         agent_id: str,
@@ -380,62 +389,34 @@ class AgentService:
         min_wait = max(0.1, float(self.settings.agent_engine_backoff_min_seconds))
         max_wait = max(min_wait, float(self.settings.agent_engine_backoff_max_seconds))
 
-        try:
-            tenacity = import_module("tenacity")
-            retrying = tenacity.Retrying(
-                stop=tenacity.stop_after_attempt(attempts),
-                wait=tenacity.wait_exponential(multiplier=min_wait, max=max_wait),
-                retry=tenacity.retry_if_exception_type(_TransientAgentEngineError),
-                reraise=True,
-            )
-            for attempt in retrying:
-                with attempt:
-                    return self._invoke_once(
-                        agent_id=agent_id,
-                        endpoint=endpoint,
-                        user_input=user_input,
-                        session_id=session_id,
-                        session_state=session_state,
-                        timeout_seconds=timeout_seconds,
-                        request_id=request_id,
-                        caller_uid=caller_uid,
-                        attempt=attempt.retry_state.attempt_number,
-                    )
-        except AppException:
-            raise
-        except Exception as exc:
-            if isinstance(exc, _TransientAgentEngineError):
-                raise
-            # Fallback when tenacity is unavailable: perform bounded retries manually.
-            last_exc: Exception | None = exc
-            for attempt in range(1, attempts + 1):
-                try:
-                    return self._invoke_once(
-                        agent_id=agent_id,
-                        endpoint=endpoint,
-                        user_input=user_input,
-                        session_id=session_id,
-                        session_state=session_state,
-                        timeout_seconds=timeout_seconds,
-                        request_id=request_id,
-                        caller_uid=caller_uid,
-                        attempt=attempt,
-                    )
-                except _TransientAgentEngineError as transient_exc:
-                    last_exc = transient_exc
-                    if attempt >= attempts:
-                        break
-                    sleep(min(max_wait, min_wait * (2 ** (attempt - 1))))
-                    continue
-            if isinstance(last_exc, AppException):
-                raise last_exc from last_exc
-            raise _TransientAgentEngineError(
-                str(last_exc) if last_exc else "Agent engine unavailable"
-            ) from last_exc
+        last_exc: Exception | None = None
+        for attempt in range(1, attempts + 1):
+            try:
+                return await self._invoke_once(
+                    agent_id=agent_id,
+                    endpoint=endpoint,
+                    user_input=user_input,
+                    session_id=session_id,
+                    session_state=session_state,
+                    timeout_seconds=timeout_seconds,
+                    request_id=request_id,
+                    caller_uid=caller_uid,
+                    attempt=attempt,
+                )
+            except _TransientAgentEngineError as transient_exc:
+                last_exc = transient_exc
+                if attempt >= attempts:
+                    break
+                await asyncio.sleep(min(max_wait, min_wait * (2 ** (attempt - 1))))
+                continue
 
-        raise _TransientAgentEngineError("Agent engine unavailable")
+        if isinstance(last_exc, AppException):
+            raise last_exc from last_exc
+        raise _TransientAgentEngineError(
+            str(last_exc) if last_exc else "Agent engine unavailable"
+        ) from last_exc
 
-    def invoke_agent(
+    async def invoke_agent(
         self,
         *,
         agent_id: str,
@@ -506,7 +487,7 @@ class AgentService:
 
         started_at = perf_counter()
         try:
-            result = self._invoke_with_retry(
+            result = await self._invoke_with_retry(
                 agent_id=normalized_agent_id,
                 endpoint=endpoint,
                 user_input=normalized_input,

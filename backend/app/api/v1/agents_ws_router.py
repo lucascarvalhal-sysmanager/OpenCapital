@@ -5,7 +5,6 @@ from uuid import uuid4
 
 import structlog
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
-from fastapi.concurrency import run_in_threadpool
 from starlette.websockets import WebSocketState
 
 from app.core.exceptions import AppException
@@ -160,14 +159,12 @@ async def stream_agent(websocket: WebSocket, agent_id: str) -> None:
             try:
                 if agent_service is None:
                     agent_service = get_agent_service()
-                result = await run_in_threadpool(
-                    lambda: agent_service.invoke_agent(
-                        agent_id=agent_id,
-                        user_input=user_input,
-                        session_id=session_id,
-                        request_id=request_id,
-                        caller_uid=user.uid,
-                    )
+                result = await agent_service.invoke_agent(
+                    agent_id=agent_id,
+                    user_input=user_input,
+                    session_id=session_id,
+                    request_id=request_id,
+                    caller_uid=user.uid,
                 )
                 await websocket.send_json(
                     {

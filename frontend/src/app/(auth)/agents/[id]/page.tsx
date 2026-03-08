@@ -153,8 +153,8 @@ export default function AgentDetailRoute() {
   }, [agentId]);
 
   return (
-    <main className="min-h-screen">
-      <div className="mx-auto max-w-4xl p-6">
+    <main className="h-screen overflow-hidden">
+      <div className="mx-auto h-full max-w-5xl px-6 py-4">
         <AgentPage
           agent={agent}
           isLoading={isLoading}
@@ -179,8 +179,8 @@ export default function AgentDetailRoute() {
           streamStatus={streamStatus}
           streamError={streamError}
           onStreamReconnect={reconnect}
-          onSendStreamMessage={(input) => {
-            const sent = sendAgentRequest({ input, session_id: sessionId });
+          onSendStreamMessage={(input, imageBase64) => {
+            const sent = sendAgentRequest({ input, session_id: sessionId, image_base64: imageBase64 });
             if (!sent) {
               setStreamEvents((prev) => [
                 ...prev.slice(-39),

@@ -17,14 +17,14 @@ def get_agent_service() -> AgentService:
 
 
 @router.post("/{agent_id}/invoke")
-def invoke_agent(
+async def invoke_agent(
     agent_id: str,
     payload: AgentInvokePayload,
     request: Request,
     user: UserContext = TRADER_USER_DEP,
 ):
     request_id = getattr(request.state, "request_id", None)
-    data = get_agent_service().invoke_agent(
+    data = await get_agent_service().invoke_agent(
         agent_id=agent_id,
         user_input=payload.input,
         session_id=payload.session_id,
