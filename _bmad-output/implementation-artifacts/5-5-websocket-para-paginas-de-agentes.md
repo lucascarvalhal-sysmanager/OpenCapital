@@ -1,6 +1,6 @@
 # Story 5.5: WebSocket para Paginas de Agentes
 
-Status: ready-for-dev
+Status: done
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
