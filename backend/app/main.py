@@ -1,5 +1,5 @@
 import structlog
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, WebSocket
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.responses import JSONResponse
 
@@ -7,6 +7,7 @@ from app.api.v1.admin_agents_router import router as admin_agents_router
 from app.api.v1.admin_audit_logs_router import router as admin_audit_logs_router
 from app.api.v1.admin_education_router import router as admin_education_router
 from app.api.v1.agent_engine_router import router as agent_engine_router
+from app.api.v1.agents_ws_router import router as agents_ws_router
 from app.api.v1.agents_router import router as agents_router
 from app.api.v1.auth_router import router as auth_router
 from app.api.v1.dashboard_router import router as dashboard_router
@@ -75,8 +76,9 @@ async def security_headers_middleware(request: Request, call_next):
 
 
 @app.exception_handler(AppException)
-async def app_exception_handler(request: Request, exc: AppException):
+async def app_exception_handler(request: Request | WebSocket, exc: AppException):
     request_id = getattr(request.state, "request_id", None)
+    method = getattr(request, "method", "WEBSOCKET")
     logger.warning(
         "app_exception",
         request_id=request_id,
@@ -84,7 +86,7 @@ async def app_exception_handler(request: Request, exc: AppException):
         detail=exc.detail,
         status_code=exc.status_code,
         path=str(request.url.path),
-        method=request.method,
+        method=method,
     )
     body, status_code = error_response(
         code=exc.code,
@@ -125,6 +127,7 @@ app.include_router(auth_router)
 app.include_router(users_router)
 app.include_router(agents_router)
 app.include_router(agent_engine_router)
+app.include_router(agents_ws_router)
 app.include_router(dashboard_router)
 app.include_router(education_router)
 app.include_router(admin_education_router)

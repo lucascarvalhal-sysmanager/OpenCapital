@@ -1,7 +1,8 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 
-import type { AgentDetail } from "./types";
+import { AgentChat } from "./AgentChat";
+import type { AgentDetail, AgentStreamEvent } from "./types";
 
 type AgentPageProps = {
   agent: AgentDetail | null;
@@ -19,6 +20,11 @@ type AgentPageProps = {
   feedbackErrorMessage?: string | null;
   onRetryEngineCheck?: () => void;
   isCheckingEngine?: boolean;
+  streamEvents?: AgentStreamEvent[];
+  streamStatus?: "idle" | "connecting" | "open" | "reconnecting" | "closed" | "error";
+  streamError?: string | null;
+  onStreamReconnect?: () => void;
+  onSendStreamMessage?: (input: string) => void;
 };
 
 export function AgentPage({
@@ -37,6 +43,11 @@ export function AgentPage({
   feedbackErrorMessage = null,
   onRetryEngineCheck,
   isCheckingEngine = false,
+  streamEvents = [],
+  streamStatus = "idle",
+  streamError = null,
+  onStreamReconnect,
+  onSendStreamMessage,
 }: AgentPageProps) {
   const showRetryEngineCheck = Boolean(onRetryEngineCheck) && (isEngineUnavailable || isCheckingEngine);
 
@@ -58,35 +69,16 @@ export function AgentPage({
   }
 
   return (
-    <section className="space-y-4">
-      <header>
-        <h1 className="text-2xl font-bold">{agent.name}</h1>
-        <p className="text-sm text-muted-foreground">{agent.description}</p>
+    <section className="space-y-5">
+      <header className="space-y-2">
+        <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">Sala do Agente</p>
+        <h1 className="text-3xl font-bold leading-tight">{agent.name}</h1>
+        <p className="max-w-3xl text-sm text-muted-foreground">{agent.description}</p>
       </header>
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Detalhes do agente</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-2 text-sm">
-          <p><strong>Tipo:</strong> {agent.type || "-"}</p>
-          <p><strong>Mercados:</strong> {agent.markets.join(", ") || "-"}</p>
-          <p><strong>Status:</strong> {agent.status}</p>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Configuracoes</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <pre className="overflow-auto rounded-md bg-muted p-3 text-xs">{JSON.stringify(agent.config, null, 2)}</pre>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Interacao e feedback</CardTitle>
+          <CardTitle className="text-base">Interação em Tempo Real</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="space-y-3">
@@ -109,44 +101,53 @@ export function AgentPage({
             ) : null}
 
             <div className="space-y-2 border-t pt-3">
-              <p className="text-sm font-medium">Feedback da recomendacao</p>
-              {!recommendationId ? (
-                <p className="text-xs text-muted-foreground">
-                  Feedback disponivel quando existir uma recomendacao valida.
-                </p>
-              ) : null}
-              <div className="flex flex-col gap-2 sm:flex-row">
-                <label className="text-xs text-muted-foreground">
-                  Nota
-                  <select
-                    className="ml-2 rounded border bg-background px-2 py-1 text-sm"
-                    value={feedbackRating}
-                    onChange={(event) => onFeedbackRatingChange?.(Number(event.target.value))}
-                    disabled={!recommendationId || isSubmittingFeedback}
-                  >
-                    <option value={1}>1</option>
-                    <option value={2}>2</option>
-                    <option value={3}>3</option>
-                    <option value={4}>4</option>
-                    <option value={5}>5</option>
-                  </select>
-                </label>
-              </div>
-              <textarea
-                className="w-full rounded border bg-background p-2 text-sm"
-                rows={3}
+              <AgentChat
+                events={streamEvents}
+                connectionStatus={streamStatus}
+                connectionError={streamError}
+                onReconnect={() => onStreamReconnect?.()}
+                onSendMessage={(input) => onSendStreamMessage?.(input)}
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 border-t pt-3">
+              <span className="text-xs text-muted-foreground">Essa resposta foi útil?</span>
+              <button
+                type="button"
+                onClick={() => {
+                  onFeedbackRatingChange?.(5);
+                  onSubmitFeedback?.();
+                }}
+                className="rounded-full border px-3 py-1 text-xs hover:bg-muted disabled:opacity-60"
+                disabled={!recommendationId || !onSubmitFeedback || isSubmittingFeedback}
+              >
+                Sim
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onFeedbackRatingChange?.(2);
+                  onSubmitFeedback?.();
+                }}
+                className="rounded-full border px-3 py-1 text-xs hover:bg-muted disabled:opacity-60"
+                disabled={!recommendationId || !onSubmitFeedback || isSubmittingFeedback}
+              >
+                Não
+              </button>
+              <input
+                className="min-w-56 flex-1 rounded-full border bg-background px-3 py-1 text-xs"
                 value={feedbackComment}
                 onChange={(event) => onFeedbackCommentChange?.(event.target.value)}
-                placeholder="Comente sobre a recomendacao"
+                placeholder="Comentário opcional"
                 disabled={!recommendationId || isSubmittingFeedback}
               />
               <button
                 type="button"
                 onClick={onSubmitFeedback}
-                className="inline-flex rounded-md border px-3 py-1 text-sm font-medium hover:bg-muted disabled:opacity-60"
+                className="rounded-full border px-3 py-1 text-xs hover:bg-muted disabled:opacity-60"
                 disabled={!recommendationId || !onSubmitFeedback || isSubmittingFeedback}
               >
-                {isSubmittingFeedback ? "Enviando..." : "Enviar feedback"}
+                {isSubmittingFeedback ? "Enviando..." : "Enviar"}
               </button>
               {feedbackSuccessMessage ? <p className="text-xs text-gain">{feedbackSuccessMessage}</p> : null}
               {feedbackErrorMessage ? <p className="text-xs text-loss">{feedbackErrorMessage}</p> : null}

@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 
 import { AgentPage } from "@/components/agents/AgentPage";
-import type { AgentDetail } from "@/components/agents/types";
+import type { AgentDetail, AgentStreamEvent } from "@/components/agents/types";
+import { useWebSocket } from "@/hooks/use-websocket";
 import { ApiError, apiRequest } from "@/lib/api-client";
 
 type AgentDetailPayload = {
@@ -35,6 +36,19 @@ export default function AgentDetailRoute() {
   const [isSubmittingFeedback, setIsSubmittingFeedback] = useState<boolean>(false);
   const [feedbackSuccessMessage, setFeedbackSuccessMessage] = useState<string | null>(null);
   const [feedbackErrorMessage, setFeedbackErrorMessage] = useState<string | null>(null);
+  const [streamEvents, setStreamEvents] = useState<AgentStreamEvent[]>([]);
+
+  const { status: streamStatus, error: streamError, sendAgentRequest, reconnect } = useWebSocket({
+    agentId,
+    enabled: Boolean(agentId),
+    onEvent: (event) => {
+      setStreamEvents((prev) => [...prev.slice(-39), event]);
+      const recommendationIdFromStream = event.payload["recommendation_id"];
+      if (event.type === "agent_response" && typeof recommendationIdFromStream === "string") {
+        setRecommendationId(recommendationIdFromStream);
+      }
+    },
+  });
 
   async function checkAgentEngine(id: string, activeSessionId: string | null) {
     if (!id) return;
@@ -110,6 +124,7 @@ export default function AgentDetailRoute() {
       setFeedbackComment("");
       setFeedbackSuccessMessage(null);
       setFeedbackErrorMessage(null);
+      setStreamEvents([]);
       try {
         const payload = await apiRequest<AgentDetailPayload>(`/api/v1/agents/${agentId}`);
         if (cancelled) return;
@@ -159,6 +174,25 @@ export default function AgentDetailRoute() {
           isCheckingEngine={isCheckingEngine}
           onRetryEngineCheck={() => {
             void checkAgentEngine(agentId, sessionId);
+          }}
+          streamEvents={streamEvents}
+          streamStatus={streamStatus}
+          streamError={streamError}
+          onStreamReconnect={reconnect}
+          onSendStreamMessage={(input) => {
+            const sent = sendAgentRequest({ input, session_id: sessionId });
+            if (!sent) {
+              setStreamEvents((prev) => [
+                ...prev.slice(-39),
+                {
+                  type: "agent_error",
+                  payload: {
+                    code: "STREAM_NOT_CONNECTED",
+                    detail: "Conexao em tempo real indisponivel. Tente reconectar.",
+                  },
+                },
+              ]);
+            }
           }}
         />
       </div>

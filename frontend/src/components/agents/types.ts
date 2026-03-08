@@ -17,3 +17,10 @@ export type AgentFiltersValue = {
   market: "all" | "B3" | "indice" | "cripto";
   type: string;
 };
+
+export type AgentStreamEventType = "agent_thinking" | "agent_response" | "agent_error";
+
+export type AgentStreamEvent = {
+  type: AgentStreamEventType;
+  payload: Record<string, unknown>;
+};

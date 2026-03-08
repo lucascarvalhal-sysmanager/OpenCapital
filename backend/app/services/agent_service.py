@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import re
 from dataclasses import dataclass
@@ -154,6 +155,8 @@ class AgentService:
         adk_app: Any,
         user_id: str,
         message: str,
+        session_id: str | None,
+        session_state: dict[str, Any] | None,
         timeout_seconds: float,
     ) -> list[dict[str, Any]]:
         async def _collect() -> list[dict[str, Any]]:
@@ -166,13 +169,28 @@ class AgentService:
                     status_code=500,
                 )
 
+            effective_remote_session_id = session_id
+            create_session_call = getattr(adk_app, "async_create_session", None)
+            if callable(create_session_call) and isinstance(session_state, dict) and session_state:
+                try:
+                    created_session = await create_session_call(user_id=user_id, state=session_state)
+                    extracted_session_id = self._extract_remote_session_id(created_session)
+                    if extracted_session_id:
+                        effective_remote_session_id = extracted_session_id
+                except Exception:
+                    # Continue with provided session id (or without one) if remote session creation fails.
+                    pass
+
             try:
-                iterator = query_call(user_id=user_id, message=message)
+                iterator = query_call(user_id=user_id, message=message, session_id=effective_remote_session_id)
             except TypeError:
                 try:
-                    iterator = query_call(user_id=user_id, input=message)
+                    iterator = query_call(user_id=user_id, input=message, session_id=effective_remote_session_id)
                 except TypeError:
-                    iterator = query_call(user_id, message)
+                    try:
+                        iterator = query_call(user_id=user_id, message=message)
+                    except TypeError:
+                        iterator = query_call(user_id, message)
 
             async for event in iterator:
                 if isinstance(event, dict):
@@ -187,11 +205,61 @@ class AgentService:
 
         return await asyncio.wait_for(_collect(), timeout=timeout_seconds)
 
+    async def _stream_query_with_fallback(
+        self,
+        *,
+        adk_app: Any,
+        user_id: str,
+        message: str,
+        session_id: str | None,
+        session_state: dict[str, Any] | None,
+        timeout_seconds: float,
+    ) -> list[dict[str, Any]]:
+        events = await self._stream_query_adk(
+            adk_app=adk_app,
+            user_id=user_id,
+            message=message,
+            session_id=session_id,
+            session_state=session_state,
+            timeout_seconds=timeout_seconds,
+        )
+
+        if session_id and self._contains_session_not_found(events):
+            logger.info(
+                "agent_engine_session_not_found_retry_without_session",
+                user_id=user_id,
+                session_id=session_id,
+            )
+            return await self._stream_query_adk(
+                adk_app=adk_app,
+                user_id=user_id,
+                message=message,
+                session_id=None,
+                session_state=session_state,
+                timeout_seconds=timeout_seconds,
+            )
+        return events
+
+    @staticmethod
+    def _contains_session_not_found(events: list[dict[str, Any]]) -> bool:
+        for event in events:
+            if not isinstance(event, dict):
+                continue
+            code = event.get("code")
+            message = str(event.get("message") or "").lower()
+            if code == 498 and "session not found" in message:
+                return True
+            if "session not found" in message:
+                return True
+        return False
+
     def _call_agent_engine(
         self,
         *,
         endpoint: str,
         user_input: str,
+        session_id: str | None,
+        session_state: dict[str, Any] | None,
         timeout_seconds: float,
         caller_uid: str | None,
     ) -> dict[str, Any]:
@@ -220,19 +288,16 @@ class AgentService:
         except TypeError:
             adk_app = client.agent_engines.get(resource_name=endpoint)
 
-        try:
-            operations = adk_app.operation_schemas()
-        except Exception:
-            operations = []
-
         user_id = (caller_uid or "anonymous").strip()[:128] or "anonymous"
 
         try:
             events = asyncio.run(
-                self._stream_query_adk(
+                self._stream_query_with_fallback(
                     adk_app=adk_app,
                     user_id=user_id,
                     message=user_input,
+                    session_id=session_id,
+                    session_state=session_state,
                     timeout_seconds=timeout_seconds,
                 )
             )
@@ -243,7 +308,7 @@ class AgentService:
         except Exception as exc:
             raise _TransientAgentEngineError(str(exc)) from exc
 
-        return self._to_json_safe({"events": events, "operations": operations})
+        return self._to_json_safe({"events": events})
 
     def _invoke_once(
         self,
@@ -251,6 +316,8 @@ class AgentService:
         agent_id: str,
         endpoint: str,
         user_input: str,
+        session_id: str | None,
+        session_state: dict[str, Any] | None,
         timeout_seconds: float,
         request_id: str | None,
         caller_uid: str | None,
@@ -261,6 +328,8 @@ class AgentService:
             payload = self._call_agent_engine(
                 endpoint=endpoint,
                 user_input=user_input,
+                session_id=session_id,
+                session_state=session_state,
                 timeout_seconds=timeout_seconds,
                 caller_uid=caller_uid,
             )
@@ -301,6 +370,8 @@ class AgentService:
         agent_id: str,
         endpoint: str,
         user_input: str,
+        session_id: str | None,
+        session_state: dict[str, Any] | None,
         timeout_seconds: float,
         request_id: str | None,
         caller_uid: str | None,
@@ -323,6 +394,8 @@ class AgentService:
                         agent_id=agent_id,
                         endpoint=endpoint,
                         user_input=user_input,
+                        session_id=session_id,
+                        session_state=session_state,
                         timeout_seconds=timeout_seconds,
                         request_id=request_id,
                         caller_uid=caller_uid,
@@ -341,6 +414,8 @@ class AgentService:
                         agent_id=agent_id,
                         endpoint=endpoint,
                         user_input=user_input,
+                        session_id=session_id,
+                        session_state=session_state,
                         timeout_seconds=timeout_seconds,
                         request_id=request_id,
                         caller_uid=caller_uid,
@@ -411,6 +486,8 @@ class AgentService:
             )
             effective_session_id = session_payload["session_id"]
 
+        effective_session_state: dict[str, Any] | None = None
+        remote_session_id = self._remote_session_id(effective_session_id)
         if effective_session_id:
             session_state = self.get_session_state(
                 session_id=effective_session_id,
@@ -425,6 +502,7 @@ class AgentService:
                 user_input=normalized_input,
                 session_state=session_state,
             )
+            effective_session_state = session_state
 
         started_at = perf_counter()
         try:
@@ -432,6 +510,8 @@ class AgentService:
                 agent_id=normalized_agent_id,
                 endpoint=endpoint,
                 user_input=normalized_input,
+                session_id=remote_session_id,
+                session_state=effective_session_state,
                 timeout_seconds=timeout_seconds,
                 request_id=request_id,
                 caller_uid=caller_uid,
@@ -513,6 +593,33 @@ class AgentService:
         normalized_user = str(user_id or "").strip().replace("/", "_")
         normalized_agent = str(agent_id or "").strip().replace("/", "_")
         return f"{normalized_user}__{normalized_agent}"
+
+    @staticmethod
+    def _remote_session_id(local_session_id: str | None) -> str | None:
+        if not local_session_id:
+            return None
+        normalized = str(local_session_id).strip()
+        if not normalized:
+            return None
+        digest = hashlib.sha1(normalized.encode("utf-8")).hexdigest()
+        return f"s-{digest}"
+
+    @staticmethod
+    def _extract_remote_session_id(created_session: Any) -> str | None:
+        if created_session is None:
+            return None
+        if isinstance(created_session, dict):
+            for key in ("session_id", "id", "name"):
+                value = created_session.get(key)
+                if isinstance(value, str) and value.strip():
+                    return value.strip()
+            return None
+
+        for attr in ("session_id", "id", "name"):
+            value = getattr(created_session, attr, None)
+            if isinstance(value, str) and value.strip():
+                return value.strip()
+        return None
 
     def _load_user_profile(self, *, user_id: str) -> dict[str, Any]:
         snapshot = self.db.collection("users").document(user_id).get()

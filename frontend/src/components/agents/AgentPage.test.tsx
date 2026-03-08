@@ -23,9 +23,9 @@ describe("AgentPage", () => {
     );
 
     expect(html).toContain("News IA");
-    expect(html).toContain("Interacao e feedback");
-    expect(html).toContain("janela");
-    expect(html).toContain("Feedback da recomendacao");
+    expect(html).toContain("Interação em Tempo Real");
+    expect(html).toContain("Conversa com o agente");
+    expect(html).toContain("Essa resposta foi útil?");
     expect(html).not.toContain("Tentar novamente");
   });
 
@@ -58,6 +58,6 @@ describe("AgentPage", () => {
 
     expect(html).toContain("Agente temporariamente indisponivel");
     expect(html).toContain("Tentar novamente");
-    expect(html).toContain("Enviar feedback");
+    expect(html).toContain("Reconectar");
   });
 });

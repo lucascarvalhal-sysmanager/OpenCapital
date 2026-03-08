@@ -241,3 +241,25 @@ def test_ensure_required_session_state_populates_user_name() -> None:
     assert state["userName"] == "uid-1"
     assert state["investmentMode"] == "curto_prazo"
     assert state["marketKnowledge"] == "basico"
+
+
+def test_remote_session_id_is_deterministic_and_safe() -> None:
+    service = _build_service()
+    local_session = "bAx4ozlMkmbmsMbcrckDw4TQA7b2__L2Q10dqBJuogP7lWi6jc"
+
+    remote_a = service._remote_session_id(local_session)
+    remote_b = service._remote_session_id(local_session)
+
+    assert remote_a == remote_b
+    assert remote_a is not None
+    assert remote_a.startswith("s-")
+    assert len(remote_a) == 42
+
+
+def test_contains_session_not_found_detection() -> None:
+    service = _build_service()
+    events = [{"code": 498, "message": "Session not found: s-abc"}]
+    assert service._contains_session_not_found(events) is True
+
+    other_events = [{"code": 400, "message": "invalid argument"}]
+    assert service._contains_session_not_found(other_events) is False
