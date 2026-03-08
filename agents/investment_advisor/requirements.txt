@@ -1,4 +1,6 @@
 google-adk>=1.26.0
 google-genai>=1.65.0
 python-dotenv>=1.2.2
+google-cloud-aiplatform>=1.93.0
 pytest>=9.0.2
+aiohttp>=3.12.15

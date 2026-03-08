@@ -1,31 +1,27 @@
 import json
 import os
+import uuid
 from pathlib import Path
+from urllib import error, request
 
 import pytest
-import vertexai
 from dotenv import load_dotenv
-from google.cloud.aiplatform_v1 import types as aip_types
-from vertexai import agent_engines
-from vertexai.agent_engines import _utils as ae_utils
 
 # Carrega explicitamente o .env deste agente para evitar depender do cwd.
 load_dotenv(Path(__file__).parent / ".env")
 
-PROJECT_ID = os.getenv("GOOGLE_CLOUD_PROJECT", "pc-open-capital-dev")
-LOCATION = os.getenv("AGENT_ENGINE_LOCATION", "us-central1")
-RESOURCE_NAME = (
-    os.getenv("AGENT_ENGINE_RESOURCE_NAME")
-    or os.getenv("AGENT_RESOURCE_NAME")
-    or os.getenv("AGENT_ENGINE_ID")
-    or ""
-)
-ENGINE_DISPLAY_NAME = os.getenv("AGENT_ENGINE_DISPLAY_NAME", "")
+BASE_URL = os.getenv(
+    "ADK_API_BASE_URL",
+    "https://investment-advisor-dev-1045153646506.us-central1.run.app",
+).rstrip("/")
+APP_NAME = os.getenv("ADK_APP_NAME", "investment_advisor")
+USER_ID = os.getenv("ADK_TEST_USER_ID", "test-user")
+ID_TOKEN = os.getenv("CLOUD_RUN_ID_TOKEN", "")
 
 
 def _is_auth_error(exc: Exception) -> bool:
     msg = str(exc).lower()
-    return "credentials" in msg or "permission denied" in msg or "unauthenticated" in msg
+    return "credentials" in msg or "permission denied" in msg or "unauthenticated" in msg or "forbidden" in msg
 
 
 def _response_to_text(response) -> str:
@@ -39,66 +35,35 @@ def _response_to_text(response) -> str:
         return str(response)
 
 
-def _resolve_resource_name() -> str:
-    if RESOURCE_NAME:
-        return RESOURCE_NAME
-    if not ENGINE_DISPLAY_NAME:
-        return ""
+def _http_json(method: str, url: str, payload: dict | None = None):
+    headers = {"Content-Type": "application/json"}
+    if ID_TOKEN:
+        headers["Authorization"] = f"Bearer {ID_TOKEN}"
 
-    for engine in agent_engines.list():
-        if getattr(engine, "display_name", None) == ENGINE_DISPLAY_NAME:
-            return engine.resource_name
-    return ""
+    data = None
+    if payload is not None:
+        data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+
+    req = request.Request(url=url, data=data, headers=headers, method=method)
+    try:
+        with request.urlopen(req, timeout=60) as resp:
+            body = resp.read().decode("utf-8")
+            if not body:
+                return None
+            return json.loads(body)
+    except error.HTTPError as exc:
+        body = exc.read().decode("utf-8", errors="ignore")
+        raise RuntimeError(f"HTTP {exc.code} em {url}: {body}") from exc
+    except error.URLError as exc:
+        raise RuntimeError(f"Falha de rede em {url}: {exc}") from exc
 
 
-def test_investment_advisor_remote_how_to_invest_with_state():
-    vertexai.init(project=PROJECT_ID, location=LOCATION)
-    resource_name = _resolve_resource_name()
-    if not resource_name:
-        pytest.skip(
-            "Não foi possível resolver RESOURCE_NAME via .env. "
-            "Defina AGENT_ENGINE_RESOURCE_NAME/AGENT_RESOURCE_NAME/AGENT_ENGINE_ID "
-            "ou AGENT_ENGINE_DISPLAY_NAME válido."
+def test_investment_advisor_cloud_run_how_to_invest_with_state():
+    if BASE_URL.endswith("/docs"):
+        pytest.fail(
+            "ADK_API_BASE_URL deve apontar para a raiz do serviço, não para /docs. "
+            f"Valor atual: {BASE_URL}"
         )
-
-    remote_agent = agent_engines.get(resource_name)
-
-    operation_names = {schema.get("name") for schema in remote_agent.operation_schemas()}
-
-    create_session_method = "async_create_session" if "async_create_session" in operation_names else "create_session"
-    if create_session_method not in operation_names:
-        pytest.fail(f"O Agent Engine não expõe create_session. Métodos disponíveis: {sorted(operation_names)}")
-
-    query_method_order = ["query", "async_query", "stream_query", "async_stream_query"]
-    query_method = next((m for m in query_method_order if m in operation_names), None)
-    if not query_method:
-        pytest.fail(f"O Agent Engine não expõe método de query. Métodos disponíveis: {sorted(operation_names)}")
-
-    def _call_query_reasoning_engine(class_method: str, payload: dict):
-        response = remote_agent.execution_api_client.query_reasoning_engine(
-            request=aip_types.QueryReasoningEngineRequest(
-                name=remote_agent.resource_name,
-                class_method=class_method,
-                input=payload,
-            )
-        )
-        output = ae_utils.to_dict(response)
-        return output.get("output", output)
-
-    def _call_stream_query_reasoning_engine(class_method: str, payload: dict):
-        stream = remote_agent.execution_api_client.stream_query_reasoning_engine(
-            request=aip_types.StreamQueryReasoningEngineRequest(
-                name=remote_agent.resource_name,
-                class_method=class_method,
-                input=payload,
-            )
-        )
-        chunks = []
-        for chunk in stream:
-            for parsed_json in ae_utils.yield_parsed_json(chunk):
-                if parsed_json is not None:
-                    chunks.append(parsed_json)
-        return chunks
 
     user_state = {
         "userName": "Yan",
@@ -108,41 +73,40 @@ def test_investment_advisor_remote_how_to_invest_with_state():
         "investmentMode": "médio prazo",
         "marketKnowledge": "médio",
     }
+    session_id = f"s-{uuid.uuid4().hex[:12]}"
+    session_url = f"{BASE_URL}/apps/{APP_NAME}/users/{USER_ID}/sessions/{session_id}"
 
     try:
-        session_output = _call_query_reasoning_engine(
-            create_session_method,
-            {"user_id": "test-user", "state": user_state},
-        )
+        session_output = _http_json("POST", session_url, user_state)
     except Exception as exc:
         if _is_auth_error(exc):
-            pytest.skip(f"Sem credencial/permissão para executar teste remoto: {exc}")
-        pytest.fail(f"Falha ao criar sessão remota: {exc}")
+            pytest.skip(f"Sem credencial/permissão para executar teste no Cloud Run: {exc}")
+        pytest.fail(f"Falha ao criar sessão no ADK API Server: {exc}")
 
-    session_id = session_output.get("id") if isinstance(session_output, dict) else None
-    if not session_id:
-        pytest.fail(f"Não foi possível obter session_id. Retorno de create_session: {session_output}")
+    created_session_id = session_output.get("id") if isinstance(session_output, dict) else None
+    if created_session_id != session_id:
+        pytest.fail(f"Sessão retornada inesperada. Esperado={session_id} Recebido={created_session_id}")
     print(f"\n[SESSION_ID] {session_id}")
 
     query_payload = {
-        "user_id": "test-user",
-        "session_id": session_id,
-        "message": {
+        "appName": APP_NAME,
+        "userId": USER_ID,
+        "sessionId": session_id,
+        "newMessage": {
+            "role": "user",
             "parts": [
                 {"text": "Quero informações sobre como investir."},
             ]
         },
     }
+    run_url = f"{BASE_URL}/run"
 
     try:
-        if query_method in {"stream_query", "async_stream_query"}:
-            response = _call_stream_query_reasoning_engine(query_method, query_payload)
-        else:
-            response = _call_query_reasoning_engine(query_method, query_payload)
+        response = _http_json("POST", run_url, query_payload)
     except Exception as exc:
         if _is_auth_error(exc):
-            pytest.skip(f"Sem credencial/permissão para executar teste remoto: {exc}")
-        pytest.fail(f"Falha ao consultar o Agent Engine remoto: {exc}")
+            pytest.skip(f"Sem credencial/permissão para executar teste no Cloud Run: {exc}")
+        pytest.fail(f"Falha ao consultar /run no ADK API Server: {exc}")
 
     response_text = _response_to_text(response)
     print("\n[AGENT_RESPONSE]")

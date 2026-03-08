@@ -6,5 +6,5 @@ Uso:
 """
 
 from investment_advisor.test_agent_engine_interaction import (
-    test_investment_advisor_remote_how_to_invest_with_state,
+    test_investment_advisor_cloud_run_how_to_invest_with_state,
 )

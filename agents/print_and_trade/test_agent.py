@@ -6,6 +6,5 @@ Uso:
 """
 
 from print_and_trade.test_agent_engine_interaction import (
-    test_print_and_trade_remote_hello_with_state,
+    test_print_and_trade_cloud_run_with_image,
 )
-

@@ -43,7 +43,7 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-### 2. Variáveis de Ambiente
+### 2. Variáveis de Ambiente (local)
 
 Crie/edite `agents/investment_advisor/.env` (baseado em `.env.sample`) com:
 
@@ -53,23 +53,16 @@ GOOGLE_GENAI_USE_VERTEXAI=True
 GOOGLE_CLOUD_LOCATION=global
 GOOGLE_CLOUD_PROJECT=seu-projeto-gcp
 
-# Agent Engine
-AGENT_ENGINE_DISPLAY_NAME=
-AGENT_ENGINE_DEPLOY_BUCKET=gs://seu-bucket-deploy
-AGENT_ENGINE_LOCATION=us-central1
-AGENT_RESOURCE_NAME=projects/.../locations/us-central1/reasoningEngines/...
-AGENT_ENGINE_SERVICE_ACCOUNT=
-
 # RAG Engine
 RAG_CORPUS=projects/.../locations/.../ragCorpora/...
-RAG_ENGINE_LOCATION=us-central1
+RAG_ENGINE_LOCATION=us-south1
 RAG_CORPUS_NAME=nome-logico-do-corpus
 RAG_REPORT_BUCKET=gs://seu-bucket-rag
 ```
 
 Notas:
-* `AGENT_RESOURCE_NAME` é opcional no teste se `AGENT_ENGINE_DISPLAY_NAME` estiver correto.
 * `RAG_CORPUS` é obrigatório para o `recommendation_agent`.
+* Em Cloud Run, prefira injetar `RAG_CORPUS` via Secret Manager (`--set-secrets`) em vez de `.env`.
 
 ### 3. Setup do RAG
 
@@ -79,22 +72,34 @@ Para criação/atualização do corpus e pipeline de ingestão, utilize:
 
 ---
 
-## Teste de Integração (Agent Engine)
+## Deploy no Cloud Run
+
+Na pasta `agents/`:
+
+```bash
+PROJECT_ID=pc-open-capital-dev \
+REGION=us-central1 \
+SERVICE_NAME=investment-advisor-dev \
+RUNTIME_SA=agents@pc-open-capital-dev.iam.gserviceaccount.com \
+ENV_VARS='GOOGLE_GENAI_USE_VERTEXAI=True,GOOGLE_CLOUD_PROJECT=pc-open-capital-dev,GOOGLE_CLOUD_LOCATION=global,RAG_ENGINE_LOCATION=us-south1,RAG_CORPUS_NAME=investment-advisor-rag,RAG_REPORT_BUCKET=gs://investment-reports' \
+SECRETS='RAG_CORPUS=investment-advisor-rag-corpus:latest' \
+DEPLOY_FLAGS='--allow-unauthenticated' \
+./deploy_cloud_run.sh investment_advisor
+```
+
+## Teste de Integração (Cloud Run)
 
 Arquivos:
 
 * `investment_advisor/test_agent_engine_interaction.py`
-* `investment_advisor/test_agent.py` (entrypoint curto)
+* `investment_advisor/test_agent.py`
 
 Fluxo do teste:
-
-1. Resolve o `resource_name` por `AGENT_RESOURCE_NAME` ou `AGENT_ENGINE_DISPLAY_NAME`.
-2. Cria sessão remota com `state` do usuário (perfil de investimento).
-3. Envia a mensagem: `"Quero informações sobre como investir."`
-4. Imprime `SESSION_ID` e `AGENT_RESPONSE`.
+1. Cria sessão em `/apps/investment_advisor/users/{user}/sessions/{id}`.
+2. Envia mensagem em `/run`.
+3. Exibe `SESSION_ID` e `AGENT_RESPONSE`.
 
 ### Como rodar
-
 Na pasta `ia-finance-app/agents`:
 
 ```bash
@@ -107,11 +112,15 @@ Ou direto no arquivo principal:
 uv run python -m pytest -q investment_advisor/test_agent_engine_interaction.py -s
 ```
 
-### Pré-requisitos para o teste remoto
+### Variáveis úteis para o teste
 
-* ADC autenticado: `gcloud auth application-default login`
-* Permissão para consultar o Reasoning Engine no projeto
-* Dependências instaladas no ambiente
+```bash
+# opcional, se diferente do default do teste
+export ADK_API_BASE_URL="https://investment-advisor-dev-1045153646506.us-central1.run.app"
+
+# se o serviço NÃO estiver publico
+export CLOUD_RUN_ID_TOKEN="$(gcloud auth print-identity-token)"
+```
 
 ---
 

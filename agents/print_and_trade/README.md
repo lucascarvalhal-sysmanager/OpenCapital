@@ -47,15 +47,20 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-### 2. Variáveis de Ambiente
+### 2. Variáveis de Ambiente (local)
 O agente precisa se comunicar com o seu projeto do Google Cloud. Crie ou edite o arquivo `.env` (baseado no `.env.sample` se existir) ou garanta que as variáveis abaixo estão exportadas no seu ambiente:
 
 ```env
-GOOGLE_CLOUD_PROJECT="seu-id-do-gcp"
-CEDRO_DATASET="seu_dataset_no_bq"
-CEDRO_TABLE="market_candles_1m"
+GOOGLE_GENAI_USE_VERTEXAI=True
+GOOGLE_CLOUD_LOCATION=global
+GOOGLE_CLOUD_PROJECT=seu-id-do-gcp
+CEDRO_DATASET=seu_dataset_no_bq
+CEDRO_TABLE=market_candles_1m
 ```
-*(Se essas variáveis não forem encontradas, o sistema tentará usar os defaults mockados no código, o que causará erros de permissão no BigQuery).*
+
+Importante:
+* Não use aspas, quebra de linha ou espaços ocultos no `GOOGLE_CLOUD_PROJECT`.
+* Em Cloud Run, configure essas variáveis via `--set-env-vars`.
 
 ### 3. Otimização do BigQuery (Crucial)
 Para que o agente responda rápido (e para que o GCP não cobre fortunas por varrer tabelas gigantes a cada pergunta), é altamente recomendado criar as Views Materializadas e Lógicas.
@@ -64,8 +69,8 @@ Rodar o script SQL fornecido no console do GCP:
 * Arquivo: `setup_bq_optimizations.sql`
 * **Importante:** Altere `seu-projeto.seu_dataset` para os nomes reais do seu ambiente antes de rodar.
 
-### 4. Executando o Agente
-O agente foi construído usando o `google-adk`. Ele pode ser instanciado e invocado em qualquer script ou aplicação servidora:
+### 4. Executando o Agente localmente
+O agente foi construído usando o `google-adk`. Ele pode ser instanciado e invocado localmente:
 
 ```python
 from agents.print_and_trade.agent import root_agent
@@ -75,17 +80,31 @@ from agents.print_and_trade.agent import root_agent
 resposta = root_agent.run("Analise este gráfico da PETR4. Devo comprar ou vender?")
 print(resposta)
 ```
-j
-## Teste de Integração (Agent Engine)
 
-O teste de integração remoto do `print_and_trade` está em:
+## Deploy no Cloud Run
+
+Na pasta `agents/`:
+
+```bash
+PROJECT_ID=pc-open-capital-dev \
+REGION=us-central1 \
+SERVICE_NAME=print-and-trade-dev \
+RUNTIME_SA=agents@pc-open-capital-dev.iam.gserviceaccount.com \
+ENV_VARS='GOOGLE_GENAI_USE_VERTEXAI=True,GOOGLE_CLOUD_PROJECT=pc-open-capital-dev,GOOGLE_CLOUD_LOCATION=global,CEDRO_DATASET=sbx,CEDRO_TABLE=market_candles_1m' \
+DEPLOY_FLAGS='--allow-unauthenticated' \
+./deploy_cloud_run.sh print_and_trade
+```
+
+## Teste de Integração (Cloud Run)
+
+Os testes remotos do `print_and_trade` estão em:
 
 - `print_and_trade/test_agent_engine_interaction.py`
 - `print_and_trade/test_agent.py` (entrypoint curto)
 
 O teste executa o fluxo:
 
-1. Cria sessão no Agent Engine com `user_id="test-user"` e `state.userName="test-user"`.
+1. Cria sessão em `/apps/print_and_trade/users/{user}/sessions/{id}`.
 2. Envia uma imagem de gráfico com a pergunta: *"Com base nessa imagem, devo comprar ou não?"*.
 3. Exibe no terminal o `SESSION_ID` e a `AGENT_RESPONSE`.
 
@@ -105,7 +124,7 @@ uv run python -m pytest -q print_and_trade/test_agent_engine_interaction.py -s
 
 ### Configurações usadas no teste
 
-- `RESOURCE_NAME` fixo do Agent Engine de `print_and_trade`.
+- `ADK_API_BASE_URL` default: `https://print-and-trade-dev-1045153646506.us-central1.run.app`
 - Imagem padrão: `ia-finance-app/docs/trades/foto-pc-6.jpeg`.
 - Para trocar a imagem:
 
@@ -115,9 +134,13 @@ TEST_IMAGE_PATH="/caminho/para/imagem.jpg" uv run python -m pytest -q print_and_
 
 ### Pré-requisitos para o teste remoto
 
-- ADC autenticado (`gcloud auth application-default login`).
-- Permissão para consultar o Reasoning Engine no projeto.
 - Dependências instaladas no ambiente (`uv` / `.venv`).
+- Se o serviço não estiver público, usar token:
+
+```bash
+CLOUD_RUN_ID_TOKEN="$(gcloud auth print-identity-token)" \
+uv run python -m pytest -q print_and_trade/test_agent.py -s
+```
 
 ## Próximos Passos (Evolução)
 * **Tool de Notícias Macro:** Integrar uma API de calendário econômico para que o agente aborte recomendações minutos antes de notícias de alto impacto (ex: Payroll).

@@ -1,0 +1,21 @@
+.git
+.gitignore
+
+.venv
+venv
+env
+ENV
+__pycache__
+*.pyc
+*.pyo
+.pytest_cache
+.adk
+.claude
+
+# Secrets
+.env
+.env.*
+**/.env
+**/.env.*
+!.env.sample
+!**/.env.sample
