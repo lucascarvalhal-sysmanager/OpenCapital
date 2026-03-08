@@ -33,6 +33,7 @@ type AgentPageProps = {
   onSelectSession?: (sessionId: string) => void;
   onCreateSession?: () => void;
   onDeleteSession?: (sessionId: string) => void;
+  showSessionsSidebar?: boolean;
 };
 
 export function AgentPage({
@@ -59,6 +60,7 @@ export function AgentPage({
   onSelectSession,
   onCreateSession,
   onDeleteSession,
+  showSessionsSidebar = true,
 }: AgentPageProps) {
   if (isLoading) {
     return (
@@ -104,58 +106,60 @@ export function AgentPage({
   return (
     <section className="flex h-[calc(100vh-5rem)] gap-4">
       {/* Sessions sidebar */}
-      <aside className="flex w-72 shrink-0 flex-col rounded-2xl border border-border bg-background shadow-sm">
-        <div className="flex items-center justify-between border-b border-border px-4 py-3">
-          <h2 className="text-data font-semibold">Sessoes</h2>
-          <Button
-            variant="outline"
-            size="icon-xs"
-            onClick={onCreateSession}
-            disabled={!onCreateSession}
-            title="Nova sessao"
-          >
-            <Plus className="size-3.5" />
-          </Button>
-        </div>
-        <ScrollArea className="flex-1">
-          <div className="flex flex-col gap-1 p-2">
-            {sessions.map((session) => {
-              const isActive = session.session_id === activeSessionId;
-              return (
-                <div
-                  key={session.session_id}
-                  className={`group flex items-center gap-2 rounded-lg px-3 py-2 text-left transition-colors ${
-                    isActive
-                      ? "bg-primary/10 text-primary"
-                      : "hover:bg-muted/60 text-foreground"
-                  }`}
-                >
-                  <button
-                    type="button"
-                    className="flex min-w-0 flex-1 items-center gap-2"
-                    onClick={() => onSelectSession?.(session.session_id)}
-                  >
-                    <MessageSquare className={`size-4 shrink-0 ${isActive ? "text-primary" : "text-muted-foreground"}`} />
-                    <span className="truncate text-data" title={session.name}>
-                      {session.name}
-                    </span>
-                  </button>
-                  <Button
-                    variant="ghost"
-                    size="icon-xs"
-                    className="shrink-0 opacity-0 transition-opacity group-hover:opacity-100"
-                    onClick={() => onDeleteSession?.(session.session_id)}
-                    disabled={!onDeleteSession}
-                    title="Apagar sessao"
-                  >
-                    <Trash2 className="size-3.5" />
-                  </Button>
-                </div>
-              );
-            })}
+      {showSessionsSidebar && (
+        <aside className="flex w-72 shrink-0 flex-col rounded-2xl border border-border bg-background shadow-sm">
+          <div className="flex items-center justify-between border-b border-border px-4 py-3">
+            <h2 className="text-data font-semibold">Sessoes</h2>
+            <Button
+              variant="outline"
+              size="icon-xs"
+              onClick={onCreateSession}
+              disabled={!onCreateSession}
+              title="Nova sessao"
+            >
+              <Plus className="size-3.5" />
+            </Button>
           </div>
-        </ScrollArea>
-      </aside>
+          <ScrollArea className="flex-1">
+            <div className="flex flex-col gap-1 p-2">
+              {sessions.map((session) => {
+                const isActive = session.session_id === activeSessionId;
+                return (
+                  <div
+                    key={session.session_id}
+                    className={`group flex items-center gap-2 rounded-lg px-3 py-2 text-left transition-colors ${
+                      isActive
+                        ? "bg-primary/10 text-primary"
+                        : "hover:bg-muted/60 text-foreground"
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      className="flex min-w-0 flex-1 items-center gap-2"
+                      onClick={() => onSelectSession?.(session.session_id)}
+                    >
+                      <MessageSquare className={`size-4 shrink-0 ${isActive ? "text-primary" : "text-muted-foreground"}`} />
+                      <span className="truncate text-data" title={session.name}>
+                        {session.name}
+                      </span>
+                    </button>
+                    <Button
+                      variant="ghost"
+                      size="icon-xs"
+                      className="shrink-0 opacity-0 transition-opacity group-hover:opacity-100"
+                      onClick={() => onDeleteSession?.(session.session_id)}
+                      disabled={!onDeleteSession}
+                      title="Apagar sessao"
+                    >
+                      <Trash2 className="size-3.5" />
+                    </Button>
+                  </div>
+                );
+              })}
+            </div>
+          </ScrollArea>
+        </aside>
+      )}
 
       {/* Main content */}
       <div className="flex min-w-0 flex-1 flex-col gap-4">

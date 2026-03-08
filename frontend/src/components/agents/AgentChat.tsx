@@ -88,7 +88,7 @@ function getAssistantTextFromEvent(event: AgentStreamEvent): string | null {
         }
       }
     }
-    return "Resposta recebida.";
+    return null;
   }
 
   return null;
