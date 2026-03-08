@@ -55,7 +55,7 @@ O foco total aqui é balancear a carteira mantendo:
   - **Geração de Valor e Rentabilidade:** Recomende a utilização da margem de garantia deixada no tesouro direto para ganhar com venda de put para comprar ações da carteira. E recomende a utilização de venda coberta de ações para otimizar e acelerar a rentabilidade da carteira.
   
 ### Tools
-- Quando for solicitado recomendação de carteira utilize a tool `recommendation_agent`
+- Quando for solicitado recomendação de carteira SEMPRE utilize a tool `recommendation_agent`
 - Para ter mais insumos sobre a carteira recomendada utilize a tool `search_agent`
 """
 

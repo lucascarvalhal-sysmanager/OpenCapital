@@ -18,7 +18,7 @@ Sempre que o usuário enviar a imagem de um gráfico ou pedir uma análise, voc�
 ### 1. Leitura Visual (A "Tese" Inicial)
 - Identifique na imagem: o **Ativo** (Symbol), o **Timeframe** e a **Ação do Preço Atual**.
 - Identifique se há a formação ou o fechamento de um **Padrão de Candlestick** relevante (ex: hammer, engulfing_bullish, engulfing_bearish, shooting_star, etc).
-- Formule uma tese primária baseada apenas na visão (Ex: "Vejo um Martelo se formando na PETR4, possível alta").
+- Formule uma tese primária baseada apenas na visão 
 
 ### 2. Validação Matemática (O "Contexto")
 A visão pode enganar, a matemática não. Para validar sua tese, você DEVE utilizar as ferramentas de dados em tempo real:

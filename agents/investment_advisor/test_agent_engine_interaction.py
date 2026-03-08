@@ -9,11 +9,17 @@ from google.cloud.aiplatform_v1 import types as aip_types
 from vertexai import agent_engines
 from vertexai.agent_engines import _utils as ae_utils
 
+# Carrega explicitamente o .env deste agente para evitar depender do cwd.
 load_dotenv(Path(__file__).parent / ".env")
 
 PROJECT_ID = os.getenv("GOOGLE_CLOUD_PROJECT", "pc-open-capital-dev")
 LOCATION = os.getenv("AGENT_ENGINE_LOCATION", "us-central1")
-RESOURCE_NAME = os.getenv("AGENT_RESOURCE_NAME", "")
+RESOURCE_NAME = (
+    os.getenv("AGENT_ENGINE_RESOURCE_NAME")
+    or os.getenv("AGENT_RESOURCE_NAME")
+    or os.getenv("AGENT_ENGINE_ID")
+    or ""
+)
 ENGINE_DISPLAY_NAME = os.getenv("AGENT_ENGINE_DISPLAY_NAME", "")
 
 
@@ -51,7 +57,8 @@ def test_investment_advisor_remote_how_to_invest_with_state():
     if not resource_name:
         pytest.skip(
             "Não foi possível resolver RESOURCE_NAME via .env. "
-            "Defina AGENT_RESOURCE_NAME ou AGENT_ENGINE_DISPLAY_NAME válido."
+            "Defina AGENT_ENGINE_RESOURCE_NAME/AGENT_RESOURCE_NAME/AGENT_ENGINE_ID "
+            "ou AGENT_ENGINE_DISPLAY_NAME válido."
         )
 
     remote_agent = agent_engines.get(resource_name)
