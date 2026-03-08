@@ -75,6 +75,49 @@ from agents.print_and_trade.agent import root_agent
 resposta = root_agent.run("Analise este gráfico da PETR4. Devo comprar ou vender?")
 print(resposta)
 ```
+j
+## Teste de Integração (Agent Engine)
+
+O teste de integração remoto do `print_and_trade` está em:
+
+- `print_and_trade/test_agent_engine_interaction.py`
+- `print_and_trade/test_agent.py` (entrypoint curto)
+
+O teste executa o fluxo:
+
+1. Cria sessão no Agent Engine com `user_id="test-user"` e `state.userName="test-user"`.
+2. Envia uma imagem de gráfico com a pergunta: *"Com base nessa imagem, devo comprar ou não?"*.
+3. Exibe no terminal o `SESSION_ID` e a `AGENT_RESPONSE`.
+
+### Como rodar
+
+Na pasta `ia-finance-app/agents`:
+
+```bash
+uv run python -m pytest -q print_and_trade/test_agent.py -s
+```
+
+Ou direto no arquivo principal:
+
+```bash
+uv run python -m pytest -q print_and_trade/test_agent_engine_interaction.py -s
+```
+
+### Configurações usadas no teste
+
+- `RESOURCE_NAME` fixo do Agent Engine de `print_and_trade`.
+- Imagem padrão: `ia-finance-app/docs/trades/foto-pc-6.jpeg`.
+- Para trocar a imagem:
+
+```bash
+TEST_IMAGE_PATH="/caminho/para/imagem.jpg" uv run python -m pytest -q print_and_trade/test_agent.py -s
+```
+
+### Pré-requisitos para o teste remoto
+
+- ADC autenticado (`gcloud auth application-default login`).
+- Permissão para consultar o Reasoning Engine no projeto.
+- Dependências instaladas no ambiente (`uv` / `.venv`).
 
 ## Próximos Passos (Evolução)
 * **Tool de Notícias Macro:** Integrar uma API de calendário econômico para que o agente aborte recomendações minutos antes de notícias de alto impacto (ex: Payroll).

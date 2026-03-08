@@ -171,7 +171,14 @@ def copy_clean_package(src_dir: Path, dest_base_dir: Path) -> Path:
 # Deploy / Update
 # ---------------------------------------------------------------------------
 
-def deploy(agent_name: str, env_vars: dict[str, str], extra_packages: list[str], requirements: list[str], custom_display_name: str = None):
+def deploy(
+    agent_name: str,
+    env_vars: dict[str, str],
+    extra_packages: list[str],
+    requirements: list[str],
+    custom_display_name: str = None,
+    service_account: str | None = None,
+):
     """Cria um novo deployment no Agent Engine."""
     import importlib
     agent_module = importlib.import_module(f"{agent_name}.agent")
@@ -189,6 +196,7 @@ def deploy(agent_name: str, env_vars: dict[str, str], extra_packages: list[str],
         extra_packages=extra_packages,
         env_vars=safe_env_vars,
         display_name=display_name,
+        service_account=service_account,
     )
 
     print("\n[OK] Deploy concluído!")
@@ -198,7 +206,14 @@ def deploy(agent_name: str, env_vars: dict[str, str], extra_packages: list[str],
     return remote_agent
 
 
-def update(agent_name: str, resource_name: str, env_vars: dict[str, str], extra_packages: list[str], requirements: list[str]):
+def update(
+    agent_name: str,
+    resource_name: str,
+    env_vars: dict[str, str],
+    extra_packages: list[str],
+    requirements: list[str],
+    service_account: str | None = None,
+):
     """Atualiza um deployment existente no Agent Engine."""
     import importlib
     agent_module = importlib.import_module(f"{agent_name}.agent")
@@ -215,6 +230,7 @@ def update(agent_name: str, resource_name: str, env_vars: dict[str, str], extra_
         requirements=requirements,
         extra_packages=extra_packages,
         env_vars=safe_env_vars,
+        service_account=service_account,
     )
 
     print("\n[OK] Update concluído!")
@@ -252,6 +268,15 @@ def parse_args():
         help="Nome de exibição do agente no Agent Engine (sobrescreve o nome do diretório e variáveis de ambiente)",
     )
     parser.add_argument(
+        "--service-account",
+        type=str,
+        default=None,
+        help=(
+            "Service Account para execução do Agent Engine. "
+            "Se omitido, usa AGENT_ENGINE_SERVICE_ACCOUNT do .env/ambiente quando disponível."
+        ),
+    )
+    parser.add_argument(
         "--wait-timeout-seconds",
         type=int,
         default=3600,
@@ -284,6 +309,15 @@ if __name__ == "__main__":
     # Carregar o .env do agente original antes de mudar diretórios
     env_file = agent_dir / ".env"
     env_vars = load_env_vars(env_file)
+    service_account = (
+        args.service_account
+        or env_vars.get("AGENT_ENGINE_SERVICE_ACCOUNT")
+        or os.getenv("AGENT_ENGINE_SERVICE_ACCOUNT")
+    )
+    if service_account:
+        print(f"[OK] Service Account configurada para runtime do Agent Engine: {service_account}")
+    else:
+        print("[AVISO] Nenhuma Service Account explícita foi configurada para o runtime do Agent Engine.")
 
     # Carregar dependências python específicas do agente
     agent_requirements = get_requirements(agent_dir)
@@ -316,8 +350,22 @@ if __name__ == "__main__":
         os.chdir(temp_dir)
         try:
             if args.update:
-                update(args.agent_name, args.resource_name, env_vars, extra_packages, agent_requirements)
+                update(
+                    args.agent_name,
+                    args.resource_name,
+                    env_vars,
+                    extra_packages,
+                    agent_requirements,
+                    service_account=service_account,
+                )
             else:
-                deploy(args.agent_name, env_vars, extra_packages, agent_requirements, args.display_name)
+                deploy(
+                    args.agent_name,
+                    env_vars,
+                    extra_packages,
+                    agent_requirements,
+                    args.display_name,
+                    service_account=service_account,
+                )
         finally:
             os.chdir(old_cwd)

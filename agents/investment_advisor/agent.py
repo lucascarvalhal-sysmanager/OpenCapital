@@ -55,5 +55,5 @@ root_agent = Agent(
             include_thoughts=True,
         )
     ),
-    tools=[AgentTool(search_agent), AgentTool(recommendation_agent)],
+    tools=[AgentTool(search_agent), AgentTool(recommendation_agent)]
 )
