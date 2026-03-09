@@ -4,78 +4,54 @@ import { describe, expect, it } from "vitest";
 import { AgentFormDialog } from "./AgentFormDialog";
 
 describe("AgentFormDialog", () => {
-  it("renderiza formulario quando aberto com novos campos", () => {
+  it("renderiza formulario de criacao com todos os campos", () => {
     const html = renderToStaticMarkup(
-      <AgentFormDialog open mode="create" onClose={() => {}} onSubmit={() => {}} />
+      <AgentFormDialog open mode="create" onClose={() => {}} onSubmit={() => {}} />,
     );
 
     expect(html).toContain("Novo agente");
     expect(html).toContain("Salvar agente");
-    expect(html).toContain("Config (JSON)");
-    expect(html).toContain("Runtime endpoint");
-    expect(html).toContain("Modo de interacao");
-    expect(html).toContain("Modo de transporte");
-    expect(html).toContain("Modo de resultado");
-    expect(html).toContain("Input Schema");
-    expect(html).toContain("Suporta sessao");
+    expect(html).toContain("Nome");
+    expect(html).toContain("Slug");
+    expect(html).toContain("Tagline");
+    expect(html).toContain("Descricao");
+    expect(html).toContain("Features");
+    expect(html).toContain("Status");
+    expect(html).toContain("URL do endpoint");
   });
 
-  it("esconde campo sessao quando modo action no edit", () => {
+  it("renderiza formulario de edicao com titulo correto", () => {
     const html = renderToStaticMarkup(
       <AgentFormDialog
         open
         mode="edit"
         initialAgent={{
           id: "agent-1",
-          name: "Test",
-          description: "desc",
-          type: "scalper",
-          markets: ["B3"],
+          name: "News IA",
+          slug: "news-ia",
+          tagline: "Analise de noticias",
+          description: "Agente para analise automatica",
+          features: ["Sentimento", "Resumo"],
+          ctaText: "Iniciar conversa",
           status: "active",
-          runtimeEndpoint: "https://agent.run.app",
-          interactionMode: "action",
-          transportMode: "request_response",
-          resultMode: "markdown",
-          rendererKey: null,
-          supportsSession: false,
-          inputSchema: null,
-          config: {},
+          runtimeEndpoint: "https://news.run.app",
+          available: true,
         }}
         onClose={() => {}}
         onSubmit={() => {}}
-      />
+      />,
     );
 
     expect(html).toContain("Editar agente");
-    expect(html).not.toContain("Suporta sessao");
+    expect(html).toContain("Atualize os dados do agente");
+    expect(html).toContain("Salvar agente");
   });
 
-  it("mostra renderer key quando resultMode structured_json", () => {
+  it("nao renderiza nada quando fechado", () => {
     const html = renderToStaticMarkup(
-      <AgentFormDialog
-        open
-        mode="edit"
-        initialAgent={{
-          id: "agent-1",
-          name: "Test",
-          description: "desc",
-          type: "scalper",
-          markets: ["B3"],
-          status: "active",
-          runtimeEndpoint: "https://agent.run.app",
-          interactionMode: "action",
-          transportMode: "request_response",
-          resultMode: "structured_json",
-          rendererKey: "my-card",
-          supportsSession: false,
-          inputSchema: null,
-          config: {},
-        }}
-        onClose={() => {}}
-        onSubmit={() => {}}
-      />
+      <AgentFormDialog open={false} mode="create" onClose={() => {}} onSubmit={() => {}} />,
     );
 
-    expect(html).toContain("Renderer key");
+    expect(html).toBe("");
   });
 });

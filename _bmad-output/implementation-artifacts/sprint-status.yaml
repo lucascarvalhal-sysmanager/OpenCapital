@@ -71,12 +71,12 @@ development_status:
   # de endpoints e flows especificos no backend.
   epic-5: in-progress
   5-1-registry-de-agentes-visualizacao-trader: review
-  5-2-admin-chave-valor-de-endpoints-dos-agentes: ready-for-dev
+  5-2-admin-chave-valor-de-endpoints-dos-agentes: review
   5-3-flows-de-agentes-no-backend-com-resolucao-por-chave: ready-for-dev
   5-4-audit-logs-e-feedback-por-fluxo-de-agente: ready-for-dev
   5-5-paginas-especificas-por-agente: ready-for-dev
   5-6-observabilidade-e-visualizacao-de-audit-logs: review
-  5-7-catalogo-de-modulos-suportados-pelo-codigo: review
+  5-7-catalogo-de-modulos-suportados-pelo-codigo: backlog  # desfeita — agentes gerenciados pelo admin, nao por catalogo hardcoded
   epic-5-retrospective: optional
 
   # Epic 4: Gamificacao

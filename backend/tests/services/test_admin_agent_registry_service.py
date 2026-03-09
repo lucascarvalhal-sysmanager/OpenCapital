@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import uuid
+
 import pytest
 
 from app.core.exceptions import AppException
@@ -39,15 +41,13 @@ class _FakeDocRef:
 class _FakeCollection:
     def __init__(self, docs: dict[str, dict] | None = None) -> None:
         self._docs = docs or {}
-        self._counter = 0
 
     def stream(self):
         return [_FakeSnapshot(payload, doc_id) for doc_id, payload in self._docs.items()]
 
     def document(self, doc_id: str | None = None) -> _FakeDocRef:
         if doc_id is None:
-            self._counter += 1
-            doc_id = f"agent-{self._counter}"
+            doc_id = str(uuid.uuid4())[:8]
         return _FakeDocRef(self, doc_id)
 
 
@@ -61,209 +61,249 @@ class _FakeDB:
         return self._collections[name]
 
 
-def _base_payload() -> dict:
-    return {
-        "name": "Scalper IA",
-        "description": "Opera scalping",
-        "type": "scalper",
-        "markets": ["B3", "cripto"],
+def _valid_payload(**overrides) -> dict:
+    base = {
+        "name": "News IA",
+        "slug": "news-ia",
+        "tagline": "Analise de noticias",
+        "description": "Agente para analise automatica de noticias financeiras",
+        "features": ["Analise de sentimento", "Resumo automatico"],
+        "cta_text": "Iniciar conversa",
         "status": "active",
-        "runtime_endpoint": "https://agent-scalper-xyz.run.app",
-        "interaction_mode": "conversation",
-        "transport_mode": "request_response",
-        "result_mode": "markdown",
-        "renderer_key": None,
-        "supports_session": True,
-        "input_schema": None,
-        "config": {"risk": "low"},
+        "runtime_endpoint": "https://news.run.app",
     }
+    base.update(overrides)
+    return base
 
 
-def test_create_agent_sets_audit_fields() -> None:
+def test_create_agent() -> None:
+    service = AdminAgentRegistryService(db_client=_FakeDB())
+    result = service.create_agent(payload=_valid_payload(), user_uid="admin-1")
+
+    assert result["name"] == "News IA"
+    assert result["slug"] == "news-ia"
+    assert result["tagline"] == "Analise de noticias"
+    assert result["runtimeEndpoint"] == "https://news.run.app"
+    assert result["available"] is True
+    assert result["createdBy"] == "admin-1"
+    assert result["updatedBy"] == "admin-1"
+    assert result["id"]
+
+
+def test_create_agent_without_endpoint_is_unavailable() -> None:
+    service = AdminAgentRegistryService(db_client=_FakeDB())
+    result = service.create_agent(payload=_valid_payload(runtime_endpoint=""), user_uid="admin-1")
+
+    assert result["available"] is False
+    assert result["runtimeEndpoint"] == ""
+
+
+def test_create_agent_missing_name_raises_422() -> None:
     service = AdminAgentRegistryService(db_client=_FakeDB())
 
-    created = service.create_agent(payload=_base_payload(), user_uid="admin-1")
+    with pytest.raises(AppException) as exc:
+        service.create_agent(payload=_valid_payload(name=""), user_uid="admin-1")
 
-    assert created["id"] == "agent-1"
-    assert created["createdBy"] == "admin-1"
-    assert created["updatedBy"] == "admin-1"
-    assert created["status"] == "active"
-    assert created["runtimeEndpoint"] == "https://agent-scalper-xyz.run.app"
-    assert created["interactionMode"] == "conversation"
-    assert created["transportMode"] == "request_response"
-    assert created["resultMode"] == "markdown"
-    assert created["supportsSession"] is True
-    assert created["rendererKey"] is None
-    assert created["inputSchema"] is None
+    assert exc.value.status_code == 422
+    assert exc.value.field == "name"
 
 
-def test_create_agent_action_mode() -> None:
+def test_create_agent_missing_slug_raises_422() -> None:
     service = AdminAgentRegistryService(db_client=_FakeDB())
 
-    payload = {
-        **_base_payload(),
-        "interaction_mode": "action",
-        "transport_mode": "request_response",
-        "result_mode": "structured_json",
-        "renderer_key": "portfolio-card",
-        "supports_session": False,
-        "input_schema": {"type": "object", "properties": {"ticker": {"type": "string"}}},
-    }
+    with pytest.raises(AppException) as exc:
+        service.create_agent(payload=_valid_payload(slug=""), user_uid="admin-1")
 
-    created = service.create_agent(payload=payload, user_uid="admin-1")
-
-    assert created["interactionMode"] == "action"
-    assert created["resultMode"] == "structured_json"
-    assert created["rendererKey"] == "portfolio-card"
-    assert created["supportsSession"] is False
-    assert created["inputSchema"]["type"] == "object"
+    assert exc.value.status_code == 422
+    assert exc.value.field == "slug"
 
 
-def test_action_with_session_raises_validation_error() -> None:
+def test_create_agent_invalid_slug_raises_422() -> None:
+    service = AdminAgentRegistryService(db_client=_FakeDB())
+
+    with pytest.raises(AppException) as exc:
+        service.create_agent(payload=_valid_payload(slug="INVALID SLUG"), user_uid="admin-1")
+
+    assert exc.value.status_code == 422
+    assert exc.value.field == "slug"
+
+
+def test_create_agent_duplicate_slug_raises_409() -> None:
+    service = AdminAgentRegistryService(db_client=_FakeDB())
+    service.create_agent(payload=_valid_payload(), user_uid="admin-1")
+
+    with pytest.raises(AppException) as exc:
+        service.create_agent(payload=_valid_payload(name="Outro Agente"), user_uid="admin-1")
+
+    assert exc.value.status_code == 409
+    assert exc.value.field == "slug"
+
+
+def test_create_agent_missing_tagline_raises_422() -> None:
+    service = AdminAgentRegistryService(db_client=_FakeDB())
+
+    with pytest.raises(AppException) as exc:
+        service.create_agent(payload=_valid_payload(tagline=""), user_uid="admin-1")
+
+    assert exc.value.status_code == 422
+    assert exc.value.field == "tagline"
+
+
+def test_create_agent_missing_description_raises_422() -> None:
+    service = AdminAgentRegistryService(db_client=_FakeDB())
+
+    with pytest.raises(AppException) as exc:
+        service.create_agent(payload=_valid_payload(description=""), user_uid="admin-1")
+
+    assert exc.value.status_code == 422
+    assert exc.value.field == "description"
+
+
+def test_create_agent_invalid_url_raises_422() -> None:
     service = AdminAgentRegistryService(db_client=_FakeDB())
 
     with pytest.raises(AppException) as exc:
         service.create_agent(
-            payload={
-                **_base_payload(),
-                "interaction_mode": "action",
-                "supports_session": True,
-            },
+            payload=_valid_payload(runtime_endpoint="ftp://not-valid.com"),
             user_uid="admin-1",
         )
 
-    assert exc.value.code == "VALIDATION_ERROR"
     assert exc.value.status_code == 422
-    assert "sessao" in exc.value.detail.lower()
+    assert exc.value.field == "runtime_endpoint"
 
 
-def test_action_with_stream_raises_validation_error() -> None:
+def test_create_agent_http_localhost_accepted() -> None:
+    service = AdminAgentRegistryService(db_client=_FakeDB())
+    result = service.create_agent(
+        payload=_valid_payload(runtime_endpoint="http://localhost:8080/agent"),
+        user_uid="admin-1",
+    )
+
+    assert result["runtimeEndpoint"] == "http://localhost:8080/agent"
+    assert result["available"] is True
+
+
+def test_list_agents() -> None:
+    service = AdminAgentRegistryService(db_client=_FakeDB())
+    service.create_agent(payload=_valid_payload(name="Zebra", slug="zebra"), user_uid="admin-1")
+    service.create_agent(payload=_valid_payload(name="Alpha", slug="alpha"), user_uid="admin-1")
+
+    result = service.list_agents()
+    agents = result["agents"]
+
+    assert len(agents) == 2
+    assert agents[0]["name"] == "Alpha"
+    assert agents[1]["name"] == "Zebra"
+
+
+def test_get_agent() -> None:
+    service = AdminAgentRegistryService(db_client=_FakeDB())
+    created = service.create_agent(payload=_valid_payload(), user_uid="admin-1")
+
+    result = service.get_agent(agent_id=created["id"])
+    assert result["agent"]["name"] == "News IA"
+    assert result["agent"]["slug"] == "news-ia"
+
+
+def test_get_nonexistent_agent_raises_404() -> None:
     service = AdminAgentRegistryService(db_client=_FakeDB())
 
     with pytest.raises(AppException) as exc:
-        service.create_agent(
-            payload={
-                **_base_payload(),
-                "interaction_mode": "action",
-                "transport_mode": "stream",
-                "supports_session": False,
-            },
-            user_uid="admin-1",
-        )
+        service.get_agent(agent_id="nonexistent")
 
-    assert exc.value.code == "VALIDATION_ERROR"
-    assert exc.value.status_code == 422
-    assert "request_response" in exc.value.detail.lower()
+    assert exc.value.status_code == 404
 
 
-def test_update_agent_preserves_created_fields() -> None:
+def test_update_agent() -> None:
     service = AdminAgentRegistryService(db_client=_FakeDB())
-    created = service.create_agent(payload=_base_payload(), user_uid="admin-1")
+    created = service.create_agent(payload=_valid_payload(), user_uid="admin-1")
 
     updated = service.update_agent(
         agent_id=created["id"],
-        payload={
-            "name": "Scalper IA V2",
-            "description": "Atualizado",
-            "type": "scalper",
-            "markets": ["indice"],
-            "status": "inactive",
-            "runtime_endpoint": "https://agent-scalper-v2.run.app",
-            "interaction_mode": "action",
-            "transport_mode": "request_response",
-            "result_mode": "structured_json",
-            "renderer_key": "scalper-card",
-            "supports_session": False,
-            "config": {"risk": "medium"},
-        },
+        payload=_valid_payload(name="News IA v2", runtime_endpoint="https://v2.run.app"),
         user_uid="admin-2",
     )
 
-    assert updated["createdBy"] == "admin-1"
+    assert updated["name"] == "News IA v2"
+    assert updated["runtimeEndpoint"] == "https://v2.run.app"
     assert updated["updatedBy"] == "admin-2"
-    assert updated["status"] == "inactive"
-    assert updated["markets"] == ["indice"]
-    assert updated["runtimeEndpoint"] == "https://agent-scalper-v2.run.app"
-    assert updated["interactionMode"] == "action"
-    assert updated["resultMode"] == "structured_json"
-    assert updated["rendererKey"] == "scalper-card"
 
 
-def test_invalid_market_raises_validation_error() -> None:
+def test_update_agent_slug_uniqueness() -> None:
     service = AdminAgentRegistryService(db_client=_FakeDB())
+    service.create_agent(payload=_valid_payload(name="Agent A", slug="agent-a"), user_uid="admin-1")
+    b = service.create_agent(payload=_valid_payload(name="Agent B", slug="agent-b"), user_uid="admin-1")
 
     with pytest.raises(AppException) as exc:
-        service.create_agent(
-            payload={
-                **_base_payload(),
-                "markets": ["forex"],
-            },
+        service.update_agent(
+            agent_id=b["id"],
+            payload=_valid_payload(name="Agent B", slug="agent-a"),
             user_uid="admin-1",
         )
 
-    assert exc.value.code == "VALIDATION_ERROR"
-    assert exc.value.status_code == 422
+    assert exc.value.status_code == 409
 
 
-def test_delete_agent_and_not_found() -> None:
+def test_update_agent_same_slug_allowed() -> None:
     service = AdminAgentRegistryService(db_client=_FakeDB())
-    created = service.create_agent(payload=_base_payload(), user_uid="admin-1")
+    created = service.create_agent(payload=_valid_payload(), user_uid="admin-1")
+
+    updated = service.update_agent(
+        agent_id=created["id"],
+        payload=_valid_payload(name="News IA Updated"),
+        user_uid="admin-1",
+    )
+
+    assert updated["name"] == "News IA Updated"
+    assert updated["slug"] == "news-ia"
+
+
+def test_delete_agent() -> None:
+    service = AdminAgentRegistryService(db_client=_FakeDB())
+    created = service.create_agent(payload=_valid_payload(), user_uid="admin-1")
 
     service.delete_agent(agent_id=created["id"])
 
     with pytest.raises(AppException) as exc:
         service.get_agent(agent_id=created["id"])
 
-    assert exc.value.code == "AGENT_NOT_FOUND"
     assert exc.value.status_code == 404
 
 
-def test_retrocompatibility_engine_endpoint_read() -> None:
-    """Docs legados com engine_endpoint devem ser lidos como runtime_endpoint."""
-    db = _FakeDB()
-    col = db.collection("agent_configs")
-    col._docs["legacy-1"] = {
-        "id": "legacy-1",
-        "name": "Legacy Agent",
-        "description": "desc",
-        "type": "legacy",
-        "markets": ["B3"],
-        "status": "active",
-        "engine_endpoint": "projects/a/locations/us/reasoningEngines/1",
-        "config": {},
-    }
-
-    service = AdminAgentRegistryService(db_client=db)
-    result = service.get_agent(agent_id="legacy-1")
-    agent = result["agent"]
-
-    assert agent["runtimeEndpoint"] == "projects/a/locations/us/reasoningEngines/1"
-    assert "engine_endpoint" not in agent
-    assert agent["interactionMode"] == "conversation"
-    assert agent["transportMode"] == "request_response"
-    assert agent["resultMode"] == "markdown"
-    assert agent["supportsSession"] is True
-
-
-def test_invalid_interaction_mode_raises_error() -> None:
+def test_delete_nonexistent_raises_404() -> None:
     service = AdminAgentRegistryService(db_client=_FakeDB())
 
     with pytest.raises(AppException) as exc:
-        service.create_agent(
-            payload={**_base_payload(), "interaction_mode": "invalid"},
-            user_uid="admin-1",
-        )
+        service.delete_agent(agent_id="nonexistent")
 
-    assert exc.value.code == "VALIDATION_ERROR"
+    assert exc.value.status_code == 404
 
 
-def test_invalid_input_schema_raises_error() -> None:
+def test_features_defaults_to_empty_list() -> None:
     service = AdminAgentRegistryService(db_client=_FakeDB())
+    result = service.create_agent(
+        payload=_valid_payload(features="not-a-list"),
+        user_uid="admin-1",
+    )
 
-    with pytest.raises(AppException) as exc:
-        service.create_agent(
-            payload={**_base_payload(), "input_schema": "not-a-dict"},
-            user_uid="admin-1",
-        )
+    assert result["features"] == []
 
-    assert exc.value.code == "VALIDATION_ERROR"
+
+def test_status_defaults_to_active() -> None:
+    service = AdminAgentRegistryService(db_client=_FakeDB())
+    result = service.create_agent(
+        payload=_valid_payload(status="invalid"),
+        user_uid="admin-1",
+    )
+
+    assert result["status"] == "active"
+
+
+def test_cta_text_defaults() -> None:
+    service = AdminAgentRegistryService(db_client=_FakeDB())
+    result = service.create_agent(
+        payload=_valid_payload(cta_text=""),
+        user_uid="admin-1",
+    )
+
+    assert result["ctaText"] == "Iniciar conversa"

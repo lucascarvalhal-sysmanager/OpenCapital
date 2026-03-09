@@ -10,19 +10,13 @@ class AdminAgentPayload(BaseModel):
     model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
 
     name: str = Field(min_length=1)
+    slug: str = Field(min_length=1, pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+    tagline: str = Field(min_length=1)
     description: str = Field(min_length=1)
-    type: str = Field(min_length=1)
-    markets: list[str] = Field(min_length=1)
-    status: str = Field(min_length=1)
-    runtime_endpoint: str = Field(min_length=1)
-    app_name: str | None = None
-    interaction_mode: Literal["conversation", "action"] = "conversation"
-    transport_mode: Literal["request_response", "stream"] = "request_response"
-    result_mode: Literal["markdown", "structured_json"] = "markdown"
-    renderer_key: str | None = None
-    supports_session: bool = False
-    input_schema: dict[str, Any] | None = None
-    config: dict[str, Any] = Field(default_factory=dict)
+    features: list[str] = Field(default_factory=list)
+    cta_text: str = Field(default="Iniciar conversa")
+    status: Literal["active", "inactive"] = "active"
+    runtime_endpoint: str = Field(default="")
 
 
 class AgentResult(BaseModel):

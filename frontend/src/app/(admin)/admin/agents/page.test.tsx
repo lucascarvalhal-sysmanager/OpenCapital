@@ -12,7 +12,7 @@ describe("AdminAgentsPage", () => {
   it("renderiza secoes principais", () => {
     const html = renderToStaticMarkup(<AdminAgentsPage />);
 
-    expect(html).toContain("Admin de Agentes");
+    expect(html).toContain("Registro de Agentes");
     expect(html).toContain("Novo agente");
     expect(html).toContain("Voltar para admin");
   });
