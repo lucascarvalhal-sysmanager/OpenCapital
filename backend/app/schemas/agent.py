@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -11,7 +11,13 @@ class AdminAgentPayload(BaseModel):
     type: str = Field(min_length=1)
     markets: list[str] = Field(min_length=1)
     status: str = Field(min_length=1)
-    engine_endpoint: str = Field(min_length=1)
+    runtime_endpoint: str = Field(min_length=1)
+    interaction_mode: Literal["conversation", "action"] = "conversation"
+    transport_mode: Literal["request_response", "stream"] = "request_response"
+    result_mode: Literal["markdown", "structured_json"] = "markdown"
+    renderer_key: str | None = None
+    supports_session: bool = False
+    input_schema: dict[str, Any] | None = None
     config: dict[str, Any] = Field(default_factory=dict)
 
 

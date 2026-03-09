@@ -68,7 +68,13 @@ def _base_payload() -> dict:
         "type": "scalper",
         "markets": ["B3", "cripto"],
         "status": "active",
-        "engine_endpoint": "projects/a/locations/us-central1/reasoningEngines/123",
+        "runtime_endpoint": "https://agent-scalper-xyz.run.app",
+        "interaction_mode": "conversation",
+        "transport_mode": "request_response",
+        "result_mode": "markdown",
+        "renderer_key": None,
+        "supports_session": True,
+        "input_schema": None,
         "config": {"risk": "low"},
     }
 
@@ -82,6 +88,72 @@ def test_create_agent_sets_audit_fields() -> None:
     assert created["created_by"] == "admin-1"
     assert created["updated_by"] == "admin-1"
     assert created["status"] == "active"
+    assert created["runtime_endpoint"] == "https://agent-scalper-xyz.run.app"
+    assert created["interaction_mode"] == "conversation"
+    assert created["transport_mode"] == "request_response"
+    assert created["result_mode"] == "markdown"
+    assert created["supports_session"] is True
+    assert created["renderer_key"] is None
+    assert created["input_schema"] is None
+
+
+def test_create_agent_action_mode() -> None:
+    service = AdminAgentRegistryService(db_client=_FakeDB())
+
+    payload = {
+        **_base_payload(),
+        "interaction_mode": "action",
+        "transport_mode": "request_response",
+        "result_mode": "structured_json",
+        "renderer_key": "portfolio-card",
+        "supports_session": False,
+        "input_schema": {"type": "object", "properties": {"ticker": {"type": "string"}}},
+    }
+
+    created = service.create_agent(payload=payload, user_uid="admin-1")
+
+    assert created["interaction_mode"] == "action"
+    assert created["result_mode"] == "structured_json"
+    assert created["renderer_key"] == "portfolio-card"
+    assert created["supports_session"] is False
+    assert created["input_schema"]["type"] == "object"
+
+
+def test_action_with_session_raises_validation_error() -> None:
+    service = AdminAgentRegistryService(db_client=_FakeDB())
+
+    with pytest.raises(AppException) as exc:
+        service.create_agent(
+            payload={
+                **_base_payload(),
+                "interaction_mode": "action",
+                "supports_session": True,
+            },
+            user_uid="admin-1",
+        )
+
+    assert exc.value.code == "VALIDATION_ERROR"
+    assert exc.value.status_code == 422
+    assert "sessao" in exc.value.detail.lower()
+
+
+def test_action_with_stream_raises_validation_error() -> None:
+    service = AdminAgentRegistryService(db_client=_FakeDB())
+
+    with pytest.raises(AppException) as exc:
+        service.create_agent(
+            payload={
+                **_base_payload(),
+                "interaction_mode": "action",
+                "transport_mode": "stream",
+                "supports_session": False,
+            },
+            user_uid="admin-1",
+        )
+
+    assert exc.value.code == "VALIDATION_ERROR"
+    assert exc.value.status_code == 422
+    assert "request_response" in exc.value.detail.lower()
 
 
 def test_update_agent_preserves_created_fields() -> None:
@@ -96,7 +168,12 @@ def test_update_agent_preserves_created_fields() -> None:
             "type": "scalper",
             "markets": ["indice"],
             "status": "inactive",
-            "engine_endpoint": "projects/a/locations/us-central1/reasoningEngines/999",
+            "runtime_endpoint": "https://agent-scalper-v2.run.app",
+            "interaction_mode": "action",
+            "transport_mode": "request_response",
+            "result_mode": "structured_json",
+            "renderer_key": "scalper-card",
+            "supports_session": False,
             "config": {"risk": "medium"},
         },
         user_uid="admin-2",
@@ -106,6 +183,10 @@ def test_update_agent_preserves_created_fields() -> None:
     assert updated["updated_by"] == "admin-2"
     assert updated["status"] == "inactive"
     assert updated["markets"] == ["indice"]
+    assert updated["runtime_endpoint"] == "https://agent-scalper-v2.run.app"
+    assert updated["interaction_mode"] == "action"
+    assert updated["result_mode"] == "structured_json"
+    assert updated["renderer_key"] == "scalper-card"
 
 
 def test_invalid_market_raises_validation_error() -> None:
@@ -135,3 +216,54 @@ def test_delete_agent_and_not_found() -> None:
 
     assert exc.value.code == "AGENT_NOT_FOUND"
     assert exc.value.status_code == 404
+
+
+def test_retrocompatibility_engine_endpoint_read() -> None:
+    """Docs legados com engine_endpoint devem ser lidos como runtime_endpoint."""
+    db = _FakeDB()
+    col = db.collection("agent_configs")
+    col._docs["legacy-1"] = {
+        "id": "legacy-1",
+        "name": "Legacy Agent",
+        "description": "desc",
+        "type": "legacy",
+        "markets": ["B3"],
+        "status": "active",
+        "engine_endpoint": "projects/a/locations/us/reasoningEngines/1",
+        "config": {},
+    }
+
+    service = AdminAgentRegistryService(db_client=db)
+    result = service.get_agent(agent_id="legacy-1")
+    agent = result["agent"]
+
+    assert agent["runtime_endpoint"] == "projects/a/locations/us/reasoningEngines/1"
+    assert "engine_endpoint" not in agent
+    assert agent["interaction_mode"] == "conversation"
+    assert agent["transport_mode"] == "request_response"
+    assert agent["result_mode"] == "markdown"
+    assert agent["supports_session"] is True
+
+
+def test_invalid_interaction_mode_raises_error() -> None:
+    service = AdminAgentRegistryService(db_client=_FakeDB())
+
+    with pytest.raises(AppException) as exc:
+        service.create_agent(
+            payload={**_base_payload(), "interaction_mode": "invalid"},
+            user_uid="admin-1",
+        )
+
+    assert exc.value.code == "VALIDATION_ERROR"
+
+
+def test_invalid_input_schema_raises_error() -> None:
+    service = AdminAgentRegistryService(db_client=_FakeDB())
+
+    with pytest.raises(AppException) as exc:
+        service.create_agent(
+            payload={**_base_payload(), "input_schema": "not-a-dict"},
+            user_uid="admin-1",
+        )
+
+    assert exc.value.code == "VALIDATION_ERROR"

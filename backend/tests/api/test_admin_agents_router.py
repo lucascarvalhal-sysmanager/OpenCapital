@@ -50,7 +50,13 @@ class _DummyAdminAgentRegistryService:
                 "type": "scalper",
                 "markets": ["B3"],
                 "status": "active",
-                "engine_endpoint": "projects/a/locations/us/reasoningEngines/1",
+                "runtime_endpoint": "https://agent-scalper.run.app",
+                "interaction_mode": "conversation",
+                "transport_mode": "request_response",
+                "result_mode": "markdown",
+                "renderer_key": None,
+                "supports_session": True,
+                "input_schema": None,
                 "config": {"risk": "low"},
                 "created_at": "2026-03-07T00:00:00+00:00",
                 "updated_at": "2026-03-07T00:00:00+00:00",
@@ -117,7 +123,13 @@ def test_admin_agents_crud_routes(
         "type": "swing",
         "markets": ["indice"],
         "status": "active",
-        "engine_endpoint": "projects/a/locations/us/reasoningEngines/2",
+        "runtime_endpoint": "https://agent-swing.run.app",
+        "interaction_mode": "action",
+        "transport_mode": "request_response",
+        "result_mode": "structured_json",
+        "renderer_key": "swing-card",
+        "supports_session": False,
+        "input_schema": {"type": "object"},
         "config": {"risk": "medium"},
     }
 
@@ -131,7 +143,10 @@ def test_admin_agents_crud_routes(
 
     create_resp = client.post("/api/v1/admin/agents", headers=auth_headers, json=payload)
     assert create_resp.status_code == 200
-    assert create_resp.json()["data"]["id"] == "agent-2"
+    data = create_resp.json()["data"]
+    assert data["id"] == "agent-2"
+    assert data["interaction_mode"] == "action"
+    assert data["runtime_endpoint"] == "https://agent-swing.run.app"
 
     patch_resp = client.patch("/api/v1/admin/agents/agent-1", headers=auth_headers, json=payload)
     assert patch_resp.status_code == 200

@@ -25,8 +25,8 @@ FR6: Ambiente configurado automaticamente baseado no assessment
 
 **Registry e Infraestrutura de Agentes de IA:**
 FR7: Plataforma exibe registry de agentes de IA cadastrados, com status, descricao, tipo e mercados suportados
-FR8: Admin cadastra, edita, ativa/desativa e remove informacoes de agentes no registry
-FR9: Infraestrutura de comunicacao com Agent Engine pronta (circuit breaker, timeout, retry, logs)
+FR8: Admin cadastra, edita, ativa/desativa e remove informacoes de agentes no registry, incluindo metadata de runtime
+FR9: Infraestrutura de execucao de agentes pronta (timeout, retry, circuit breaker, logs, contrato canonico)
 FR10: Logs de todas as recomendacoes com timestamp, input data, decisao, justificativa e resultado
 FR11: Feedback do trader sobre qualidade das recomendacoes (infraestrutura pronta)
 
@@ -35,7 +35,7 @@ FR20: Dashboard com comparativo de carteira vs CDI
 FR21: Taxa de acertividade das recomendacoes dos agentes (dados disponiveis quando agentes operarem)
 FR22: Historico de operacoes e resultados
 FR23: Evolucao de nivel/rank do trader com barra de progressao e XP
-FR24: Dados em tempo real via WebSocket nas paginas de interacao com agentes
+FR24: Dados em tempo real ou request/response nas paginas de interacao com agentes, conforme metadata do agente
 
 **Educacao Integrada:**
 FR25: Trader acessa aulas ao vivo via Zoom (link/embed) durante horario programado
@@ -84,7 +84,7 @@ Nota: FR12-FR19 sao Phase 2 (requerem agentes operacionais) e NAO estao incluido
 NFR1: First Contentful Paint < 2s
 NFR2: Time to Interactive < 4s
 NFR3: Carregamento dashboard < 3s
-NFR4: WebSocket latencia < 500ms
+NFR4: Streaming latencia < 500ms quando aplicavel
 NFR5: API responses (CRUD, auth) < 1s
 NFR6: Lighthouse score > 70
 NFR7: Paginas de agentes com indicador de progresso obrigatorio (latencia variavel)
@@ -138,15 +138,15 @@ NFR24: Desktop experiencia primaria, tablet funcional, mobile desejavel
 | FR5 | Epic 1 | Assessment de nivel |
 | FR6 | Epic 1 | Ambiente baseado no assessment |
 | FR7 | Epic 5 | Registry de agentes |
-| FR8 | Epic 5 | Admin CRUD agentes |
-| FR9 | Epic 5 | Infra Agent Engine |
+| FR8 | Epic 5 | Admin CRUD agentes + metadata de runtime |
+| FR9 | Epic 5 | Runtime de agentes |
 | FR10 | Epic 5 | Audit logs recomendacoes |
 | FR11 | Epic 5 | Feedback trader |
 | FR20 | Epic 2 | Dashboard vs CDI |
 | FR21 | Epic 2 | Acertividade agentes |
 | FR22 | Epic 2 | Historico operacoes |
 | FR23 | Epic 4 | Evolucao rank/XP |
-| FR24 | Epic 5 | WebSocket agentes |
+| FR24 | Epic 5 | Streaming ou request/response agentes |
 | FR25 | Epic 3 | Aulas ao vivo Zoom |
 | FR26 | Epic 3 | Videos Panda Video |
 | FR27 | Epic 3 | Grade da semana |
@@ -198,8 +198,8 @@ Traders podem assistir aulas ao vivo via Zoom, videos gravados via Panda Video, 
 Traders acumulam XP, progridem em ranks, mantem streaks, completam missoes diarias e desafios semanais, e competem no leaderboard semanal.
 **FRs cobertos:** FR23, FR32, FR33, FR34, FR35, FR36, FR37, FR38
 
-### Epic 5: Registry de Agentes de IA & Infraestrutura
-Traders exploram o ecossistema de agentes de IA. Admins cadastram agentes no registry. Infraestrutura de comunicacao com Agent Engine pronta. Auditoria e feedback prontos.
+### Epic 5: Registry de Agentes, Runtime Abstraction & Experiencias de Interacao
+Traders exploram o ecossistema de agentes de IA e interagem com agentes conversacionais ou action. Admins cadastram agentes com metadata de runtime no registry. Backend normaliza a execucao via runtimes externos. Auditoria, feedback e observabilidade permanecem consistentes.
 **FRs cobertos:** FR7, FR8, FR9, FR10, FR11, FR24
 
 ### Epic 6: Input de Dados Operacionais
@@ -657,48 +657,49 @@ So that eu acompanhe meu progresso em qualquer pagina da plataforma.
 
 ---
 
-## Epic 5: Registry de Agentes de IA & Infraestrutura
+## Epic 5: Registry de Agentes, Runtime Abstraction & Experiencias de Interacao
 
-Traders exploram o ecossistema de agentes de IA. Admins cadastram agentes no registry. Infraestrutura de comunicacao com Agent Engine pronta. Auditoria e feedback prontos.
+Traders exploram o ecossistema de agentes de IA e interagem com agentes conversacionais ou action. Admins cadastram agentes com metadata de runtime no registry. Backend normaliza a execucao via runtimes externos. Auditoria, feedback e observabilidade permanecem consistentes.
 
-### Story 5.1: Registry de Agentes - Visualizacao Trader
+### Story 5.1: Registry de Agentes - Workspace Trader
 
 As a trader,
-I want explorar o ecossistema de agentes de IA cadastrados na plataforma,
-So that eu conheca os agentes disponiveis e suas capacidades.
+I want explorar o ecossistema de agentes e abrir um workspace do agente selecionado,
+So that eu interaja com cada agente no formato adequado.
 
 **Acceptance Criteria:**
 
 **Given** um trader autenticado
 **When** o trader acessa `/agents`
-**Then** lista de agentes e exibida em cards com: nome, descricao, tipo, mercados suportados, status (ativo/inativo)
+**Then** lista de agentes e exibida com: nome, descricao, tipo, mercados suportados, status (ativo/inativo) e identidade visual
 **And** agentes inativos sao visualmente diferenciados
-**And** filtro por mercado (B3, indice, cripto) e tipo esta disponivel
 **And** dados carregados da colecao `agent_configs` via API REST
 
-**Given** um trader clicando em um agente
-**When** o trader acessa `/agents/{id}`
-**Then** pagina dedicada exibe detalhes completos do agente: nome, descricao, tipo, mercados, configuracoes, status
-**And** espaco para interacao futura (quando agentes estiverem operacionais)
-**And** componentes: AgentCard, AgentPage
+**Given** um trader selecionando um agente
+**When** o workspace do agente e carregado
+**Then** a experiencia principal respeita `interaction_mode`
+**And** agentes `conversation` carregam historico do usuario, se houver, ou criam nova sessao sob demanda
+**And** agentes `action` exibem formulario e painel de resultado sem exigir sessao
+**And** componentes: AgentCard, AgentWorkspace, ConversationalAgentView, ActionAgentView
 
-### Story 5.2: Admin CRUD Registry de Agentes
+### Story 5.2: Admin CRUD Registry de Agentes com Metadata de Runtime
 
 As a admin,
-I want cadastrar, editar, ativar/desativar e remover agentes de IA no registry,
-So that eu gerencie o ecossistema de agentes disponivel para os traders.
+I want cadastrar, editar, ativar/desativar e remover agentes de IA no registry com metadata de runtime,
+So that eu gerencie corretamente a experiencia entregue aos traders.
 
 **Acceptance Criteria:**
 
 **Given** um admin autenticado em `/admin/agents`
 **When** o admin cadastra um novo agente
-**Then** formulario aceita: nome, descricao, tipo, mercados[], status, engineEndpoint, config{}
+**Then** formulario aceita: nome, descricao, tipo, mercados[], status, runtimeEndpoint, interactionMode, transportMode, resultMode, rendererKey, supportsSession, inputSchema e config{}
 **And** documento e criado na colecao `agent_configs/{agentId}`
 **And** campos createdAt, updatedAt e createdBy sao preenchidos automaticamente
 
 **Given** um admin editando um agente existente
 **When** o admin salva as alteracoes
 **Then** documento e atualizado no Firestore com updatedAt atualizado
+**And** validacoes impedem combinacoes invalidas entre `interactionMode`, `transportMode`, `resultMode` e `supportsSession`
 
 **Given** um admin ativando/desativando um agente
 **When** o admin altera o status
@@ -709,74 +710,120 @@ So that eu gerencie o ecossistema de agentes disponivel para os traders.
 **When** o admin confirma a remocao
 **Then** documento e removido da colecao `agent_configs`
 
-### Story 5.3: Infraestrutura Agent Engine
+### Story 5.3: Agent Runtime Provider via Cloud Run
 
 As a plataforma,
-I want ter a camada de integracao com o Agent Engine pronta,
-So that quando os agentes forem provisionados pelo time externo, a comunicacao funcione imediatamente.
+I want ter uma camada de execucao de agentes baseada em provider interno,
+So that runtimes externos em Cloud Run sejam consumidos sem acoplamento no frontend.
 
 **Acceptance Criteria:**
 
-**Given** a camada de integracao implementada em `agent_service.py`
-**When** uma chamada ao Agent Engine e feita
-**Then** SDK Python (google-cloud-aiplatform) e utilizado para comunicacao
-**And** circuit breaker implementado via tenacity (3 retries, backoff exponencial)
-**And** timeout configuravel por agente
-**And** retry com backoff exponencial em caso de falha transitoria
-**And** logs de cada chamada registrados (request_id, agent_id, status, duration)
+**Given** a camada de execucao implementada em `agent_service.py`
+**When** um agente e executado
+**Then** `agent_service` seleciona o provider apropriado com base no metadata do agente
+**And** `CloudRunAgentProvider` realiza a chamada ao runtime configurado
+**And** timeout configuravel por agente, retry com backoff exponencial e circuit breaker sao aplicados
+**And** logs de cada chamada sao registrados (request_id, agent_id, status, duration)
 
-**Given** Agent Engine indisponivel
+**Given** um runtime de agente indisponivel
 **When** a plataforma tenta se comunicar
-**Then** circuit breaker abre apos falhas consecutivas
-**And** resposta 503 retornada ao frontend com mensagem "Agente temporariamente indisponivel"
-**And** fallback UI exibido no frontend (degradacao graciosa - NFR22)
+**Then** resposta 503 e retornada ao frontend com mensagem orientativa
+**And** fallback UI e exibido no frontend (degradacao graciosa - NFR22)
 **And** outros agentes continuam funcionando normalmente
 
-### Story 5.4: Audit Logs e Sistema de Feedback
+**Given** respostas heterogeneas dos runtimes externos
+**When** o backend recebe o retorno
+**Then** a resposta e normalizada em um envelope canonico unico para agentes `conversation` e `action`
+
+### Story 5.4: Audit Logs e Sistema de Feedback Normalizados
 
 As a plataforma,
-I want registrar todas as recomendacoes dos agentes em logs imutaveis e coletar feedback dos traders,
-So that haja auditoria completa e melhoria continua dos agentes.
+I want registrar execucoes dos agentes em logs imutaveis e coletar feedback dos traders,
+So that haja auditoria completa e melhoria continua independentemente do modo do agente.
 
 **Acceptance Criteria:**
 
-**Given** uma recomendacao de agente processada
+**Given** uma execucao de agente processada
 **When** o resultado e gerado
-**Then** log e criado na colecao `audit_logs/{logId}` com: userId, agentId, action, inputData, decision, justification, result, timestamp, requestId
+**Then** log e criado na colecao `audit_logs/{logId}` com: userId, agentId, interactionMode, resultMode, inputData, normalizedResult, timestamp, requestId
 **And** documento e append-only (NUNCA update ou delete)
 **And** apenas backend (Admin SDK) escreve na colecao
-**And** `audit_service` e chamado por qualquer service que gere recomendacoes
+**And** `audit_service` e chamado por qualquer service que gere outputs dos agentes
 
-**Given** um trader visualizando uma recomendacao
+**Given** um trader visualizando um output recomendacional
 **When** o trader submete feedback
 **Then** feedback (rating, comentario) e salvo na colecao `recommendations/{recId}` campo `feedback`
 **And** API REST `POST /api/v1/agents/{id}/feedback` processa o feedback
-**And** infraestrutura pronta para quando agentes estiverem operacionais
+**And** o fluxo suporta agentes `conversation` e `action`
 
-### Story 5.5: WebSocket para Paginas de Agentes
+### Story 5.5: Dual Interaction Modes para Paginas de Agentes
 
 As a trader,
-I want receber dados em tempo real nas paginas de interacao com agentes,
-So that eu veja respostas e atualizacoes instantaneamente.
+I want interagir com agentes conversacionais ou action na mesma plataforma,
+So that cada agente use o fluxo mais eficiente para seu tipo de trabalho.
 
 **Acceptance Criteria:**
 
 **Given** um trader autenticado na pagina de um agente
-**When** a pagina carrega
-**Then** conexao WebSocket e estabelecida em `ws://api/v1/agents/{id}/stream`
-**And** handshake inclui Firebase ID token para autenticacao
-**And** mensagens seguem formato JSON: `{type, payload}` (agent_thinking, agent_response, agent_error)
-
-**Given** uma conexao WebSocket ativa
-**When** o agente processa uma solicitacao
-**Then** mensagens de progresso sao enviadas em real-time (latencia < 500ms - NFR4)
+**When** o agente possui `interaction_mode=conversation`
+**Then** a UI renderiza experiencia conversacional com input livre e historico
+**And** stream e aberto apenas quando `transport_mode=stream`
 **And** indicador de progresso visual e exibido durante processamento (NFR7)
 
-**Given** a conexao WebSocket perdida
-**When** o frontend detecta desconexao
+**Given** um trader autenticado na pagina de um agente
+**When** o agente possui `interaction_mode=action`
+**Then** a UI renderiza formulario guiado por `input_schema`
+**And** a execucao acontece via request/response quando `transport_mode=request_response`
+**And** o resultado e exibido como `markdown` ou `structured_json` conforme metadata
+
+**Given** um agente streaming com desconexao temporaria
+**When** o frontend detecta queda de conexao
 **Then** reconexao automatica com backoff e tentada
 **And** estado da UI reflete a desconexao temporaria
-**And** componentes: AgentChat, useWebSocket hook
+**And** componentes: AgentWorkspace, ConversationalAgentView, ActionAgentView, useAgentStream
+
+### Story 5.6: Observabilidade e Visualizacao de Audit Logs
+
+As a admin da plataforma,
+I want visualizar audit logs dos agentes em uma interface administrativa com filtros e paginacao,
+So that eu consiga monitorar execucoes, diagnosticar falhas e auditar o comportamento dos agentes sem depender do console Firebase.
+
+**Acceptance Criteria:**
+
+**Given** um admin autenticado
+**When** acessa endpoint de logs administrativos
+**Then** API `GET /api/v1/admin/audit-logs` retorna logs de `audit_logs` com wrapper `{data, meta}`
+**And** suporta filtros por `agent_id`, `user_id`, `request_id`, `action`, `date_from`, `date_to`
+**And** suporta paginacao
+
+**Given** um admin autenticado no frontend
+**When** acessa `/admin/audit-logs`
+**Then** lista de logs e exibida em tabela com filtros, loading, estado vazio e erro tratados
+
+**Given** payloads extensos ou sensiveis nos logs
+**When** admin visualiza detalhes
+**Then** dados sao apresentados de forma truncada ou sanitizada
+**And** nao ha exposicao de campos sensiveis proibidos
+
+### Story 5.7: Renderer Registry para Resultados Estruturados
+
+As a trader,
+I want visualizar resultados estruturados dos agentes de forma clara,
+So that eu entenda o output sem precisar interpretar JSON bruto.
+
+**Acceptance Criteria:**
+
+**Given** uma resposta com `resultMode=structured_json`
+**When** o frontend recebe `rendererKey` suportado
+**Then** o resultado e exibido com componente registrado especifico
+
+**Given** uma resposta com `rendererKey` desconhecido
+**When** o frontend nao encontra renderer especializado
+**Then** fallback `JsonFallbackCard` e exibido sem quebrar a experiencia
+
+**Given** multiplos agentes compartilham o mesmo tipo de output
+**When** usam o mesmo `rendererKey`
+**Then** a interface permanece consistente e reutilizavel
 
 ---
 

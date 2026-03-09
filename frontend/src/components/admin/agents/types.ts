@@ -2,6 +2,12 @@ export type AgentStatus = "active" | "inactive";
 
 export type AgentMarket = "B3" | "indice" | "cripto";
 
+export type InteractionMode = "conversation" | "action";
+
+export type TransportMode = "request_response" | "stream";
+
+export type ResultMode = "markdown" | "structured_json";
+
 export type AdminAgent = {
   id: string;
   name: string;
@@ -9,11 +15,17 @@ export type AdminAgent = {
   type: string;
   markets: AgentMarket[];
   status: AgentStatus;
-  engine_endpoint: string;
+  runtimeEndpoint: string;
+  interactionMode: InteractionMode;
+  transportMode: TransportMode;
+  resultMode: ResultMode;
+  rendererKey?: string | null;
+  supportsSession: boolean;
+  inputSchema?: Record<string, unknown> | null;
   config: Record<string, unknown>;
-  created_at?: string;
-  updated_at?: string;
-  created_by?: string;
+  createdAt?: string;
+  updatedAt?: string;
+  createdBy?: string;
 };
 
 export type AdminAgentPayload = {
@@ -22,6 +34,12 @@ export type AdminAgentPayload = {
   type: string;
   markets: AgentMarket[];
   status: AgentStatus;
-  engine_endpoint: string;
+  runtimeEndpoint: string;
+  interactionMode: InteractionMode;
+  transportMode: TransportMode;
+  resultMode: ResultMode;
+  rendererKey?: string | null;
+  supportsSession: boolean;
+  inputSchema?: Record<string, unknown> | null;
   config: Record<string, unknown>;
 };

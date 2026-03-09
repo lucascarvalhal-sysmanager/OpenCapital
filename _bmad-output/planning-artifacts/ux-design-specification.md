@@ -559,9 +559,10 @@ Coluna direita (~35%) — "SUA JORNADA":
 - CTA de ação principal
 - Badge de status (ATIVO/INATIVO)
 
-**Interação com agente (dois modos coexistentes, conforme definido no step 7):**
-- Modo proativo: seleção de ativo → análise automática em cards
-- Modo conversacional: pergunta em linguagem natural → resposta streaming
+**Interação com agente (modos suportados pelo produto):**
+- Modo `conversation`: pergunta em linguagem natural -> timeline de mensagens, com streaming opcional
+- Modo `action`: formulário guiado por schema -> resultado em markdown ou painel estruturado
+- Resultados `structured_json` usam renderer especializado; fallback controlado quando não houver renderer dedicado
 
 ### Dashboard de Performance vs CDI
 
@@ -856,12 +857,13 @@ Todos os componentes específicos do domínio (fintech + IA + gamificação) pre
 **Usage:** Navegação a partir do AgentCard no dashboard.
 **Anatomy:**
 - Header do agente: ícone, nome, descrição, status, acertividade acumulada
-- Área de modo proativo: seletor de ativo/mercado → cards de insight com análise
-- Área de modo conversacional: chat interface com input de texto e respostas streaming
-- Sidebar com histórico de interações recentes
+- Área principal dinâmica:
+  - `conversation`: chat interface com input livre, histórico e respostas streaming opcionais
+  - `action`: formulário guiado, CTA de execução e painel de resultado
+- Sidebar com histórico de interações recentes quando `supports_session=true`
 **States:** Idle, processando (indicador de progresso: pensando → analisando → pronto), resultado, erro
-**Variantes:** Layout adapta conforme modo ativo (proativo vs. conversacional)
-**Accessibility:** Chat com role="log", mensagens com aria-live="polite", input com label
+**Variantes:** Layout adapta conforme `interaction_mode` e `result_mode`
+**Accessibility:** Chat com role="log" quando conversacional, mensagens com aria-live="polite", formulário com labels e descrições associadas
 
 #### NarrativeSummary
 
@@ -988,7 +990,7 @@ Todos os componentes específicos do domínio (fintech + IA + gamificação) pre
 **Usage:** Página dedicada para role Admin.
 **Anatomy — subcomponentes:**
 
-**AgentCRUD:** Formulário para cadastro/edição de agentes (nome, descrição, tipo, capabilities, configurações, status)
+**AgentCRUD:** Formulário para cadastro/edição de agentes (nome, descrição, tipo, capabilities, configurações, status, runtime endpoint, interaction mode, transport mode, result mode, renderer key, supports session, input schema)
 
 **ContentCRUD:** Gestão de aulas ao vivo, gravações e biblioteca de materiais
 
@@ -1208,11 +1210,11 @@ Todos os componentes específicos do domínio (fintech + IA + gamificação) pre
 
 ### Real-time Patterns
 
-**WebSocket (páginas de agentes):**
-- Indicador visual de conexão ativa (dot verde no header do agente)
-- Reconnect automático com banner "Reconectando..." durante desconexão
-- Streaming de respostas: texto aparece progressivamente (typewriter effect)
-- Dados de mercado: atualização sem refresh, highlight breve em valores alterados
+**Streaming sob demanda (páginas de agentes conversacionais):**
+- Indicador visual de conexão/processamento apenas quando o agente usa stream
+- Reconnect automático com banner "Reconectando..." apenas durante desconexão de agentes streaming
+- Respostas streaming: texto aparece progressivamente (typewriter effect)
+- Agentes `action` priorizam resposta determinística sem conexão persistente
 
 **Polling (dashboard):**
 - Dados de performance: atualização a cada 60s (background, sem flash)
@@ -1231,7 +1233,7 @@ O ai-finance-app é primariamente desktop (operação, análise) mas deve funcio
 - Layout 2 colunas: conteúdo (~65%) + sidebar gamificação (~35%)
 - Header fixo com navegação completa
 - Cards de agentes em grid 2 colunas
-- AgentPage com áreas de modo proativo e conversacional lado a lado
+- AgentPage com workspace dinâmico conforme o modo do agente
 - Gráficos de performance com detalhamento completo
 - Painéis admin e operador com formulários multi-coluna
 
@@ -1246,7 +1248,7 @@ O ai-finance-app é primariamente desktop (operação, análise) mas deve funcio
 - Bottom navigation bar: Dashboard | Agentes | Educação | Jornada | Menu
 - Cards de agentes em 1 coluna (full-width)
 - Sidebar de gamificação como seção abaixo do conteúdo principal
-- AgentPage: modo conversacional como padrão (chat full-screen)
+- AgentPage: experiência principal definida por `interaction_mode`; conversacional full-screen quando aplicável
 - Sheets bottom-up para detalhes e ações contextuais
 - Gráficos simplificados (KPI numérico > gráfico detalhado)
 
@@ -1256,7 +1258,7 @@ O ai-finance-app é primariamente desktop (operação, análise) mas deve funcio
 |----------|---------|--------|
 | Dashboard | 2 colunas + sidebar | 1 coluna, sidebar embaixo |
 | Cards de agentes | Grid 2 colunas | Stack 1 coluna |
-| AgentPage | Proativo + conversacional lado a lado | Tabs ou conversacional como padrão |
+| AgentPage | Workspace por agente com painel dinâmico | Modo principal definido por `interaction_mode` |
 | Educação | Aula destaque + grade + biblioteca lateral | Stack vertical, biblioteca colapsável |
 | Leaderboard | Tabela completa com avatar e rank | Lista compacta, top 10 |
 | Formulário operador | 2 colunas | 1 coluna |

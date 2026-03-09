@@ -22,6 +22,7 @@ export default function AdminAgentsPage() {
 
   const [search, setSearch] = useState("");
   const [filterType, setFilterType] = useState("");
+  const [filterInteractionMode, setFilterInteractionMode] = useState("");
 
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingAgent, setEditingAgent] = useState<AdminAgent | null>(null);
@@ -78,7 +79,13 @@ export default function AdminAgentsPage() {
       type: agent.type,
       markets: agent.markets,
       status: nextStatus,
-      engine_endpoint: agent.engine_endpoint,
+      runtimeEndpoint: agent.runtimeEndpoint,
+      interactionMode: agent.interactionMode ?? "conversation",
+      transportMode: agent.transportMode ?? "request_response",
+      resultMode: agent.resultMode ?? "markdown",
+      rendererKey: agent.rendererKey ?? null,
+      supportsSession: agent.supportsSession ?? true,
+      inputSchema: agent.inputSchema ?? null,
       config: agent.config,
     });
   }
@@ -134,9 +141,11 @@ export default function AdminAgentsPage() {
           agents={agents}
           search={search}
           filterType={filterType}
+          filterInteractionMode={filterInteractionMode}
           isSaving={isSaving}
           onSearchChange={setSearch}
           onFilterTypeChange={setFilterType}
+          onFilterInteractionModeChange={setFilterInteractionMode}
           onEdit={(agent) => {
             setEditingAgent(agent);
             setIsFormOpen(true);
