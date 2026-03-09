@@ -141,7 +141,10 @@ class AdminAgentRegistryService:
 
         tagline = self._normalize_text(payload.get("tagline"))
         if not tagline:
-            raise AppException(code="VALIDATION_ERROR", detail="Tagline e obrigatoria", status_code=422, field="tagline")
+            raise AppException(
+                code="VALIDATION_ERROR", detail="Tagline e obrigatoria",
+                status_code=422, field="tagline",
+            )
 
         description = self._normalize_text(payload.get("description"))
         if not description:
@@ -196,7 +199,10 @@ class AdminAgentRegistryService:
 
         tagline = self._normalize_text(payload.get("tagline", current.get("tagline")))
         if not tagline:
-            raise AppException(code="VALIDATION_ERROR", detail="Tagline e obrigatoria", status_code=422, field="tagline")
+            raise AppException(
+                code="VALIDATION_ERROR", detail="Tagline e obrigatoria",
+                status_code=422, field="tagline",
+            )
 
         description = self._normalize_text(payload.get("description", current.get("description")))
         if not description:
