@@ -8,6 +8,12 @@ function JsonFallback({ data }: { data: unknown }) {
   );
 }
 
+function looksLikeTradeData(data: unknown): boolean {
+  if (!data || typeof data !== "object") return false;
+  const d = data as Record<string, unknown>;
+  return "decision" in d && "probability" in d && "thesis" in d;
+}
+
 export function StructuredResult({
   kind,
   data,
@@ -21,7 +27,7 @@ export function StructuredResult({
     return <JsonFallback data={data} />;
   }
 
-  if (rendererKey === "trade_card") {
+  if (rendererKey === "trade_card" || looksLikeTradeData(data)) {
     return <TradeCard data={data as Record<string, unknown>} />;
   }
 

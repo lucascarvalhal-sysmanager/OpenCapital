@@ -202,14 +202,41 @@ export default function AgentDetailRoute() {
             // For agent events, filter out thought parts before passing through
             const filteredParts = parts.filter((p) => p.thought !== true);
             if (filteredParts.length === 0 && textParts.length === 0) continue;
-            const cleanEvent = {
-              ...evt,
-              content: { ...content, parts: filteredParts.length > 0 ? filteredParts : parts },
-            };
-            events.push({
-              type: "agent_response",
-              payload: { result: { events: [cleanEvent] } },
-            });
+
+            // Try to detect structured JSON in the assistant's text.
+            // This mirrors the backend's _normalize_adk_events which parses JSON
+            // and wraps it in the canonical envelope {kind, data, renderer_key}.
+            const fullText = textParts.join("\n\n");
+            let parsedJson: unknown = null;
+            if (fullText) {
+              try {
+                parsedJson = JSON.parse(fullText);
+              } catch {
+                // Not JSON — render as markdown
+              }
+            }
+
+            if (parsedJson && typeof parsedJson === "object") {
+              events.push({
+                type: "agent_response",
+                payload: {
+                  result: {
+                    kind: "structured_json",
+                    data: parsedJson,
+                    ...(agent?.rendererKey ? { renderer_key: agent.rendererKey } : {}),
+                  },
+                },
+              });
+            } else {
+              const cleanEvent = {
+                ...evt,
+                content: { ...content, parts: filteredParts.length > 0 ? filteredParts : parts },
+              };
+              events.push({
+                type: "agent_response",
+                payload: { result: { events: [cleanEvent] } },
+              });
+            }
           }
         }
       }

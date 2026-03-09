@@ -6,7 +6,7 @@ import { ArrowDownCircle, ArrowUpCircle, MinusCircle, TrendingUp } from "lucide-
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
-type TradeDecision = "compra" | "venda" | "neutro";
+type TradeDecision = "compra" | "venda" | "neutro" | "ficar_de_fora";
 
 type TradeData = {
   decision: TradeDecision;
@@ -15,13 +15,15 @@ type TradeData = {
   symbol?: string;
 };
 
-const DECISION_CONFIG: Record<TradeDecision, {
+type DecisionConfig = {
   label: string;
   color: string;
   bgColor: string;
   borderColor: string;
   Icon: typeof ArrowUpCircle;
-}> = {
+};
+
+const DECISION_CONFIG: Record<TradeDecision, DecisionConfig> = {
   compra: {
     label: "Compra",
     color: "text-profit",
@@ -43,6 +45,13 @@ const DECISION_CONFIG: Record<TradeDecision, {
     borderColor: "border-caution/30",
     Icon: MinusCircle,
   },
+  ficar_de_fora: {
+    label: "Ficar de Fora",
+    color: "text-muted-foreground",
+    bgColor: "bg-muted/50",
+    borderColor: "border-muted-foreground/30",
+    Icon: MinusCircle,
+  },
 };
 
 function ConfidenceBar({ value, color }: { value: number; color: string }) {
@@ -51,7 +60,7 @@ function ConfidenceBar({ value, color }: { value: number; color: string }) {
     <div className="flex items-center gap-2">
       <div className="h-1.5 flex-1 rounded-full bg-muted">
         <div
-          className={`h-full rounded-full transition-all ${color === "text-profit" ? "bg-profit" : color === "text-loss" ? "bg-loss" : "bg-caution"}`}
+          className={`h-full rounded-full transition-all ${color === "text-profit" ? "bg-profit" : color === "text-loss" ? "bg-loss" : color === "text-muted-foreground" ? "bg-muted-foreground" : "bg-caution"}`}
           style={{ width: `${clamped}%` }}
         />
       </div>

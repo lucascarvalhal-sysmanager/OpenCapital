@@ -99,6 +99,8 @@ class AgentRegistryService:
     def _map_agent_detail(self, doc_id: str, raw: dict[str, Any]) -> dict[str, Any]:
         base = self._map_agent_card(doc_id, raw)
         base["config"] = self._scrub_sensitive_config(raw.get("config") or {})
+        base["resultMode"] = raw.get("result_mode", "markdown")
+        base["rendererKey"] = raw.get("renderer_key") or None
         return base
 
     def list_agents(self, *, market: str | None = None, agent_type: str | None = None) -> dict[str, Any]:

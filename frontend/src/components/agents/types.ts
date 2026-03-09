@@ -11,6 +11,8 @@ export type AgentSummary = {
 
 export type AgentDetail = AgentSummary & {
   config: Record<string, unknown>;
+  resultMode?: string;
+  rendererKey?: string | null;
 };
 
 export type AgentFiltersValue = {
