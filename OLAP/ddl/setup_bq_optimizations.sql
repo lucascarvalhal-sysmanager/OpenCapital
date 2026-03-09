@@ -27,6 +27,24 @@ GROUP BY symbol, market_date, price_level;
 -- Views lógicas não custam armazenamento extra e encapsulam a complexidade do SQL.
 CREATE OR REPLACE VIEW `seu-projeto.seu_dataset.vw_candles_with_patterns`
 AS
+WITH base AS (
+    SELECT 
+        ts,
+        symbol,
+        open_price,
+        high,
+        low,
+        close_price,
+        volume_financial,
+        LAG(open_price, 1) OVER(PARTITION BY symbol ORDER BY ts) as prev_open,
+        LAG(high, 1) OVER(PARTITION BY symbol ORDER BY ts) as prev_high,
+        LAG(low, 1) OVER(PARTITION BY symbol ORDER BY ts) as prev_low,
+        LAG(close_price, 1) OVER(PARTITION BY symbol ORDER BY ts) as prev_close,
+        LAG(open_price, 2) OVER(PARTITION BY symbol ORDER BY ts) as prev2_open,
+        LAG(close_price, 2) OVER(PARTITION BY symbol ORDER BY ts) as prev2_close,
+        LEAD(close_price) OVER(PARTITION BY symbol ORDER BY ts) as next_close_price
+    FROM `seu-projeto.seu_dataset.market_candles_1m`
+)
 SELECT 
     ts,
     symbol,
@@ -35,7 +53,13 @@ SELECT
     low,
     close_price,
     volume_financial,
-    LEAD(close_price) OVER(PARTITION BY symbol ORDER BY ts) as next_close_price,
+    prev_open,
+    prev_high,
+    prev_low,
+    prev_close,
+    prev2_open,
+    prev2_close,
+    next_close_price,
     
     -- Lógica do Martelo (Hammer)
     CASE WHEN 
@@ -64,5 +88,78 @@ SELECT
         AND close_price < LAG(open_price) OVER(PARTITION BY symbol ORDER BY ts)
         AND open_price > LAG(close_price) OVER(PARTITION BY symbol ORDER BY ts)
     THEN TRUE ELSE FALSE END as is_engulfing_bearish
+    ,
 
-FROM `seu-projeto.seu_dataset.market_candles_1m`;
+    -- Martelo Invertido
+    CASE WHEN
+        high > GREATEST(open_price, close_price)
+        AND (high - GREATEST(open_price, close_price)) >= 2 * ABS(close_price - open_price)
+        AND (LEAST(open_price, close_price) - low) <= ABS(close_price - open_price) * 0.35
+    THEN TRUE ELSE FALSE END as is_inverted_hammer,
+
+    -- Harami de Alta
+    CASE WHEN
+        prev_close < prev_open
+        AND close_price > open_price
+        AND open_price >= prev_close
+        AND close_price <= prev_open
+    THEN TRUE ELSE FALSE END as is_harami_bullish,
+
+    -- Harami de Baixa
+    CASE WHEN
+        prev_close > prev_open
+        AND close_price < open_price
+        AND open_price <= prev_close
+        AND close_price >= prev_open
+    THEN TRUE ELSE FALSE END as is_harami_bearish,
+
+    -- Piercing Line
+    CASE WHEN
+        prev_close < prev_open
+        AND close_price > open_price
+        AND open_price < prev_low
+        AND close_price > (prev_open + prev_close) / 2
+        AND close_price < prev_open
+    THEN TRUE ELSE FALSE END as is_piercing_line,
+
+    -- Dark Cloud Cover
+    CASE WHEN
+        prev_close > prev_open
+        AND close_price < open_price
+        AND open_price > prev_high
+        AND close_price < (prev_open + prev_close) / 2
+        AND close_price > prev_open
+    THEN TRUE ELSE FALSE END as is_dark_cloud_cover,
+
+    -- Morning Star
+    CASE WHEN
+        prev2_close < prev2_open
+        AND ABS(prev_close - prev_open) <= ABS(prev2_close - prev2_open) * 0.4
+        AND close_price > open_price
+        AND close_price >= (prev2_open + prev2_close) / 2
+        AND prev_close <= prev2_close
+    THEN TRUE ELSE FALSE END as is_morning_star,
+
+    -- Evening Star
+    CASE WHEN
+        prev2_close > prev2_open
+        AND ABS(prev_close - prev_open) <= ABS(prev2_close - prev2_open) * 0.4
+        AND close_price < open_price
+        AND close_price <= (prev2_open + prev2_close) / 2
+        AND prev_close >= prev2_close
+    THEN TRUE ELSE FALSE END as is_evening_star,
+
+    -- Dragonfly Doji
+    CASE WHEN
+        ABS(close_price - open_price) <= GREATEST(high - low, 0.0001) * 0.1
+        AND (LEAST(open_price, close_price) - low) >= GREATEST(high - low, 0.0001) * 0.6
+        AND (high - GREATEST(open_price, close_price)) <= GREATEST(high - low, 0.0001) * 0.15
+    THEN TRUE ELSE FALSE END as is_doji_dragonfly,
+
+    -- Gravestone Doji
+    CASE WHEN
+        ABS(close_price - open_price) <= GREATEST(high - low, 0.0001) * 0.1
+        AND (high - GREATEST(open_price, close_price)) >= GREATEST(high - low, 0.0001) * 0.6
+        AND (LEAST(open_price, close_price) - low) <= GREATEST(high - low, 0.0001) * 0.15
+    THEN TRUE ELSE FALSE END as is_doji_gravestone
+FROM base;

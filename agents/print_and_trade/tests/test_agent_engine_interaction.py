@@ -17,7 +17,7 @@ BASE_URL = os.getenv(
 APP_NAME = os.getenv("ADK_APP_NAME", "print_and_trade")
 USER_ID = os.getenv("ADK_TEST_USER_ID", "test-user")
 ID_TOKEN = os.getenv("CLOUD_RUN_ID_TOKEN", "")
-DEFAULT_IMAGE_PATH = Path(__file__).resolve().parents[2] / "docs" / "trades" / "foto-pc-6.jpeg"
+DEFAULT_IMAGE_PATH = Path(__file__).resolve().parents[3] / "docs" / "trades" / "foto-pc-6.jpeg"
 
 
 def _is_auth_error(exc: Exception) -> bool:

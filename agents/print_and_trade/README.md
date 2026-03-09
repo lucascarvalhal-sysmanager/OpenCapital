@@ -9,7 +9,7 @@ Em operações de curtíssimo prazo, analisar apenas a imagem de um candle é ar
 1. **Visão Computacional (LLM):** O modelo `gemini-2.5-pro` analisa a imagem enviada pelo usuário, identificando o ativo, o *timeframe* e o padrão visual (ex: um martelo se formando).
 2. **Contexto Quantitativo (Tools):** O agente não chuta. Ele aciona ferramentas no backend (Python) para buscar o estado exato dos indicadores matemáticos naquele segundo.
 3. **Validação Estatística (BigQuery):** O agente consulta o banco de dados histórico para saber: *"Quantas vezes esse padrão funcionou neste ativo, com este volume, nos últimos X dias?"*
-4. **Veredito:** O cruzamento do visual com a estatística gera a recomendação final de Compra (Call) ou Venda (Put).
+4. **Veredito:** O cruzamento do visual com a estatística gera sempre uma recomendação final de Compra (Call) ou Venda (Put). Quando os sinais estiverem mistos, o agente ainda precisa escolher um lado e explicitar a confiança mais baixa.
 
 ---
 
@@ -25,15 +25,40 @@ Retorna o "Raio-X" exato do mercado no minuto atual.
 
 ### 2. `get_key_levels(symbol: str)`
 Identifica as trincheiras invisíveis do mercado (Suporte e Resistência).
-* **O que faz:** Constrói um *Volume Profile* simplificado. Ele agrupa os fechamentos de preço dos últimos 15 dias e soma o volume financeiro transacionado em cada nível.
+* **Fonte principal:** `pc-open-capital-dev.sbx.mv_daily_volume_profile`
+* **O que faz:** Usa a materialized view de volume profile dos últimos 15 dias para consolidar o volume negociado por nível de preço e cruza isso com o último preço do ativo.
 * **Retorno:** As 3 zonas de suporte e 3 zonas de resistência mais fortes e mais próximas do preço atual.
 * **Por que existe:** Um "Engolfo de Alta" no meio do nada não significa muito. O mesmo padrão em cima de um suporte com altíssimo volume histórico é uma forte indicação de compra.
 
 ### 3. `get_pattern_winrate(symbol: str, pattern_name: str)`
 A "bola de cristal" baseada em probabilidade real.
-* **O que faz:** Analisa os últimos 60 dias de dados minuto-a-minuto do ativo, busca todas as vezes que o padrão solicitado (ex: *hammer*, *engulfing_bullish*) ocorreu e verifica o que aconteceu no candle seguinte.
-* **Retorno:** A taxa de vitória (*Win Rate*), total de ocorrências e uma recomendação (`strong_buy`, `strong_sell`, `neutral`).
+* **Fonte principal:** `pc-open-capital-dev.sbx.vw_candles_with_patterns`
+* **O que faz:** Consulta a view lógica de candles com padrões pré-calculados, filtra as ocorrências do padrão solicitado nos últimos 60 dias e verifica o que aconteceu no candle seguinte.
+* **Padrões suportados:** `hammer`, `inverted_hammer`, `engulfing_bullish`, `engulfing_bearish`, `harami_bullish`, `harami_bearish`, `piercing_line`, `dark_cloud_cover`, `morning_star`, `evening_star`, `doji_dragonfly`, `doji_gravestone`, `shooting_star` (com aliases em PT/EN).
+* **Retorno:** A taxa de vitória (*Win Rate*), total de ocorrências, quantidade de acertos históricos, direção esperada do padrão, `probability_of_success`, `confidence_score`, `statistical_confidence` e uma recomendação sempre direcional (`buy` ou `sell`).
 * **Por que existe:** Para que o agente valide sua tese visual contra o comportamento real daquele ativo específico. Um padrão pode funcionar 70% das vezes no EUR/USD e apenas 45% no Bitcoin.
+
+### 4. `score_visual_trade_setup(...)`
+Fallback visual para prints sem ativo, timeframe ou contexto textual confiável.
+* **O que faz:** Recebe do agente uma leitura estruturada do gráfico e transforma isso em pontuação de compra e venda.
+* **Entradas esperadas:** tendência visual, padrão identificado, contexto do preço, força do candle, sequência recente, último candle e qualidade da imagem.
+* **Retorno:** `buy`, `sell` ou `stay_out`, com percentual de confiança, placar comprador/vendedor e justificativa curta.
+* **Por que existe:** Em alguns prints só existe price action. Nesses casos, a tool impõe uma disciplina objetiva para o agente não decidir de forma solta.
+
+## Regra de Decisão
+
+A saída final do agente deve ser uma destas:
+
+* **COMPRAR / Call**
+* **VENDER / Put**
+* **FICAR DE FORA**
+
+Quando houver conflito entre leitura visual e dados quantitativos, o agente deve:
+
+1. Priorizar a direção com maior probabilidade histórica.
+2. Usar RSI, MACD, médias e suporte/resistência para desempatar.
+3. Usar `score_visual_trade_setup(...)` quando não houver ativo/timeframe legível ou quando o print só permitir leitura gráfica.
+4. Responder `FICAR DE FORA` apenas quando a confiança final ficar abaixo de 65%.
 
 ---
 
@@ -99,8 +124,8 @@ DEPLOY_FLAGS='--allow-unauthenticated' \
 
 Os testes remotos do `print_and_trade` estão em:
 
-- `print_and_trade/test_agent_engine_interaction.py`
-- `print_and_trade/test_agent.py` (entrypoint curto)
+- `print_and_trade/tests/test_agent_engine_interaction.py`
+- `print_and_trade/tests/test_agent.py` (entrypoint curto)
 
 O teste executa o fluxo:
 
@@ -113,13 +138,13 @@ O teste executa o fluxo:
 Na pasta `ia-finance-app/agents`:
 
 ```bash
-uv run python -m pytest -q print_and_trade/test_agent.py -s
+uv run python -m pytest -q print_and_trade/tests/test_agent.py -s
 ```
 
 Ou direto no arquivo principal:
 
 ```bash
-uv run python -m pytest -q print_and_trade/test_agent_engine_interaction.py -s
+uv run python -m pytest -q print_and_trade/tests/test_agent_engine_interaction.py -s
 ```
 
 ### Configurações usadas no teste
