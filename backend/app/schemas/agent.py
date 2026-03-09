@@ -58,3 +58,8 @@ class AgentSessionPayload(BaseModel):
 class AgentSessionTitlePayload(BaseModel):
     user_message: str = Field(min_length=1, max_length=500)
     agent_response: str = Field(min_length=1, max_length=500)
+
+
+class AgentFlowRunPayload(BaseModel):
+    input: str = Field(default="ping", min_length=1)
+    image_base64: str | None = None
