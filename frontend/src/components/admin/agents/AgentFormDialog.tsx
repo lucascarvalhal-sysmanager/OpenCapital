@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { AVAILABLE_COLORS, AVAILABLE_ICONS, resolveIcon } from "@/lib/agent-icons";
 
 import type { AdminAgent } from "./types";
 
@@ -12,6 +13,8 @@ type AgentFormData = {
   description: string;
   features: string;
   ctaText: string;
+  icon: string;
+  color: string;
   status: "active" | "inactive";
   runtimeEndpoint: string;
 };
@@ -32,6 +35,8 @@ const EMPTY_FORM: AgentFormData = {
   description: "",
   features: "",
   ctaText: "Iniciar conversa",
+  icon: "bot",
+  color: "primary",
   status: "active",
   runtimeEndpoint: "",
 };
@@ -57,6 +62,8 @@ export function AgentFormDialog({
         description: initialAgent.description,
         features: initialAgent.features.join(", "),
         ctaText: initialAgent.ctaText,
+        icon: initialAgent.icon || "bot",
+        color: initialAgent.color || "primary",
         status: initialAgent.status,
         runtimeEndpoint: initialAgent.runtimeEndpoint,
       });
@@ -183,6 +190,49 @@ export function AgentFormDialog({
               value={form.ctaText}
               onChange={(e) => updateField("ctaText", e.target.value)}
             />
+          </label>
+
+          <label className="flex flex-col gap-1 text-data">
+            Icone
+            <div className="flex items-center gap-3">
+              <select
+                className="h-9 flex-1 rounded-md border border-input bg-background px-3 text-data"
+                value={form.icon}
+                onChange={(e) => updateField("icon", e.target.value)}
+              >
+                {AVAILABLE_ICONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+              <div className="flex size-9 items-center justify-center rounded-lg bg-muted">
+                {(() => {
+                  const IconPreview = resolveIcon(form.icon);
+                  return <IconPreview className="size-5 text-primary" />;
+                })()}
+              </div>
+            </div>
+          </label>
+
+          <label className="flex flex-col gap-1 text-data">
+            Cor
+            <div className="flex items-center gap-3">
+              <select
+                className="h-9 flex-1 rounded-md border border-input bg-background px-3 text-data"
+                value={form.color}
+                onChange={(e) => updateField("color", e.target.value)}
+              >
+                {AVAILABLE_COLORS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+              <div
+                className={`size-9 rounded-lg ${AVAILABLE_COLORS.find((c) => c.value === form.color)?.preview ?? "bg-primary"}`}
+              />
+            </div>
           </label>
 
           <label className="flex flex-col gap-1 text-data">

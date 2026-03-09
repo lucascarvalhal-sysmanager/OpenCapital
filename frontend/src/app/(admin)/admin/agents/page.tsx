@@ -21,6 +21,8 @@ type AgentFormData = {
   description: string;
   features: string;
   ctaText: string;
+  icon: string;
+  color: string;
   status: "active" | "inactive";
   runtimeEndpoint: string;
 };
@@ -69,6 +71,8 @@ export default function AdminAgentsPage() {
       description: formData.description.trim(),
       features,
       ctaText: formData.ctaText.trim() || "Iniciar conversa",
+      icon: formData.icon || "bot",
+      color: formData.color || "primary",
       status: formData.status,
       runtimeEndpoint: formData.runtimeEndpoint.trim(),
     };

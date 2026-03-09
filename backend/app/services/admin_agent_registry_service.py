@@ -83,6 +83,8 @@ class AdminAgentRegistryService:
             "description": raw.get("description", ""),
             "features": raw.get("features") if isinstance(raw.get("features"), list) else [],
             "ctaText": raw.get("cta_text", "Iniciar conversa"),
+            "icon": raw.get("icon", "bot"),
+            "color": raw.get("color", "primary"),
             "status": raw.get("status", "active"),
             "runtimeEndpoint": endpoint,
             "available": bool(endpoint and endpoint.strip()),
@@ -149,6 +151,8 @@ class AdminAgentRegistryService:
 
         features = payload.get("features") if isinstance(payload.get("features"), list) else []
         cta_text = self._normalize_text(payload.get("cta_text")) or "Iniciar conversa"
+        icon = self._normalize_text(payload.get("icon")) or "bot"
+        color = self._normalize_text(payload.get("color")) or "primary"
         status = self._normalize_text(payload.get("status")).lower()
         if status not in ("active", "inactive"):
             status = "active"
@@ -164,6 +168,8 @@ class AdminAgentRegistryService:
             "description": description,
             "features": features,
             "cta_text": cta_text,
+            "icon": icon,
+            "color": color,
             "status": status,
             "runtime_endpoint": runtime_endpoint,
             "created_at": now_iso,
@@ -202,6 +208,8 @@ class AdminAgentRegistryService:
         if not isinstance(features, list):
             features = []
         cta_text = self._normalize_text(payload.get("cta_text", current.get("cta_text"))) or "Iniciar conversa"
+        icon = self._normalize_text(payload.get("icon", current.get("icon"))) or "bot"
+        color = self._normalize_text(payload.get("color", current.get("color"))) or "primary"
         status = self._normalize_text(payload.get("status", current.get("status"))).lower()
         if status not in ("active", "inactive"):
             status = "active"
@@ -218,6 +226,8 @@ class AdminAgentRegistryService:
             "description": description,
             "features": features,
             "cta_text": cta_text,
+            "icon": icon,
+            "color": color,
             "status": status,
             "runtime_endpoint": runtime_endpoint,
             "updated_at": now_iso,

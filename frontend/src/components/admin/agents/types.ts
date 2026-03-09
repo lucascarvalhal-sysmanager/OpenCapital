@@ -6,6 +6,8 @@ export type AdminAgent = {
   description: string;
   features: string[];
   ctaText: string;
+  icon: string;
+  color: string;
   status: "active" | "inactive";
   runtimeEndpoint: string;
   available: boolean;

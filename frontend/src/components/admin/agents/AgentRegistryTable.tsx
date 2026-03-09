@@ -1,6 +1,7 @@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { resolveColorClasses, resolveIcon } from "@/lib/agent-icons";
 
 import { AgentDeleteDialog } from "./AgentDeleteDialog";
 import type { AdminAgent } from "./types";
@@ -28,11 +29,19 @@ export function AgentRegistryTable({
           <p className="text-data text-muted-foreground">Nenhum agente cadastrado.</p>
         ) : null}
 
-        {agents.map((agent) => (
+        {agents.map((agent) => {
+          const Icon = resolveIcon(agent.icon);
+          const colors = resolveColorClasses(agent.color);
+          return (
           <div key={agent.id} className="rounded-md border p-3">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="min-w-0 flex-1">
-                <p className="text-data font-medium">{agent.name}</p>
+                <div className="flex items-center gap-2">
+                  <div className={`flex size-7 shrink-0 items-center justify-center rounded-lg ${colors.bg}`}>
+                    <Icon className={`size-4 ${colors.text}`} />
+                  </div>
+                  <p className={`text-data font-medium ${colors.text}`}>{agent.name}</p>
+                </div>
                 <p className="mt-0.5 text-caption text-muted-foreground">{agent.tagline}</p>
                 <div className="mt-2 flex flex-wrap gap-2">
                   <Badge variant={agent.status === "active" ? "default" : "secondary"}>
@@ -57,7 +66,8 @@ export function AgentRegistryTable({
               </div>
             </div>
           </div>
-        ))}
+          );
+        })}
       </CardContent>
     </Card>
   );

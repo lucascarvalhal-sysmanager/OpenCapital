@@ -15,6 +15,8 @@ class AdminAgentPayload(BaseModel):
     description: str = Field(min_length=1)
     features: list[str] = Field(default_factory=list)
     cta_text: str = Field(default="Iniciar conversa")
+    icon: str = Field(default="bot")
+    color: str = Field(default="primary")
     status: Literal["active", "inactive"] = "active"
     runtime_endpoint: str = Field(default="")
 

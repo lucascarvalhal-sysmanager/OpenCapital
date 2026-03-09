@@ -11,6 +11,8 @@ const sampleAgent = {
   description: "Agente para analise automatica de noticias financeiras",
   features: ["Sentimento"],
   ctaText: "Iniciar conversa",
+  icon: "newspaper",
+  color: "info",
   status: "active" as const,
   runtimeEndpoint: "https://news.run.app",
   available: true,

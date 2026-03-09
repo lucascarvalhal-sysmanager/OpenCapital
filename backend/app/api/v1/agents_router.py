@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Request
 
 from app.api.deps import require_role
 from app.core.response import success_response
@@ -18,21 +18,19 @@ def get_agent_registry_service() -> AgentRegistryService:
 @router.get("")
 def list_agents(
     request: Request,
-    market: str | None = Query(default=None),
-    type: str | None = Query(default=None),
     _: UserContext = TRADER_USER_DEP,
 ):
     request_id = getattr(request.state, "request_id", None)
-    data = get_agent_registry_service().list_agents(market=market, agent_type=type)
+    data = get_agent_registry_service().list_agents()
     return success_response(data, request_id=request_id)
 
 
-@router.get("/{agent_id}")
-def get_agent(
-    agent_id: str,
+@router.get("/{slug}")
+def get_agent_by_slug(
+    slug: str,
     request: Request,
     _: UserContext = TRADER_USER_DEP,
 ):
     request_id = getattr(request.state, "request_id", None)
-    data = get_agent_registry_service().get_agent(agent_id=agent_id)
+    data = get_agent_registry_service().get_agent_by_slug(slug=slug)
     return success_response(data, request_id=request_id)

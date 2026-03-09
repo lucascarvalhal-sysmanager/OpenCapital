@@ -33,6 +33,8 @@ describe("AgentFormDialog", () => {
           description: "Agente para analise automatica",
           features: ["Sentimento", "Resumo"],
           ctaText: "Iniciar conversa",
+          icon: "newspaper",
+          color: "info",
           status: "active",
           runtimeEndpoint: "https://news.run.app",
           available: true,
