@@ -24,9 +24,9 @@ FR5: Assessment inicial classifica nivel (iniciante/intermediario/avancado)
 FR6: Ambiente configurado automaticamente baseado no assessment
 
 **Registry e Infraestrutura de Agentes de IA:**
-FR7: Plataforma exibe registry de agentes de IA cadastrados, com status, descricao, tipo e mercados suportados
-FR8: Admin cadastra, edita, ativa/desativa e remove informacoes de agentes no registry, incluindo metadata de runtime
-FR9: Infraestrutura de execucao de agentes pronta (timeout, retry, circuit breaker, logs, contrato canonico)
+FR7: Plataforma exibe catalogo de agentes suportados pelo produto, com status, descricao e acesso a paginas dedicadas
+FR8: Admin cadastra e atualiza chave/valor dos endpoints dos agentes suportados
+FR9: Backend orquestra fluxos especificos por agente usando o endpoint configurado no cadastro chave/valor
 FR10: Logs de todas as recomendacoes com timestamp, input data, decisao, justificativa e resultado
 FR11: Feedback do trader sobre qualidade das recomendacoes (infraestrutura pronta)
 
@@ -35,7 +35,7 @@ FR20: Dashboard com comparativo de carteira vs CDI
 FR21: Taxa de acertividade das recomendacoes dos agentes (dados disponiveis quando agentes operarem)
 FR22: Historico de operacoes e resultados
 FR23: Evolucao de nivel/rank do trader com barra de progressao e XP
-FR24: Dados em tempo real ou request/response nas paginas de interacao com agentes, conforme metadata do agente
+FR24: Paginas especificas por agente exibem feedback em tempo real quando o fluxo exigir
 
 **Educacao Integrada:**
 FR25: Trader acessa aulas ao vivo via Zoom (link/embed) durante horario programado
@@ -137,16 +137,16 @@ NFR24: Desktop experiencia primaria, tablet funcional, mobile desejavel
 | FR4 | Epic 1 | Aceite termos obrigatorio |
 | FR5 | Epic 1 | Assessment de nivel |
 | FR6 | Epic 1 | Ambiente baseado no assessment |
-| FR7 | Epic 5 | Registry de agentes |
-| FR8 | Epic 5 | Admin CRUD agentes + metadata de runtime |
-| FR9 | Epic 5 | Runtime de agentes |
+| FR7 | Epic 5 | Catalogo de agentes suportados |
+| FR8 | Epic 5 | Admin chave/valor de endpoints |
+| FR9 | Epic 5 | Flows de agentes no backend |
 | FR10 | Epic 5 | Audit logs recomendacoes |
 | FR11 | Epic 5 | Feedback trader |
 | FR20 | Epic 2 | Dashboard vs CDI |
 | FR21 | Epic 2 | Acertividade agentes |
 | FR22 | Epic 2 | Historico operacoes |
 | FR23 | Epic 4 | Evolucao rank/XP |
-| FR24 | Epic 5 | Streaming ou request/response agentes |
+| FR24 | Epic 5 | Feedback por pagina especifica de agente |
 | FR25 | Epic 3 | Aulas ao vivo Zoom |
 | FR26 | Epic 3 | Videos Panda Video |
 | FR27 | Epic 3 | Grade da semana |
@@ -198,8 +198,8 @@ Traders podem assistir aulas ao vivo via Zoom, videos gravados via Panda Video, 
 Traders acumulam XP, progridem em ranks, mantem streaks, completam missoes diarias e desafios semanais, e competem no leaderboard semanal.
 **FRs cobertos:** FR23, FR32, FR33, FR34, FR35, FR36, FR37, FR38
 
-### Epic 5: Registry de Agentes, Runtime Abstraction & Experiencias de Interacao
-Traders exploram o ecossistema de agentes de IA e interagem com agentes conversacionais ou action. Admins cadastram agentes com metadata de runtime no registry. Backend normaliza a execucao via runtimes externos. Auditoria, feedback e observabilidade permanecem consistentes.
+### Epic 5: Paginas de Agentes & Orquestracao de Flows
+Traders acessam paginas dedicadas por agente. Admins configuram apenas chave/valor dos endpoints dos agentes suportados. Backend executa flows especificos por agente, usando o endpoint configurado como uma etapa do processo. Auditoria, feedback e observabilidade permanecem consistentes.
 **FRs cobertos:** FR7, FR8, FR9, FR10, FR11, FR24
 
 ### Epic 6: Input de Dados Operacionais
@@ -657,130 +657,116 @@ So that eu acompanhe meu progresso em qualquer pagina da plataforma.
 
 ---
 
-## Epic 5: Registry de Agentes, Runtime Abstraction & Experiencias de Interacao
+## Epic 5: Paginas de Agentes & Orquestracao de Flows
 
-Traders exploram o ecossistema de agentes de IA e interagem com agentes conversacionais ou action. Admins cadastram agentes com metadata de runtime no registry. Backend normaliza a execucao via runtimes externos. Auditoria, feedback e observabilidade permanecem consistentes.
+Traders acessam paginas dedicadas por agente. Admins configuram apenas chave/valor dos endpoints dos agentes suportados. Backend executa flows especificos por agente, usando o endpoint configurado como uma etapa do processo. Auditoria, feedback e observabilidade permanecem consistentes.
 
-### Story 5.1: Registry de Agentes - Workspace Trader
+### Story 5.1: Catalogo de Agentes Suportados e Navegacao
 
 As a trader,
-I want explorar o ecossistema de agentes e abrir um workspace do agente selecionado,
-So that eu interaja com cada agente no formato adequado.
+I want visualizar os agentes suportados pelo produto e navegar para suas paginas dedicadas,
+So that eu acesse diretamente o fluxo correto de cada agente.
 
 **Acceptance Criteria:**
 
 **Given** um trader autenticado
 **When** o trader acessa `/agents`
-**Then** lista de agentes e exibida com: nome, descricao, tipo, mercados suportados, status (ativo/inativo) e identidade visual
-**And** agentes inativos sao visualmente diferenciados
-**And** dados carregados da colecao `agent_configs` via API REST
+**Then** catalogo de agentes suportados e exibido com nome, descricao, icone e status de disponibilidade
+**And** apenas agentes implementados no codigo aparecem na listagem
+**And** cada card direciona para sua rota dedicada em `/agents/{slug}`
 
-**Given** um trader selecionando um agente
-**When** o workspace do agente e carregado
-**Then** a experiencia principal respeita `interaction_mode`
-**And** agentes `conversation` carregam historico do usuario, se houver, ou criam nova sessao sob demanda
-**And** agentes `action` exibem formulario e painel de resultado sem exigir sessao
-**And** componentes: AgentCard, AgentWorkspace, ConversationalAgentView, ActionAgentView
+**Given** um agente sem endpoint configurado
+**When** o trader visualiza o catalogo
+**Then** o agente aparece como indisponivel
+**And** a UI orienta que o modulo depende de configuracao administrativa
 
-### Story 5.2: Admin CRUD Registry de Agentes com Metadata de Runtime
+### Story 5.2: Admin Chave/Valor de Endpoints dos Agentes
 
 As a admin,
-I want cadastrar, editar, ativar/desativar e remover agentes de IA no registry com metadata de runtime,
-So that eu gerencie corretamente a experiencia entregue aos traders.
+I want cadastrar e atualizar pares chave/valor dos endpoints dos agentes suportados,
+So that a plataforma resolva corretamente qual runtime externo usar em cada fluxo.
 
 **Acceptance Criteria:**
 
 **Given** um admin autenticado em `/admin/agents`
-**When** o admin cadastra um novo agente
-**Then** formulario aceita: nome, descricao, tipo, mercados[], status, runtimeEndpoint, interactionMode, transportMode, resultMode, rendererKey, supportsSession, inputSchema e config{}
-**And** documento e criado na colecao `agent_configs/{agentId}`
-**And** campos createdAt, updatedAt e createdBy sao preenchidos automaticamente
+**When** o admin cadastra ou edita um valor
+**Then** formulario aceita apenas `key` e `value`
+**And** chaves seguem padrao conhecido do produto (ex: `AGENT_IMAGE_ANALYSIS_URL`)
+**And** valores sao URLs HTTPS validas
 
-**Given** um admin editando um agente existente
-**When** o admin salva as alteracoes
-**Then** documento e atualizado no Firestore com updatedAt atualizado
-**And** validacoes impedem combinacoes invalidas entre `interactionMode`, `transportMode`, `resultMode` e `supportsSession`
+**Given** um admin salvando um endpoint
+**When** a operacao e concluida
+**Then** o par chave/valor fica disponivel para resolucao pelo backend
+**And** campos de auditoria (`createdAt`, `updatedAt`, `createdBy`) sao preenchidos automaticamente
 
-**Given** um admin ativando/desativando um agente
-**When** o admin altera o status
-**Then** campo `status` e atualizado (active/inactive)
-**And** alteracao reflete imediatamente na visualizacao do trader
+**Given** um admin removendo ou limpando um valor
+**When** o endpoint deixa de existir
+**Then** o agente correspondente passa a ser tratado como indisponivel na plataforma
 
-**Given** um admin removendo um agente
-**When** o admin confirma a remocao
-**Then** documento e removido da colecao `agent_configs`
-
-### Story 5.3: Agent Runtime Provider via Cloud Run
+### Story 5.3: Flows de Agentes no Backend com Resolucao por Chave
 
 As a plataforma,
-I want ter uma camada de execucao de agentes baseada em provider interno,
-So that runtimes externos em Cloud Run sejam consumidos sem acoplamento no frontend.
+I want executar flows especificos por agente no backend,
+So that o agente de IA participe do processo sem expor sua URL diretamente ao frontend.
 
 **Acceptance Criteria:**
 
-**Given** a camada de execucao implementada em `agent_service.py`
-**When** um agente e executado
-**Then** `agent_service` seleciona o provider apropriado com base no metadata do agente
-**And** `CloudRunAgentProvider` realiza a chamada ao runtime configurado
-**And** timeout configuravel por agente, retry com backoff exponencial e circuit breaker sao aplicados
-**And** logs de cada chamada sao registrados (request_id, agent_id, status, duration)
+**Given** uma request para um agente especifico
+**When** o backend inicia o fluxo
+**Then** o fluxo resolve a chave do endpoint correspondente ao `slug` do agente
+**And** busca o valor configurado no cadastro administrativo
+**And** usa esse endpoint para chamar o agente externo
 
-**Given** um runtime de agente indisponivel
-**When** a plataforma tenta se comunicar
+**Given** um fluxo que precisa de etapas adicionais
+**When** o agente e executado
+**Then** o backend pode validar input, buscar dados auxiliares, chamar o agente e pos-processar a resposta antes de retornar ao frontend
+
+**Given** um endpoint nao configurado ou indisponivel
+**When** o backend tenta executar o fluxo
 **Then** resposta 503 e retornada ao frontend com mensagem orientativa
-**And** fallback UI e exibido no frontend (degradacao graciosa - NFR22)
-**And** outros agentes continuam funcionando normalmente
+**And** fallback UI e exibido sem afetar os demais agentes
 
-**Given** respostas heterogeneas dos runtimes externos
-**When** o backend recebe o retorno
-**Then** a resposta e normalizada em um envelope canonico unico para agentes `conversation` e `action`
-
-### Story 5.4: Audit Logs e Sistema de Feedback Normalizados
+### Story 5.4: Audit Logs e Feedback por Fluxo de Agente
 
 As a plataforma,
 I want registrar execucoes dos agentes em logs imutaveis e coletar feedback dos traders,
-So that haja auditoria completa e melhoria continua independentemente do modo do agente.
+So that haja auditoria completa e melhoria continua em cada pagina de agente.
 
 **Acceptance Criteria:**
 
-**Given** uma execucao de agente processada
+**Given** um fluxo de agente executado
 **When** o resultado e gerado
-**Then** log e criado na colecao `audit_logs/{logId}` com: userId, agentId, interactionMode, resultMode, inputData, normalizedResult, timestamp, requestId
+**Then** log e criado na colecao `audit_logs/{logId}` com: userId, agentSlug, inputData resumido, outputData resumido, status, timestamp e requestId
 **And** documento e append-only (NUNCA update ou delete)
 **And** apenas backend (Admin SDK) escreve na colecao
-**And** `audit_service` e chamado por qualquer service que gere outputs dos agentes
 
-**Given** um trader visualizando um output recomendacional
+**Given** um trader visualizando o resultado de um agente
 **When** o trader submete feedback
 **Then** feedback (rating, comentario) e salvo na colecao `recommendations/{recId}` campo `feedback`
-**And** API REST `POST /api/v1/agents/{id}/feedback` processa o feedback
-**And** o fluxo suporta agentes `conversation` e `action`
+**And** API REST de feedback do agente processa o envio
 
-### Story 5.5: Dual Interaction Modes para Paginas de Agentes
+### Story 5.5: Paginas Especificas por Agente
 
 As a trader,
-I want interagir com agentes conversacionais ou action na mesma plataforma,
-So that cada agente use o fluxo mais eficiente para seu tipo de trabalho.
+I want abrir uma pagina propria para cada agente,
+So that a interface reflita exatamente o processo daquele agente.
 
 **Acceptance Criteria:**
 
-**Given** um trader autenticado na pagina de um agente
-**When** o agente possui `interaction_mode=conversation`
-**Then** a UI renderiza experiencia conversacional com input livre e historico
-**And** stream e aberto apenas quando `transport_mode=stream`
-**And** indicador de progresso visual e exibido durante processamento (NFR7)
+**Given** um agente suportado pelo produto
+**When** o trader acessa `/agents/{slug}`
+**Then** uma pagina especifica do agente e renderizada
+**And** a tela nao depende de um shell generico de conversa
+**And** os componentes da pagina refletem o caso de uso do agente
 
-**Given** um trader autenticado na pagina de um agente
-**When** o agente possui `interaction_mode=action`
-**Then** a UI renderiza formulario guiado por `input_schema`
-**And** a execucao acontece via request/response quando `transport_mode=request_response`
-**And** o resultado e exibido como `markdown` ou `structured_json` conforme metadata
+**Given** agentes com naturezas diferentes
+**When** o trader acessa suas paginas
+**Then** cada pagina pode ter inputs e outputs diferentes
+**And** exemplos suportados incluem upload de imagem, analise de carteira e consolidacao de noticias
 
-**Given** um agente streaming com desconexao temporaria
-**When** o frontend detecta queda de conexao
-**Then** reconexao automatica com backoff e tentada
-**And** estado da UI reflete a desconexao temporaria
-**And** componentes: AgentWorkspace, ConversationalAgentView, ActionAgentView, useAgentStream
+**Given** um fluxo que exige feedback incremental
+**When** o backend produz atualizacoes em etapas
+**Then** a pagina exibe progresso em tempo real apenas quando necessario (NFR7)
 
 ### Story 5.6: Observabilidade e Visualizacao de Audit Logs
 
@@ -793,7 +779,7 @@ So that eu consiga monitorar execucoes, diagnosticar falhas e auditar o comporta
 **Given** um admin autenticado
 **When** acessa endpoint de logs administrativos
 **Then** API `GET /api/v1/admin/audit-logs` retorna logs de `audit_logs` com wrapper `{data, meta}`
-**And** suporta filtros por `agent_id`, `user_id`, `request_id`, `action`, `date_from`, `date_to`
+**And** suporta filtros por `agent_slug`, `user_id`, `request_id`, `status`, `date_from`, `date_to`
 **And** suporta paginacao
 
 **Given** um admin autenticado no frontend
@@ -805,25 +791,26 @@ So that eu consiga monitorar execucoes, diagnosticar falhas e auditar o comporta
 **Then** dados sao apresentados de forma truncada ou sanitizada
 **And** nao ha exposicao de campos sensiveis proibidos
 
-### Story 5.7: Renderer Registry para Resultados Estruturados
+### Story 5.7: Catalogo de Modulos Suportados pelo Codigo
 
-As a trader,
-I want visualizar resultados estruturados dos agentes de forma clara,
-So that eu entenda o output sem precisar interpretar JSON bruto.
+As a plataforma,
+I want manter um catalogo versionado dos agentes suportados pelo codigo,
+So that frontend, backend e admin compartilhem os mesmos `slug`, pagina e chave de endpoint.
 
 **Acceptance Criteria:**
 
-**Given** uma resposta com `resultMode=structured_json`
-**When** o frontend recebe `rendererKey` suportado
-**Then** o resultado e exibido com componente registrado especifico
+**Given** a aplicacao carregando o catalogo de agentes suportados
+**When** um modulo e registrado
+**Then** ele declara ao menos: `slug`, `title`, `description`, `route`, `configKey` e `backendFlow`
 
-**Given** uma resposta com `rendererKey` desconhecido
-**When** o frontend nao encontra renderer especializado
-**Then** fallback `JsonFallbackCard` e exibido sem quebrar a experiencia
+**Given** um `slug` nao suportado
+**When** usuario tenta acessar `/agents/{slug}`
+**Then** a aplicacao retorna 404 ou estado equivalente de agente inexistente
 
-**Given** multiplos agentes compartilham o mesmo tipo de output
-**When** usam o mesmo `rendererKey`
-**Then** a interface permanece consistente e reutilizavel
+**Given** um agente suportado sem chave configurada no admin
+**When** a aplicacao tenta exibi-lo
+**Then** o sistema mostra agente indisponivel
+**And** nao tenta executar o fluxo remoto sem configuracao
 
 ---
 
