@@ -4,7 +4,7 @@ from google.genai import types
 from dotenv import load_dotenv
 
 from .prompts import print_and_trade_agent
-from .tools import get_current_indicators, get_key_levels, get_pattern_winrate, score_visual_trade_setup
+from .tools import get_current_indicators, get_key_levels, get_pattern_winrate
 from .callbacks import normalize_trade_contract_response
 
 load_dotenv()
@@ -21,5 +21,5 @@ root_agent = Agent(
     ),
     output_key="trade_response_json",
     after_model_callback=normalize_trade_contract_response,
-    tools=[get_current_indicators, get_key_levels, get_pattern_winrate, score_visual_trade_setup],
+    tools=[get_current_indicators, get_key_levels, get_pattern_winrate],
 )

@@ -38,13 +38,6 @@ A "bola de cristal" baseada em probabilidade real.
 * **Retorno:** A taxa de vitória (*Win Rate*), total de ocorrências, quantidade de acertos históricos, direção esperada do padrão, `probability_of_success`, `confidence_score`, `statistical_confidence` e uma recomendação sempre direcional (`buy` ou `sell`).
 * **Por que existe:** Para que o agente valide sua tese visual contra o comportamento real daquele ativo específico. Um padrão pode funcionar 70% das vezes no EUR/USD e apenas 45% no Bitcoin.
 
-### 4. `score_visual_trade_setup(...)`
-Fallback visual para prints sem ativo, timeframe ou contexto textual confiável.
-* **O que faz:** Recebe do agente uma leitura estruturada do gráfico e transforma isso em pontuação de compra e venda.
-* **Entradas esperadas:** tendência visual, padrão identificado, contexto do preço, força do candle, sequência recente, último candle e qualidade da imagem.
-* **Retorno:** `buy`, `sell` ou `stay_out`, com percentual de confiança, placar comprador/vendedor e justificativa curta.
-* **Por que existe:** Em alguns prints só existe price action. Nesses casos, a tool impõe uma disciplina objetiva para o agente não decidir de forma solta.
-
 ## Regra de Decisão
 
 A saída final do agente deve ser uma destas:
@@ -57,8 +50,7 @@ Quando houver conflito entre leitura visual e dados quantitativos, o agente deve
 
 1. Priorizar a direção com maior probabilidade histórica.
 2. Usar RSI, MACD, médias e suporte/resistência para desempatar.
-3. Usar `score_visual_trade_setup(...)` quando não houver ativo/timeframe legível ou quando o print só permitir leitura gráfica.
-4. Responder `FICAR DE FORA` apenas quando a confiança final ficar abaixo de 65%.
+3. Responder `FICAR DE FORA` caso o gráfico não permita identificar o ativo/timeframe com precisão ou a confiança final ficar abaixo de 65%.
 
 ---
 

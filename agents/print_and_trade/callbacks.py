@@ -125,12 +125,6 @@ def _normalize_thesis(value: Any) -> str:
         flags=re.IGNORECASE,
     )
     text = re.sub(
-        r"\bscore_visual_trade_setup\b",
-        "a leitura visual",
-        text,
-        flags=re.IGNORECASE,
-    )
-    text = re.sub(
         r"\b(tool|tools|ferramenta|ferramentas|bigquery|fallback visual|endpoint|json)\b",
         "",
         text,
