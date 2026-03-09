@@ -65,18 +65,18 @@ development_status:
   3-4-admin-crud-educacao: done
   epic-3-retrospective: optional
 
-  # Epic 5: Registry de Agentes de IA & Infraestrutura
+  # Epic 5: Paginas de Agentes & Orquestracao de Flows
   # PRIORIDADE: Implementar ANTES do Epic 4 (reordenado por decisao do PO em 2026-03-07)
-  # 2026-03-08: Correct-course aprovado. Epic 5 migra de Agent Engine/WebSocket-first
-  # para runtime abstraction com modos conversation/action e streaming sob demanda.
+  # 2026-03-09: Epic 5 reescrita para paginas especificas por agente, admin chave/valor
+  # de endpoints e flows especificos no backend.
   epic-5: in-progress
   5-1-registry-de-agentes-visualizacao-trader: review
-  5-2-admin-crud-registry-de-agentes: review
-  5-3-infraestrutura-agent-engine: review
-  5-4-audit-logs-e-sistema-de-feedback: in-progress
-  5-5-websocket-para-paginas-de-agentes: in-progress
+  5-2-admin-chave-valor-de-endpoints-dos-agentes: ready-for-dev
+  5-3-flows-de-agentes-no-backend-com-resolucao-por-chave: ready-for-dev
+  5-4-audit-logs-e-feedback-por-fluxo-de-agente: ready-for-dev
+  5-5-paginas-especificas-por-agente: ready-for-dev
   5-6-observabilidade-e-visualizacao-de-audit-logs: review
-  5-7-renderer-registry-para-resultados-estruturados: backlog
+  5-7-catalogo-de-modulos-suportados-pelo-codigo: review
   epic-5-retrospective: optional
 
   # Epic 4: Gamificacao
