@@ -82,7 +82,7 @@ export default function AgentsCatalogPage() {
                       </div>
                       <CardTitle className="text-base font-semibold">{agent.name}</CardTitle>
                     </div>
-                    <p className="text-data text-muted-foreground">{agent.tagline}</p>
+                    <p className={`text-data font-semibold ${colors.text}`}>{agent.tagline}</p>
                   </CardHeader>
                   <CardContent className="space-y-3 pt-0">
                     <p className="line-clamp-2 text-caption text-muted-foreground">

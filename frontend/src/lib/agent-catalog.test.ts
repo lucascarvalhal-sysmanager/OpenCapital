@@ -42,6 +42,14 @@ describe("agent-catalog", () => {
     expect(merged.supportsImage).toBe(true);
   });
 
+  it("print-and-trade suporta imagem", () => {
+    const agent: AgentFromAPI = { ...mockAgent, slug: "print-and-trade" };
+    const merged = mergeWithVisual(agent);
+
+    expect(merged.supportsImage).toBe(true);
+    expect(merged.inputPlaceholder).toContain("print");
+  });
+
   it("outros slugs nao suportam imagem", () => {
     const merged = mergeWithVisual(mockAgent);
 

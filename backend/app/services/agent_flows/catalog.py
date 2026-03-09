@@ -11,13 +11,14 @@ from __future__ import annotations
 from typing import Any
 
 from app.services.agent_flows.base import FlowContext, FlowResult
-from app.services.agent_flows.handlers import image_analysis, news, portfolio
+from app.services.agent_flows.handlers import image_analysis, news, portfolio, print_and_trade
 
 # slug -> flow handler function
 _FLOW_REGISTRY: dict[str, Any] = {
     "image-analysis": image_analysis.run,
     "portfolio": portfolio.run,
     "news": news.run,
+    "print-and-trade": print_and_trade.run,
 }
 
 

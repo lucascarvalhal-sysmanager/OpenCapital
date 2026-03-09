@@ -30,6 +30,10 @@ const SLUG_CONFIG: Record<string, { supportsImage: boolean; inputPlaceholder: st
     supportsImage: true,
     inputPlaceholder: "Descreva o que voce quer analisar na imagem...",
   },
+  "print-and-trade": {
+    supportsImage: true,
+    inputPlaceholder: "Envie o print do grafico para receber a recomendacao...",
+  },
 };
 
 const DEFAULT_SLUG_CONFIG = {
