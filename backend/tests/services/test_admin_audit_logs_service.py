@@ -128,6 +128,65 @@ def test_list_logs_sanitizes_sensitive_fields() -> None:
     assert item["input_data"]["asset"] == "PETR4"
 
 
+def test_list_logs_filters_by_agent_slug() -> None:
+    service = AdminAuditLogsService(
+        db_client=_FakeDB(
+            {
+                "1": {
+                    "id": "1",
+                    "timestamp": "2026-03-07T10:00:00+00:00",
+                    "agentSlug": "image-analysis",
+                    "userId": "user-1",
+                    "action": "flow.execute",
+                    "status": "success",
+                },
+                "2": {
+                    "id": "2",
+                    "timestamp": "2026-03-07T11:00:00+00:00",
+                    "agentSlug": "portfolio",
+                    "userId": "user-1",
+                    "action": "flow.execute",
+                    "status": "success",
+                },
+            }
+        )
+    )
+
+    payload = service.list_logs(agent_slug="image-analysis")
+
+    assert payload["pagination"]["total"] == 1
+    assert payload["logs"][0]["agent_slug"] == "image-analysis"
+    assert payload["filters"]["agent_slug"] == "image-analysis"
+
+
+def test_list_logs_maps_new_flow_fields() -> None:
+    service = AdminAuditLogsService(
+        db_client=_FakeDB(
+            {
+                "1": {
+                    "id": "1",
+                    "timestamp": "2026-03-07T10:00:00+00:00",
+                    "agentSlug": "news",
+                    "userId": "user-1",
+                    "action": "flow.execute",
+                    "status": "error",
+                    "outputData": {"summary": "resultado"},
+                    "durationMs": 450,
+                    "errorDetail": "Timeout",
+                }
+            }
+        )
+    )
+
+    payload = service.list_logs()
+    item = payload["logs"][0]
+
+    assert item["agent_slug"] == "news"
+    assert item["output_data"] == {"summary": "resultado"}
+    assert item["duration_ms"] == 450
+    assert item["error_detail"] == "Timeout"
+
+
 def test_list_logs_enriches_agent_and_user_names() -> None:
     service = AdminAuditLogsService(
         db_client=_FakeDB(

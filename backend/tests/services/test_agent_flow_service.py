@@ -43,10 +43,20 @@ _NEWS_AGENT = {
 }
 
 
+class _FakeAuditService:
+    """Audit service stub that records calls without touching Firebase."""
+    def __init__(self) -> None:
+        self.calls: list[dict] = []
+
+    def log_flow_execution(self, **kwargs) -> str:
+        self.calls.append(kwargs)
+        return "audit-fake-id"
+
+
 def _make_service(docs: dict[str, dict] | None = None) -> AgentFlowService:
     db = _FakeDB({"agent-1": _NEWS_AGENT} if docs is None else docs)
     resolver = AgentConfigResolver(db_client=db)
-    return AgentFlowService(resolver=resolver)
+    return AgentFlowService(resolver=resolver, audit_service=_FakeAuditService())
 
 
 def _run(coro):

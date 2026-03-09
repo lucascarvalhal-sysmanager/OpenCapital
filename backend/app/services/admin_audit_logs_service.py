@@ -85,12 +85,14 @@ class AdminAuditLogsService:
         timestamp = self._to_iso(raw.get("timestamp") or raw.get("created_at") or raw.get("createdAt"))
         status = self._normalize_text(raw.get("status")) or "success"
         agent_id = self._normalize_text(raw.get("agentId") or raw.get("agent_id")) or ""
+        agent_slug = self._normalize_text(raw.get("agentSlug") or raw.get("agent_slug")) or ""
         user_id = self._normalize_text(raw.get("userId") or raw.get("user_id")) or ""
         return {
             "id": self._normalize_text(raw.get("id")) or doc_id,
             "timestamp": timestamp,
             "agent_id": agent_id,
-            "agent_name": self._resolve_agent_name(agent_id),
+            "agent_slug": agent_slug,
+            "agent_name": self._resolve_agent_name(agent_id) if agent_id else agent_slug,
             "user_id": user_id,
             "user_name": self._resolve_user_name(user_id),
             "request_id": self._normalize_text(raw.get("requestId") or raw.get("request_id")) or "",
@@ -98,8 +100,11 @@ class AdminAuditLogsService:
             "status": status,
             "justification": self._normalize_text(raw.get("justification")) or "",
             "input_data": self._sanitize_payload(raw.get("inputData") or raw.get("input_data")),
+            "output_data": self._sanitize_payload(raw.get("outputData") or raw.get("output_data")),
             "decision": self._sanitize_payload(raw.get("decision")),
             "result": self._sanitize_payload(raw.get("result")),
+            "duration_ms": raw.get("durationMs") or raw.get("duration_ms"),
+            "error_detail": self._normalize_text(raw.get("errorDetail") or raw.get("error_detail")),
         }
 
     def _resolve_agent_name(self, agent_id: str) -> str:
@@ -152,6 +157,7 @@ class AdminAuditLogsService:
         page: int = 1,
         page_size: int = 20,
         agent_id: str | None = None,
+        agent_slug: str | None = None,
         user_id: str | None = None,
         request_id: str | None = None,
         action: str | None = None,
@@ -169,6 +175,7 @@ class AdminAuditLogsService:
             )
 
         normalized_agent = self._normalize_text(agent_id)
+        normalized_slug = self._normalize_text(agent_slug)
         normalized_user = self._normalize_text(user_id)
         normalized_request = self._normalize_text(request_id)
         normalized_action = self._normalize_text(action)
@@ -181,6 +188,8 @@ class AdminAuditLogsService:
 
             mapped = self._map_log(raw, doc_id=getattr(snapshot, "id", ""))
             if normalized_agent and mapped["agent_id"] != normalized_agent:
+                continue
+            if normalized_slug and mapped["agent_slug"] != normalized_slug:
                 continue
             if normalized_user and mapped["user_id"] != normalized_user:
                 continue
@@ -219,6 +228,7 @@ class AdminAuditLogsService:
             },
             "filters": {
                 "agent_id": normalized_agent,
+                "agent_slug": normalized_slug,
                 "user_id": normalized_user,
                 "request_id": normalized_request,
                 "action": normalized_action,
