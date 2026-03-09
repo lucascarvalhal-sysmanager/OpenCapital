@@ -6,7 +6,7 @@ from starlette.responses import JSONResponse
 from app.api.v1.admin_agents_router import router as admin_agents_router
 from app.api.v1.admin_audit_logs_router import router as admin_audit_logs_router
 from app.api.v1.admin_education_router import router as admin_education_router
-from app.api.v1.agent_engine_router import router as agent_engine_router
+from app.api.v1.agent_runtime_router import router as agent_runtime_router
 from app.api.v1.agents_router import router as agents_router
 from app.api.v1.agents_ws_router import router as agents_ws_router
 from app.api.v1.auth_router import router as auth_router
@@ -126,7 +126,7 @@ app.include_router(health_router)
 app.include_router(auth_router)
 app.include_router(users_router)
 app.include_router(agents_router)
-app.include_router(agent_engine_router)
+app.include_router(agent_runtime_router)
 app.include_router(agents_ws_router)
 app.include_router(dashboard_router)
 app.include_router(education_router)

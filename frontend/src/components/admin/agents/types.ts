@@ -16,6 +16,7 @@ export type AdminAgent = {
   markets: AgentMarket[];
   status: AgentStatus;
   runtimeEndpoint: string;
+  appName?: string | null;
   interactionMode: InteractionMode;
   transportMode: TransportMode;
   resultMode: ResultMode;
@@ -35,6 +36,7 @@ export type AdminAgentPayload = {
   markets: AgentMarket[];
   status: AgentStatus;
   runtimeEndpoint: string;
+  appName?: string | null;
   interactionMode: InteractionMode;
   transportMode: TransportMode;
   resultMode: ResultMode;

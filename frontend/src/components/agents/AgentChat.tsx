@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 
 import { ChatMarkdown } from "./ChatMarkdown";
+import { StructuredResult } from "./renderers";
 import type { AgentStreamEvent } from "./types";
 
 type AgentChatProps = {
@@ -17,11 +18,18 @@ type AgentChatProps = {
   agentName?: string;
 };
 
+type StructuredData = {
+  kind: string;
+  data: unknown;
+  rendererKey?: string | null;
+};
+
 type ChatMessage = {
   role: "user" | "assistant" | "system";
   text: string;
   imageBase64?: string | null;
   imageMimeType?: string | null;
+  structured?: StructuredData | null;
 };
 
 function normalizeBase64ForDataUrl(value: string): string {
@@ -37,20 +45,55 @@ function buildImageDataUrl(imageBase64: string, imageMimeType?: string | null): 
   return `data:${mime};base64,${normalizeBase64ForDataUrl(imageBase64)}`;
 }
 
-function getAssistantTextFromEvent(event: AgentStreamEvent): string | null {
+type EventParseResult = {
+  text: string | null;
+  structured: StructuredData | null;
+};
+
+function parseAssistantEvent(event: AgentStreamEvent): EventParseResult {
+  const empty: EventParseResult = { text: null, structured: null };
+
   if (event.type === "agent_thinking") {
-    return null; // handled by isThinking state
+    return empty;
   }
 
   if (event.type === "agent_error") {
     const code = typeof event.payload.code === "string" ? event.payload.code : "ERRO";
     const detail = typeof event.payload.detail === "string" ? event.payload.detail : "Falha ao processar";
-    return `${code}: ${detail}`;
+    return { text: `${code}: ${detail}`, structured: null };
   }
 
   if (event.type === "agent_response") {
     const result = event.payload.result;
-    if (typeof result === "object" && result && "events" in result) {
+    if (!result || typeof result !== "object") return empty;
+
+    // Canonical envelope: {kind, data, renderer_key?}
+    const canonical = result as { kind?: string; data?: unknown; renderer_key?: string | null };
+    if (typeof canonical.kind === "string" && "data" in canonical) {
+      if (canonical.kind === "structured_json") {
+        // data may arrive as a parsed object or a JSON string — handle both
+        let parsed = canonical.data;
+        if (typeof parsed === "string") {
+          try {
+            parsed = JSON.parse(parsed);
+          } catch {
+            // Not valid JSON — fall through to markdown
+          }
+        }
+        if (parsed && typeof parsed === "object") {
+          return {
+            text: null,
+            structured: { kind: canonical.kind, data: parsed, rendererKey: canonical.renderer_key },
+          };
+        }
+      }
+      // Markdown canonical (or structured_json that couldn't be parsed)
+      const text = typeof canonical.data === "string" ? canonical.data : JSON.stringify(canonical.data, null, 2);
+      return { text, structured: null };
+    }
+
+    // Legacy ADK events: {events: [...]}
+    if ("events" in result) {
       const resultEvents = (result as { events?: unknown[] }).events;
       if (Array.isArray(resultEvents)) {
         const visibleTexts = resultEvents
@@ -73,7 +116,7 @@ function getAssistantTextFromEvent(event: AgentStreamEvent): string | null {
           .filter(Boolean);
 
         if (visibleTexts.length > 0) {
-          return visibleTexts.join("\n\n");
+          return { text: visibleTexts.join("\n\n"), structured: null };
         }
 
         const firstMessage = resultEvents
@@ -84,14 +127,14 @@ function getAssistantTextFromEvent(event: AgentStreamEvent): string | null {
           })
           .find(Boolean);
         if (firstMessage) {
-          return firstMessage;
+          return { text: firstMessage, structured: null };
         }
       }
     }
-    return null;
+    return empty;
   }
 
-  return null;
+  return empty;
 }
 
 function fileToBase64(file: File): Promise<string> {
@@ -181,11 +224,12 @@ export function AgentChat({
         continue;
       }
 
-      const text = getAssistantTextFromEvent(event);
-      if (text) {
+      const parsed = parseAssistantEvent(event);
+      if (parsed.text || parsed.structured) {
         newMessages.push({
           role: event.type === "agent_error" ? "system" : "assistant",
-          text,
+          text: parsed.text ?? "",
+          structured: parsed.structured,
         });
       }
     }
@@ -326,11 +370,19 @@ export function AgentChat({
                     />
                   </button>
                 )}
-                {message.text && (message.role === "user" ? (
-                  <span className="whitespace-pre-wrap">{message.text}</span>
-                ) : (
-                  <ChatMarkdown>{message.text}</ChatMarkdown>
-                ))}
+                {message.structured ? (
+                  <StructuredResult
+                    kind={message.structured.kind}
+                    data={message.structured.data}
+                    rendererKey={message.structured.rendererKey}
+                  />
+                ) : message.text ? (
+                  message.role === "user" ? (
+                    <span className="whitespace-pre-wrap">{message.text}</span>
+                  ) : (
+                    <ChatMarkdown>{message.text}</ChatMarkdown>
+                  )
+                ) : null}
               </div>
             </div>
           ))}

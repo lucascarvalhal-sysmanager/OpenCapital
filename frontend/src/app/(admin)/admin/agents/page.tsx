@@ -74,19 +74,20 @@ export default function AdminAgentsPage() {
   async function handleToggleStatus(agent: AdminAgent, nextStatus: AgentStatus) {
     setEditingAgent(agent);
     await handleCreateOrUpdate({
-      name: agent.name,
-      description: agent.description,
-      type: agent.type,
-      markets: agent.markets,
+      name: agent.name ?? "",
+      description: agent.description ?? "",
+      type: agent.type ?? "",
+      markets: agent.markets ?? ["B3"],
       status: nextStatus,
-      runtimeEndpoint: agent.runtimeEndpoint,
+      runtimeEndpoint: agent.runtimeEndpoint ?? "",
+      appName: agent.appName ?? null,
       interactionMode: agent.interactionMode ?? "conversation",
       transportMode: agent.transportMode ?? "request_response",
       resultMode: agent.resultMode ?? "markdown",
       rendererKey: agent.rendererKey ?? null,
       supportsSession: agent.supportsSession ?? true,
       inputSchema: agent.inputSchema ?? null,
-      config: agent.config,
+      config: agent.config ?? {},
     });
   }
 

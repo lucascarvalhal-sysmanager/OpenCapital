@@ -8,7 +8,7 @@ from app.core.security import UserContext
 from app.schemas.agent import AgentFeedbackPayload, AgentInvokePayload, AgentSessionPayload, AgentSessionTitlePayload
 from app.services.agent_service import AgentService
 
-router = APIRouter(prefix="/api/v1/agents", tags=["agent-engine"])
+router = APIRouter(prefix="/api/v1/agents", tags=["agent-runtime"])
 TRADER_USER_DEP = Depends(require_role("trader"))
 
 

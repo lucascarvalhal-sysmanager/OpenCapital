@@ -29,6 +29,7 @@ const DEFAULT_PAYLOAD: AdminAgentPayload = {
   markets: ["B3"],
   status: "active",
   runtimeEndpoint: "",
+  appName: null,
   interactionMode: "conversation",
   transportMode: "request_response",
   resultMode: "markdown",
@@ -41,12 +42,13 @@ const DEFAULT_PAYLOAD: AdminAgentPayload = {
 function deriveFormState(mode: "create" | "edit", initialAgent?: AdminAgent | null): AdminAgentPayload {
   if (mode === "edit" && initialAgent) {
     return {
-      name: initialAgent.name,
-      description: initialAgent.description,
-      type: initialAgent.type,
-      markets: initialAgent.markets,
-      status: initialAgent.status,
-      runtimeEndpoint: initialAgent.runtimeEndpoint,
+      name: initialAgent.name ?? "",
+      description: initialAgent.description ?? "",
+      type: initialAgent.type ?? "",
+      markets: initialAgent.markets ?? ["B3"],
+      status: initialAgent.status ?? "active",
+      runtimeEndpoint: initialAgent.runtimeEndpoint ?? "",
+      appName: initialAgent.appName ?? null,
       interactionMode: initialAgent.interactionMode ?? "conversation",
       transportMode: initialAgent.transportMode ?? "request_response",
       resultMode: initialAgent.resultMode ?? "markdown",
@@ -162,6 +164,13 @@ export function AgentFormDialog({ open, mode, initialAgent, isSaving, onClose, o
             placeholder="Runtime endpoint"
             value={form.runtimeEndpoint}
             onChange={(event) => setForm((prev) => ({ ...prev, runtimeEndpoint: event.target.value }))}
+          />
+          <Input
+            placeholder="App name ADK (opcional, auto-detectado)"
+            value={form.appName ?? ""}
+            onChange={(event) =>
+              setForm((prev) => ({ ...prev, appName: event.target.value || null }))
+            }
           />
           <label className="flex flex-col gap-1 text-data">
             Status

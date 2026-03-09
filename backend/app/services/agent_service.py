@@ -1,15 +1,11 @@
 from __future__ import annotations
 
 import asyncio
-import hashlib
 import json
-import re
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from importlib import import_module
 from time import perf_counter
 from typing import Any
-from uuid import uuid4
 
 import structlog
 from firebase_admin import firestore
@@ -17,13 +13,10 @@ from firebase_admin import firestore
 from app.core.config import get_settings
 from app.core.exceptions import AppException
 from app.core.firebase import get_firebase_app
+from app.services.agent_provider import CloudRunAgentProvider, NonTransientProviderError, TransientProviderError
 from app.services.audit_service import AuditService
 
-logger = structlog.get_logger("agent_engine")
-
-
-class _TransientAgentEngineError(Exception):
-    """Error class used to trigger retry/circuit-breaker path."""
+logger = structlog.get_logger("agent_runtime")
 
 
 @dataclass(slots=True)
@@ -33,11 +26,12 @@ class _CircuitBreakerState:
 
 
 class AgentService:
-    def __init__(self, db_client=None) -> None:
+    def __init__(self, db_client=None, provider=None) -> None:
         self.db = db_client or firestore.client(app=get_firebase_app())
         self.settings = get_settings()
         self._breaker_by_agent: dict[str, _CircuitBreakerState] = {}
         self.audit_service = AuditService(db_client=self.db)
+        self.provider = provider or CloudRunAgentProvider()
 
     @staticmethod
     def _now() -> datetime:
@@ -54,33 +48,6 @@ class AgentService:
                 return default
         return default
 
-    @staticmethod
-    def _to_json_safe(value: Any) -> Any:
-        if value is None or isinstance(value, (str, int, float, bool)):
-            return value
-        if isinstance(value, (bytes, bytearray)):
-            import base64
-            return base64.b64encode(value).decode("ascii")
-        if isinstance(value, dict):
-            return {str(k): AgentService._to_json_safe(v) for k, v in value.items()}
-        if isinstance(value, (list, tuple, set)):
-            return [AgentService._to_json_safe(item) for item in value]
-        if hasattr(value, "model_dump") and callable(value.model_dump):
-            try:
-                return AgentService._to_json_safe(value.model_dump())
-            except Exception:
-                return str(value)
-        if hasattr(value, "__dict__"):
-            try:
-                return AgentService._to_json_safe(vars(value))
-            except Exception:
-                return str(value)
-        try:
-            json.dumps(value)
-            return value
-        except Exception:
-            return str(value)
-
     def _get_agent_config(self, agent_id: str) -> dict[str, Any]:
         normalized_id = str(agent_id or "").strip()
         if not normalized_id:
@@ -94,6 +61,20 @@ class AgentService:
         if not isinstance(payload, dict):
             payload = {}
         payload.setdefault("id", normalized_id)
+
+        # Retrocompatibility: engine_endpoint -> runtime_endpoint
+        if "engine_endpoint" in payload and "runtime_endpoint" not in payload:
+            payload["runtime_endpoint"] = payload.pop("engine_endpoint")
+        elif "engine_endpoint" in payload:
+            payload.pop("engine_endpoint", None)
+
+        # Defaults for legacy docs
+        payload.setdefault("interaction_mode", "conversation")
+        payload.setdefault("transport_mode", "request_response")
+        payload.setdefault("result_mode", "markdown")
+        payload.setdefault("renderer_key", None)
+        payload.setdefault("supports_session", True)
+
         return payload
 
     @staticmethod
@@ -120,333 +101,292 @@ class AgentService:
         state = self._breaker_by_agent.get(agent_id, _CircuitBreakerState())
         state.failure_count += 1
 
-        threshold = max(1, int(self.settings.agent_engine_circuit_breaker_failure_threshold))
+        threshold = max(1, int(self.settings.agent_runtime_circuit_breaker_failure_threshold))
         if state.failure_count >= threshold:
-            cooldown = max(1, int(self.settings.agent_engine_circuit_breaker_cooldown_seconds))
+            cooldown = max(1, int(self.settings.agent_runtime_circuit_breaker_cooldown_seconds))
             state.open_until = self._now() + timedelta(seconds=cooldown)
             logger.warning(
-                "agent_engine_circuit_opened",
+                "agent_runtime_circuit_opened",
                 agent_id=agent_id,
                 failure_count=state.failure_count,
                 open_until=state.open_until.isoformat(),
             )
         self._breaker_by_agent[agent_id] = state
 
-    @staticmethod
-    def _is_transient_exception(exc: Exception) -> bool:
-        if isinstance(exc, (TimeoutError, ConnectionError, _TransientAgentEngineError)):
-            return True
-
-        message = str(exc).lower()
-        keywords = ("timeout", "deadline", "temporarily unavailable", "service unavailable", "connection")
-        if any(keyword in message for keyword in keywords):
-            return True
-
-        try:
-            api_exceptions = import_module("google.api_core.exceptions")
-            transient_types = (
-                api_exceptions.DeadlineExceeded,
-                api_exceptions.ServiceUnavailable,
-                api_exceptions.TooManyRequests,
-            )
-            return isinstance(exc, transient_types)
-        except Exception:
-            return False
-
-    async def _stream_query_adk(
-        self,
-        *,
-        adk_app: Any,
-        user_id: str,
-        message: str | Any,
-        session_id: str | None,
-        session_state: dict[str, Any] | None,
-        timeout_seconds: float,
-    ) -> list[dict[str, Any]]:
-        async def _collect() -> list[dict[str, Any]]:
-            events: list[dict[str, Any]] = []
-            query_call = getattr(adk_app, "async_stream_query", None)
-            if query_call is None:
-                raise AppException(
-                    code="AGENT_ENGINE_METHOD_UNAVAILABLE",
-                    detail="Metodo async_stream_query nao disponivel no Agent Engine",
-                    status_code=500,
-                )
-
-            effective_remote_session_id = session_id
-            create_session_call = getattr(adk_app, "async_create_session", None)
-            if (
-                not effective_remote_session_id
-                and callable(create_session_call)
-                and isinstance(session_state, dict)
-                and session_state
-            ):
-                try:
-                    created_session = await create_session_call(user_id=user_id, state=session_state)
-                    extracted_session_id = self._extract_remote_session_id(created_session)
-                    if extracted_session_id:
-                        effective_remote_session_id = extracted_session_id
-                except Exception:
-                    # Continue with provided session id (or without one) if remote session creation fails.
-                    pass
-
-            try:
-                iterator = query_call(user_id=user_id, message=message, session_id=effective_remote_session_id)
-            except TypeError:
-                try:
-                    iterator = query_call(user_id=user_id, input=message, session_id=effective_remote_session_id)
-                except TypeError:
-                    try:
-                        iterator = query_call(user_id=user_id, message=message)
-                    except TypeError:
-                        iterator = query_call(user_id, message)
-
-            async for event in iterator:
-                if isinstance(event, dict):
-                    events.append(event)
-                else:
-                    events.append({"event": str(event)})
-
-                # Bound payload size for API response/logging.
-                if len(events) >= 30:
-                    break
-            return events
-
-        return await asyncio.wait_for(_collect(), timeout=timeout_seconds)
-
-    async def _stream_query_with_fallback(
-        self,
-        *,
-        adk_app: Any,
-        user_id: str,
-        message: str | Any,
-        session_id: str | None,
-        session_state: dict[str, Any] | None,
-        timeout_seconds: float,
-    ) -> list[dict[str, Any]]:
-        events = await self._stream_query_adk(
-            adk_app=adk_app,
-            user_id=user_id,
-            message=message,
-            session_id=session_id,
-            session_state=session_state,
-            timeout_seconds=timeout_seconds,
-        )
-
-        if session_id and self._contains_session_not_found(events):
-            logger.info(
-                "agent_engine_session_not_found_retry_without_session",
-                user_id=user_id,
-                session_id=session_id,
-            )
-            return await self._stream_query_adk(
-                adk_app=adk_app,
-                user_id=user_id,
-                message=message,
-                session_id=None,
-                session_state=session_state,
-                timeout_seconds=timeout_seconds,
-            )
-        return events
-
-    @staticmethod
-    def _contains_session_not_found(events: list[dict[str, Any]]) -> bool:
-        for event in events:
-            if not isinstance(event, dict):
-                continue
-            code = event.get("code")
-            message = str(event.get("message") or "").lower()
-            if code == 498 and "session not found" in message:
-                return True
-            if "session not found" in message:
-                return True
-        return False
-
-    async def _call_agent_engine(
-        self,
-        *,
-        endpoint: str,
-        user_input: str,
-        session_id: str | None,
-        session_state: dict[str, Any] | None,
-        timeout_seconds: float,
-        caller_uid: str | None,
-        image_base64: str | None = None,
-    ) -> dict[str, Any]:
-        try:
-            vertexai = import_module("vertexai")
-        except Exception as exc:
-            raise AppException(
-                code="AGENT_ENGINE_SDK_MISSING",
-                detail=f"SDK do Agent Engine nao esta disponivel no ambiente: {exc}",
-                status_code=500,
-            ) from exc
-
-        endpoint_project, endpoint_location = self._parse_endpoint_parts(endpoint)
-        project_id = self.settings.agent_engine_project_id or self.settings.firebase_project_id or endpoint_project
-        if not project_id:
-            raise AppException(
-                code="AGENT_ENGINE_CONFIG_INVALID",
-                detail="agent_engine_project_id nao configurado",
-                status_code=500,
-            )
-
-        location = self.settings.agent_engine_location or endpoint_location or "us-central1"
-        client = vertexai.Client(project=project_id, location=location)
-        try:
-            adk_app = client.agent_engines.get(name=endpoint)
-        except TypeError:
-            adk_app = client.agent_engines.get(resource_name=endpoint)
-
-        user_id = (caller_uid or "anonymous").strip()[:128] or "anonymous"
-
-        # Build multimodal message when image is provided
-        effective_message: str | Any = user_input
-        if image_base64:
-            try:
-                import base64
-                genai_types = import_module("google.genai.types")
-                image_bytes = base64.b64decode(image_base64)
-                effective_message = genai_types.Content(
-                    role="user",
-                    parts=[
-                        genai_types.Part.from_bytes(data=image_bytes, mime_type="image/png"),
-                        genai_types.Part.from_text(text=user_input),
-                    ],
-                )
-            except Exception:
-                # Fallback to text-only if Content building fails
-                logger.warning("image_content_build_failed", user_id=user_id)
-
-        try:
-            events = await self._stream_query_with_fallback(
-                adk_app=adk_app,
-                user_id=user_id,
-                message=effective_message,
-                session_id=session_id,
-                session_state=session_state,
-                timeout_seconds=timeout_seconds,
-            )
-        except TimeoutError as exc:
-            raise _TransientAgentEngineError("stream query timeout") from exc
-        except AppException:
-            raise
-        except Exception as exc:
-            raise _TransientAgentEngineError(str(exc)) from exc
-        finally:
-            aclose = getattr(client, "aclose", None) or getattr(client, "close", None)
-            if callable(aclose):
-                try:
-                    result = aclose()
-                    if asyncio.iscoroutine(result):
-                        await result
-                except Exception:
-                    pass
-
-        return self._to_json_safe({"events": events})
-
     async def _invoke_once(
         self,
         *,
         agent_id: str,
-        endpoint: str,
+        runtime_endpoint: str,
         user_input: str,
         session_id: str | None,
-        session_state: dict[str, Any] | None,
+        metadata: dict[str, Any] | None,
         timeout_seconds: float,
         request_id: str | None,
-        caller_uid: str | None,
         attempt: int,
-        image_base64: str | None = None,
     ) -> dict[str, Any]:
         started_at = perf_counter()
         try:
-            payload = await self._call_agent_engine(
-                endpoint=endpoint,
+            result = await self.provider.invoke(
+                runtime_endpoint=runtime_endpoint,
                 user_input=user_input,
                 session_id=session_id,
-                session_state=session_state,
+                metadata=metadata,
                 timeout_seconds=timeout_seconds,
-                caller_uid=caller_uid,
-                image_base64=image_base64,
+                request_id=request_id,
             )
             duration_ms = int((perf_counter() - started_at) * 1000)
             logger.info(
-                "agent_engine_call_success",
+                "agent_runtime_call_success",
                 request_id=request_id,
                 agent_id=agent_id,
                 status="success",
                 attempt=attempt,
                 duration_ms=duration_ms,
-                timeout_seconds=timeout_seconds,
             )
-            return payload
-        except AppException:
+            return result
+        except NonTransientProviderError:
             raise
-        except Exception as exc:
+        except TransientProviderError:
             duration_ms = int((perf_counter() - started_at) * 1000)
             logger.warning(
-                "agent_engine_call_failure",
+                "agent_runtime_call_failure",
                 request_id=request_id,
                 agent_id=agent_id,
                 status="error",
                 attempt=attempt,
                 duration_ms=duration_ms,
-                timeout_seconds=timeout_seconds,
+            )
+            raise
+        except Exception as exc:
+            duration_ms = int((perf_counter() - started_at) * 1000)
+            logger.warning(
+                "agent_runtime_call_failure",
+                request_id=request_id,
+                agent_id=agent_id,
+                status="error",
+                attempt=attempt,
+                duration_ms=duration_ms,
                 error=str(exc),
             )
-            if self._is_transient_exception(exc):
-                raise _TransientAgentEngineError(str(exc)) from exc
-            raise AppException(
-                code="AGENT_ENGINE_ERROR",
-                detail="Falha ao processar solicitacao do agente",
-                status_code=502,
-            ) from exc
+            raise TransientProviderError(str(exc)) from exc
 
     async def _invoke_with_retry(
         self,
         *,
         agent_id: str,
-        endpoint: str,
+        runtime_endpoint: str,
         user_input: str,
         session_id: str | None,
-        session_state: dict[str, Any] | None,
+        metadata: dict[str, Any] | None,
         timeout_seconds: float,
         request_id: str | None,
-        caller_uid: str | None,
-        image_base64: str | None = None,
     ) -> dict[str, Any]:
-        attempts = max(1, int(self.settings.agent_engine_retry_attempts))
-        min_wait = max(0.1, float(self.settings.agent_engine_backoff_min_seconds))
-        max_wait = max(min_wait, float(self.settings.agent_engine_backoff_max_seconds))
+        attempts = max(1, int(self.settings.agent_runtime_retry_attempts))
+        min_wait = max(0.1, float(self.settings.agent_runtime_backoff_min_seconds))
+        max_wait = max(min_wait, float(self.settings.agent_runtime_backoff_max_seconds))
 
         last_exc: Exception | None = None
         for attempt in range(1, attempts + 1):
             try:
                 return await self._invoke_once(
                     agent_id=agent_id,
-                    endpoint=endpoint,
+                    runtime_endpoint=runtime_endpoint,
                     user_input=user_input,
                     session_id=session_id,
-                    session_state=session_state,
+                    metadata=metadata,
                     timeout_seconds=timeout_seconds,
                     request_id=request_id,
-                    caller_uid=caller_uid,
                     attempt=attempt,
-                    image_base64=image_base64,
                 )
-            except _TransientAgentEngineError as transient_exc:
+            except NonTransientProviderError:
+                raise
+            except TransientProviderError as transient_exc:
                 last_exc = transient_exc
                 if attempt >= attempts:
                     break
                 await asyncio.sleep(min(max_wait, min_wait * (2 ** (attempt - 1))))
                 continue
 
-        if isinstance(last_exc, AppException):
-            raise last_exc from last_exc
-        raise _TransientAgentEngineError(
-            str(last_exc) if last_exc else "Agent engine unavailable"
-        ) from last_exc
+        raise TransientProviderError(
+            str(last_exc) if last_exc else "Agent runtime unavailable"
+        )
+
+    def _load_user_profile(self, *, user_id: str) -> dict[str, Any]:
+        snapshot = self.db.collection("users").document(user_id).get()
+        if not getattr(snapshot, "exists", False):
+            return {}
+        payload = snapshot.to_dict() if hasattr(snapshot, "to_dict") else {}
+        if not isinstance(payload, dict):
+            return {}
+        return payload
+
+    @staticmethod
+    def _merge_state(base: dict[str, Any], overrides: dict[str, Any]) -> dict[str, Any]:
+        merged = dict(base)
+        for key, value in overrides.items():
+            if isinstance(value, dict) and isinstance(merged.get(key), dict):
+                merged[key] = AgentService._merge_state(merged[key], value)
+            else:
+                merged[key] = value
+        return merged
+
+    @staticmethod
+    def _compose_input_with_state(*, user_input: str, session_state: dict[str, Any]) -> str:
+        state_blob = json.dumps(session_state, ensure_ascii=False)
+        return f"[SESSION_STATE]{state_blob}[/SESSION_STATE]\n{user_input}"
+
+    def _build_user_context(self, *, user_id: str, agent: dict[str, Any]) -> dict[str, Any]:
+        user_profile = self._load_user_profile(user_id=user_id)
+        return {
+            "userName": user_profile.get("user_name")
+            or user_profile.get("display_name")
+            or user_profile.get("name")
+            or user_profile.get("email")
+            or user_id,
+            "investmentProfile": user_profile.get("investment_profile"),
+            "investmentMode": user_profile.get("investment_mode"),
+            "experienceYears": user_profile.get("experience_years"),
+            "riskToleranceLevel": user_profile.get("risk_tolerance_level"),
+            "marketKnowledge": user_profile.get("market_knowledge"),
+            "agentId": str(agent.get("id") or ""),
+            "agentType": agent.get("type"),
+            "agentMarkets": agent.get("markets") if isinstance(agent.get("markets"), list) else [],
+            "userId": user_id,
+        }
+
+    @staticmethod
+    def _try_parse_json(text: str) -> Any:
+        """Try to parse JSON from text, handling markdown code fences."""
+        stripped = text.strip()
+        # Direct JSON
+        try:
+            return json.loads(stripped)
+        except (json.JSONDecodeError, ValueError):
+            pass
+        # Markdown code fence: ```json ... ``` or ``` ... ```
+        if stripped.startswith("```"):
+            lines = stripped.split("\n")
+            # Remove first line (```json) and last line (```)
+            end = len(lines) - 1
+            while end > 0 and not lines[end].strip().startswith("```"):
+                end -= 1
+            inner = "\n".join(lines[1:end]).strip()
+            if inner:
+                try:
+                    return json.loads(inner)
+                except (json.JSONDecodeError, ValueError):
+                    pass
+        return None
+
+    @staticmethod
+    def _normalize_runtime_response(raw: Any, *, result_mode: str) -> dict[str, Any]:
+        """Normalize heterogeneous runtime responses into ``{result, session_id}``."""
+
+        # Already canonical: ``{"result": {...}}``
+        if isinstance(raw, dict) and "result" in raw:
+            return raw
+
+        # ADK event array: list of event dicts with ``content.parts``
+        if isinstance(raw, list):
+            return AgentService._normalize_adk_events(raw, result_mode=result_mode)
+
+        # Fallback: wrap the raw dict itself
+        if isinstance(raw, dict):
+            return {"result": raw}
+
+        return {"result": {"kind": "markdown", "data": str(raw)}}
+
+    @staticmethod
+    def _normalize_adk_events(events: list, *, result_mode: str) -> dict[str, Any]:
+        """Extract the final model answer and session_id from an ADK event array."""
+        final_text: str | None = None
+        session_id: str | None = None
+
+        # Walk events in reverse to find the last model response with visible text
+        for event in reversed(events):
+            if not isinstance(event, dict):
+                continue
+
+            content = event.get("content")
+            if not isinstance(content, dict) or content.get("role") != "model":
+                continue
+
+            parts = content.get("parts")
+            if not isinstance(parts, list):
+                continue
+
+            for part in parts:
+                if not isinstance(part, dict):
+                    continue
+                # Skip thinking parts
+                if part.get("thought"):
+                    continue
+                text = part.get("text")
+                if text and isinstance(text, str):
+                    final_text = text.strip()
+                    break
+
+            if final_text is not None:
+                # Extract session_id from stateDelta if available
+                actions = event.get("actions")
+                if isinstance(actions, dict):
+                    state_delta = actions.get("stateDelta")
+                    if isinstance(state_delta, dict) and state_delta:
+                        session_id = event.get("invocationId")
+                break
+
+        if final_text is None:
+            return {"result": {"kind": "markdown", "data": ""}}
+
+        # Try to parse as JSON for structured_json mode
+        data: Any = final_text
+        kind = result_mode
+        if result_mode == "structured_json":
+            data = AgentService._try_parse_json(final_text)
+            if data is None:
+                data = final_text
+                kind = "markdown"
+
+        result: dict[str, Any] = {"result": {"kind": kind, "data": data}}
+        if session_id:
+            result["session_id"] = session_id
+        return result
+
+    def _build_envelope(
+        self, *, agent: dict[str, Any], raw_result: dict[str, Any], session_id: str | None
+    ) -> dict[str, Any]:
+        agent_id = str(agent.get("id") or "")
+        interaction_mode = agent.get("interaction_mode", "conversation")
+        transport_mode = agent.get("transport_mode", "request_response")
+        result_mode = agent.get("result_mode", "markdown")
+        renderer_key = agent.get("renderer_key")
+
+        result_data = raw_result.get("result")
+        if result_data is None:
+            result_data = raw_result
+
+        result_kind = result_mode
+        if isinstance(result_data, dict) and "kind" in result_data:
+            result_kind = result_data.get("kind", result_mode)
+            result_payload = result_data.get("data", result_data)
+        else:
+            result_payload = result_data
+
+        if isinstance(result_data, dict) and "renderer_key" in result_data:
+            renderer_key = result_data.get("renderer_key", renderer_key)
+
+        return {
+            "agent_id": agent_id,
+            "interaction_mode": interaction_mode,
+            "transport_mode": transport_mode,
+            "session_id": raw_result.get("session_id") or session_id,
+            "result": {
+                "kind": result_kind,
+                "renderer_key": renderer_key,
+                "data": result_payload,
+            },
+        }
 
     async def invoke_agent(
         self,
@@ -465,93 +405,92 @@ class AgentService:
             raise AppException(
                 code="AGENT_INACTIVE",
                 detail="Agente inativo no registry",
-                status_code=409,
+                status_code=400,
             )
 
-        endpoint = str(agent.get("engine_endpoint") or "").strip()
-        if not endpoint:
+        runtime_endpoint = str(agent.get("runtime_endpoint") or "").strip()
+        if not runtime_endpoint:
             raise AppException(
-                code="AGENT_ENGINE_ENDPOINT_MISSING",
-                detail="Agente sem engine_endpoint configurado",
+                code="AGENT_RUNTIME_ENDPOINT_MISSING",
+                detail="Agente sem runtime_endpoint configurado",
                 status_code=422,
             )
 
         if self._is_circuit_open(normalized_agent_id):
             raise AppException(
-                code="AGENT_ENGINE_UNAVAILABLE",
+                code="AGENT_RUNTIME_UNAVAILABLE",
                 detail="Agente temporariamente indisponivel",
                 status_code=503,
             )
 
-        timeout_seconds = self._resolve_timeout(agent, self.settings.agent_engine_timeout_seconds)
+        timeout_seconds = self._resolve_timeout(agent, self.settings.agent_runtime_timeout_seconds)
         normalized_input = str(user_input or "").strip()
         if not normalized_input and not image_base64:
             normalized_input = "Ola"
-        effective_session_id = session_id
         effective_user_id = (caller_uid or "anonymous").strip() or "anonymous"
 
-        # Build user context state from profile (not Firestore session)
-        effective_session_state: dict[str, Any] | None = None
+        # Build metadata with user context
+        metadata: dict[str, Any] | None = None
         if caller_uid and normalized_input.lower() != "ping":
-            user_profile = self._load_user_profile(user_id=effective_user_id)
-            session_state = {
-                "userName": user_profile.get("user_name")
-                or user_profile.get("display_name")
-                or user_profile.get("name")
-                or user_profile.get("email")
-                or effective_user_id,
-                "investmentProfile": user_profile.get("investment_profile"),
-                "investmentMode": user_profile.get("investment_mode"),
-                "experienceYears": user_profile.get("experience_years"),
-                "riskToleranceLevel": user_profile.get("risk_tolerance_level"),
-                "marketKnowledge": user_profile.get("market_knowledge"),
-                "agentId": normalized_agent_id,
-                "agentType": agent.get("type"),
-                "agentMarkets": agent.get("markets") if isinstance(agent.get("markets"), list) else [],
-                "userId": effective_user_id,
-            }
+            user_context = self._build_user_context(user_id=effective_user_id, agent=agent)
             normalized_input = self._compose_input_with_state(
                 user_input=normalized_input,
-                session_state=session_state,
+                session_state=user_context,
             )
-            effective_session_state = session_state
+            metadata = user_context
+
+        # Always pass user_id so provider can build deterministic session IDs
+        metadata = metadata or {}
+        metadata["user_id"] = effective_user_id
+
+        if image_base64:
+            metadata["image_base64"] = image_base64
+
+        # Pass app_name from agent config so provider can skip /list-apps discovery
+        agent_app_name = str(agent.get("app_name") or "").strip()
+        if agent_app_name:
+            metadata = metadata or {}
+            metadata["app_name"] = agent_app_name
 
         started_at = perf_counter()
         try:
-            result = await self._invoke_with_retry(
+            raw_result = await self._invoke_with_retry(
                 agent_id=normalized_agent_id,
-                endpoint=endpoint,
+                runtime_endpoint=runtime_endpoint,
                 user_input=normalized_input,
-                session_id=effective_session_id,
-                session_state=effective_session_state,
+                session_id=session_id,
+                metadata=metadata,
                 timeout_seconds=timeout_seconds,
                 request_id=request_id,
-                caller_uid=caller_uid,
-                image_base64=image_base64,
             )
-        except _TransientAgentEngineError as exc:
+        except NonTransientProviderError as exc:
+            raise AppException(
+                code="AGENT_RUNTIME_ERROR",
+                detail=str(exc),
+                status_code=exc.status_code,
+            ) from exc
+        except TransientProviderError as exc:
             self._record_failure_and_maybe_open(normalized_agent_id)
             logger.warning(
-                "agent_engine_unavailable",
+                "agent_runtime_unavailable",
                 request_id=request_id,
                 agent_id=normalized_agent_id,
                 caller_uid=caller_uid,
                 error=str(exc),
             )
             raise AppException(
-                code="AGENT_ENGINE_UNAVAILABLE",
+                code="AGENT_RUNTIME_UNAVAILABLE",
                 detail="Agente temporariamente indisponivel",
                 status_code=503,
             ) from exc
 
         self._record_success(normalized_agent_id)
-        return {
-            "agent_id": normalized_agent_id,
-            "status": "success",
-            "duration_ms": int((perf_counter() - started_at) * 1000),
-            "result": result,
-            "session_id": effective_session_id,
-        }
+        result_mode = agent.get("result_mode", "markdown")
+        normalized_result = self._normalize_runtime_response(raw_result, result_mode=result_mode)
+        envelope = self._build_envelope(agent=agent, raw_result=normalized_result, session_id=session_id)
+        envelope["status"] = "success"
+        envelope["duration_ms"] = int((perf_counter() - started_at) * 1000)
+        return envelope
 
     def submit_feedback(
         self,
@@ -579,84 +518,6 @@ class AgentService:
             request_id=request_id,
         )
 
-    @staticmethod
-    def _parse_endpoint_parts(endpoint: str) -> tuple[str | None, str | None]:
-        pattern = r"^projects/(?P<project>[^/]+)/locations/(?P<location>[^/]+)/reasoningEngines/(?P<id>[^/]+)$"
-        match = re.match(pattern, endpoint.strip())
-        if not match:
-            return None, None
-        return match.group("project"), match.group("location")
-
-    @staticmethod
-    def _session_doc_id(*, user_id: str, agent_id: str) -> str:
-        normalized_user = str(user_id or "").strip().replace("/", "_")
-        normalized_agent = str(agent_id or "").strip().replace("/", "_")
-        return f"{normalized_user}__{normalized_agent}"
-
-    @staticmethod
-    def _new_session_doc_id(*, user_id: str, agent_id: str) -> str:
-        normalized_user = str(user_id or "").strip().replace("/", "_")
-        normalized_agent = str(agent_id or "").strip().replace("/", "_")
-        return f"{normalized_user}__{normalized_agent}__{uuid4().hex[:12]}"
-
-    @staticmethod
-    def _normalize_conversation_purpose(value: str | None) -> str:
-        purpose = str(value or "").strip()
-        if not purpose:
-            return "Sentido da conversa"
-        return purpose[:120]
-
-    @staticmethod
-    def _remote_session_id(local_session_id: str | None) -> str | None:
-        if not local_session_id:
-            return None
-        normalized = str(local_session_id).strip()
-        if not normalized:
-            return None
-        digest = hashlib.sha1(normalized.encode("utf-8")).hexdigest()
-        return f"s-{digest}"
-
-    @staticmethod
-    def _extract_remote_session_id(created_session: Any) -> str | None:
-        if created_session is None:
-            return None
-        if isinstance(created_session, dict):
-            for key in ("session_id", "id", "name"):
-                value = created_session.get(key)
-                if isinstance(value, str) and value.strip():
-                    return value.strip()
-            return None
-
-        for attr in ("session_id", "id", "name"):
-            value = getattr(created_session, attr, None)
-            if isinstance(value, str) and value.strip():
-                return value.strip()
-        return None
-
-    def _load_user_profile(self, *, user_id: str) -> dict[str, Any]:
-        snapshot = self.db.collection("users").document(user_id).get()
-        if not getattr(snapshot, "exists", False):
-            return {}
-        payload = snapshot.to_dict() if hasattr(snapshot, "to_dict") else {}
-        if not isinstance(payload, dict):
-            return {}
-        return payload
-
-    @staticmethod
-    def _merge_state(base: dict[str, Any], overrides: dict[str, Any]) -> dict[str, Any]:
-        merged = dict(base)
-        for key, value in overrides.items():
-            if isinstance(value, dict) and isinstance(merged.get(key), dict):
-                merged[key] = AgentService._merge_state(merged[key], value)
-            else:
-                merged[key] = value
-        return merged
-
-    @staticmethod
-    def _compose_input_with_state(*, user_input: str, session_state: dict[str, Any]) -> str:
-        state_blob = json.dumps(session_state, ensure_ascii=False)
-        return f"[SESSION_STATE]{state_blob}[/SESSION_STATE]\n{user_input}"
-
     async def create_session(
         self,
         *,
@@ -674,86 +535,47 @@ class AgentService:
         agent = self._get_agent_config(agent_id)
         normalized_agent_id = str(agent.get("id") or agent_id).strip()
         if not self._is_active(agent):
-            raise AppException(code="AGENT_INACTIVE", detail="Agente inativo no registry", status_code=409)
+            raise AppException(code="AGENT_INACTIVE", detail="Agente inativo no registry", status_code=400)
 
-        endpoint = str(agent.get("engine_endpoint") or "").strip()
-        if not endpoint:
+        runtime_endpoint = str(agent.get("runtime_endpoint") or "").strip()
+        if not runtime_endpoint:
             raise AppException(
-                code="AGENT_ENGINE_ENDPOINT_MISSING",
-                detail="Agente sem engine_endpoint configurado",
+                code="AGENT_RUNTIME_ENDPOINT_MISSING",
+                detail="Agente sem runtime_endpoint configurado",
                 status_code=422,
             )
 
+        initial_state = self._build_user_context(user_id=user_id, agent=agent)
+        if state_overrides and isinstance(state_overrides, dict):
+            initial_state = self._merge_state(initial_state, state_overrides)
+
         try:
-            vertexai = import_module("vertexai")
-        except Exception as exc:
+            result = await self.provider.create_session(
+                runtime_endpoint=runtime_endpoint,
+                user_id=user_id,
+                initial_state=initial_state,
+                timeout_seconds=self._resolve_timeout(agent, 30.0),
+            )
+        except (TransientProviderError, NonTransientProviderError) as exc:
             raise AppException(
-                code="AGENT_ENGINE_SDK_MISSING",
-                detail=f"SDK do Agent Engine nao esta disponivel no ambiente: {exc}",
-                status_code=500,
+                code="AGENT_SESSION_CREATE_FAILED",
+                detail=f"Falha ao criar sessao: {exc}",
+                status_code=502,
             ) from exc
 
-        endpoint_project, endpoint_location = self._parse_endpoint_parts(endpoint)
-        project_id = self.settings.agent_engine_project_id or self.settings.firebase_project_id or endpoint_project
-        location = self.settings.agent_engine_location or endpoint_location or "us-central1"
-        client = vertexai.Client(project=project_id, location=location)
-
-        try:
-            try:
-                adk_app = client.agent_engines.get(name=endpoint)
-            except TypeError:
-                adk_app = client.agent_engines.get(resource_name=endpoint)
-
-            # Build initial session state with user profile so agent context
-            # variables (e.g. userName) are available from the first interaction.
-            user_profile = self._load_user_profile(user_id=user_id)
-            initial_state = {
-                "userName": user_profile.get("user_name")
-                or user_profile.get("display_name")
-                or user_profile.get("name")
-                or user_profile.get("email")
-                or user_id,
-                "investmentProfile": user_profile.get("investment_profile"),
-                "investmentMode": user_profile.get("investment_mode"),
-                "experienceYears": user_profile.get("experience_years"),
-                "riskToleranceLevel": user_profile.get("risk_tolerance_level"),
-                "marketKnowledge": user_profile.get("market_knowledge"),
-                "agentId": normalized_agent_id,
-                "agentType": agent.get("type"),
-                "agentMarkets": agent.get("markets") if isinstance(agent.get("markets"), list) else [],
-                "userId": user_id,
-            }
-            if state_overrides and isinstance(state_overrides, dict):
-                initial_state.update(state_overrides)
-
-            created = await adk_app.async_create_session(user_id=user_id, state=initial_state)
-
-            if isinstance(created, dict):
-                session_id = str(created.get("id") or created.get("session_id") or "")
-            else:
-                session_id = str(getattr(created, "id", "") or getattr(created, "session_id", "") or "")
-
-            if not session_id:
-                raise AppException(
-                    code="AGENT_SESSION_CREATE_FAILED",
-                    detail="Agent Engine nao retornou session_id",
-                    status_code=502,
-                )
-        finally:
-            aclose = getattr(client, "aclose", None) or getattr(client, "close", None)
-            if callable(aclose):
-                try:
-                    result = aclose()
-                    if asyncio.iscoroutine(result):
-                        await result
-                except Exception:
-                    pass
+        session_id = str(result.get("session_id") or result.get("id") or "")
+        if not session_id:
+            raise AppException(
+                code="AGENT_SESSION_CREATE_FAILED",
+                detail="Runtime nao retornou session_id",
+                status_code=502,
+            )
 
         return {
             "session_id": session_id,
             "agent_id": normalized_agent_id,
             "user_id": user_id,
-            "name": "Nova conversa",
+            "name": str(result.get("name") or "Nova conversa"),
             "created": True,
             "status": "active",
         }
@@ -765,104 +587,46 @@ class AgentService:
 
         agent = self._get_agent_config(agent_id)
         normalized_agent_id = str(agent.get("id") or agent_id).strip()
-        endpoint = str(agent.get("engine_endpoint") or "").strip()
-        if not endpoint:
+        runtime_endpoint = str(agent.get("runtime_endpoint") or "").strip()
+        if not runtime_endpoint:
             raise AppException(
-                code="AGENT_ENGINE_ENDPOINT_MISSING",
-                detail="Agente sem engine_endpoint configurado",
+                code="AGENT_RUNTIME_ENDPOINT_MISSING",
+                detail="Agente sem runtime_endpoint configurado",
                 status_code=422,
             )
 
         try:
-            vertexai = import_module("vertexai")
-        except Exception as exc:
-            raise AppException(
-                code="AGENT_ENGINE_SDK_MISSING",
-                detail=f"SDK do Agent Engine nao esta disponivel no ambiente: {exc}",
-                status_code=500,
-            ) from exc
-
-        endpoint_project, endpoint_location = self._parse_endpoint_parts(endpoint)
-        project_id = self.settings.agent_engine_project_id or self.settings.firebase_project_id or endpoint_project
-        if not project_id:
-            raise AppException(
-                code="AGENT_ENGINE_CONFIG_INVALID",
-                detail="agent_engine_project_id nao configurado",
-                status_code=500,
-            )
-
-        location = self.settings.agent_engine_location or endpoint_location or "us-central1"
-        client = vertexai.Client(project=project_id, location=location)
-        try:
-            try:
-                adk_app = client.agent_engines.get(name=endpoint)
-            except TypeError:
-                adk_app = client.agent_engines.get(resource_name=endpoint)
-
-            response = await adk_app.async_list_sessions(user_id=user_id)
-
-            if isinstance(response, dict):
-                remote_sessions = response.get("sessions", [])
-            elif hasattr(response, "sessions"):
-                remote_sessions = response.sessions
-            else:
-                remote_sessions = []
-
-            if not isinstance(remote_sessions, list):
-                remote_sessions = list(remote_sessions) if remote_sessions else []
-
-            logger.info(
-                "agent_engine_list_sessions",
+            remote_sessions = await self.provider.list_sessions(
+                runtime_endpoint=runtime_endpoint,
                 user_id=user_id,
-                agent_id=normalized_agent_id,
-                count=len(remote_sessions),
+                timeout_seconds=self._resolve_timeout(agent, 30.0),
+            )
+        except (TransientProviderError, NonTransientProviderError) as exc:
+            logger.warning("agent_runtime_list_sessions_error", agent_id=normalized_agent_id, error=str(exc))
+            remote_sessions = []
+
+        sessions: list[dict[str, Any]] = []
+        for s in remote_sessions:
+            if not isinstance(s, dict):
+                continue
+            session_id = str(s.get("session_id") or s.get("id") or "")
+            if not session_id:
+                continue
+            name = str(s.get("name") or session_id)
+            sessions.append(
+                {
+                    "session_id": session_id,
+                    "name": name,
+                    "user_id": str(s.get("user_id") or user_id),
+                    "last_update_time": s.get("last_update_time"),
+                    "status": s.get("status", "active"),
+                }
             )
 
-            sessions: list[dict[str, Any]] = []
-            for s in remote_sessions:
-                if isinstance(s, dict):
-                    session_id = str(s.get("id") or s.get("session_id") or "")
-                    s_user_id = str(s.get("userId") or s.get("user_id") or "")
-                    last_update = s.get("last_update_time") or s.get("updateTime")
-                    state = s.get("state") or {}
-                else:
-                    session_id = str(getattr(s, "id", "") or getattr(s, "session_id", "") or "")
-                    s_user_id = str(getattr(s, "userId", "") or getattr(s, "user_id", "") or "")
-                    last_update = getattr(s, "last_update_time", None) or getattr(s, "updateTime", None)
-                    state = getattr(s, "state", None) or {}
-
-                if not session_id:
-                    continue
-
-                name = ""
-                if isinstance(state, dict):
-                    name = str(state.get("session_name") or state.get("name") or "").strip()
-                if not name:
-                    name = session_id
-
-                sessions.append(
-                    {
-                        "session_id": session_id,
-                        "name": name,
-                        "user_id": s_user_id,
-                        "last_update_time": last_update,
-                        "status": "active",
-                    }
-                )
-
-            sessions.sort(
-                key=lambda item: float(item.get("last_update_time") or 0),
-                reverse=True,
-            )
-        finally:
-            aclose = getattr(client, "aclose", None) or getattr(client, "close", None)
-            if callable(aclose):
-                try:
-                    result = aclose()
-                    if asyncio.iscoroutine(result):
-                        await result
-                except Exception:
-                    pass
+        sessions.sort(
+            key=lambda item: float(item.get("last_update_time") or 0),
+            reverse=True,
+        )
 
         return {
             "agent_id": normalized_agent_id,
@@ -885,64 +649,33 @@ class AgentService:
 
         agent = self._get_agent_config(agent_id)
         normalized_agent_id = str(agent.get("id") or agent_id).strip()
-        endpoint = str(agent.get("engine_endpoint") or "").strip()
-        if not endpoint:
+        runtime_endpoint = str(agent.get("runtime_endpoint") or "").strip()
+        if not runtime_endpoint:
             raise AppException(
-                code="AGENT_ENGINE_ENDPOINT_MISSING",
-                detail="Agente sem engine_endpoint configurado",
+                code="AGENT_RUNTIME_ENDPOINT_MISSING",
+                detail="Agente sem runtime_endpoint configurado",
                 status_code=422,
             )
 
         try:
-            vertexai = import_module("vertexai")
-        except Exception as exc:
-            raise AppException(
-                code="AGENT_ENGINE_SDK_MISSING",
-                detail=f"SDK do Agent Engine nao esta disponivel no ambiente: {exc}",
-                status_code=500,
-            ) from exc
-
-        endpoint_project, endpoint_location = self._parse_endpoint_parts(endpoint)
-        project_id = self.settings.agent_engine_project_id or self.settings.firebase_project_id or endpoint_project
-        location = self.settings.agent_engine_location or endpoint_location or "us-central1"
-        client = vertexai.Client(project=project_id, location=location)
-
-        try:
-            try:
-                adk_app = client.agent_engines.get(name=endpoint)
-            except TypeError:
-                adk_app = client.agent_engines.get(resource_name=endpoint)
-
-            session = await adk_app.async_get_session(user_id=user_id, session_id=normalized_session_id)
-
-            if isinstance(session, dict):
-                events = session.get("events", [])
-            else:
-                events = getattr(session, "events", []) or []
-
-            serializable_events = self._to_json_safe(events) if events else []
-        except Exception as exc:
-            logger.warning("agent_engine_get_session_error", session_id=normalized_session_id, error=str(exc))
+            result = await self.provider.get_session(
+                runtime_endpoint=runtime_endpoint,
+                session_id=normalized_session_id,
+                user_id=user_id,
+                timeout_seconds=self._resolve_timeout(agent, 30.0),
+            )
+        except (TransientProviderError, NonTransientProviderError) as exc:
             raise AppException(
                 code="AGENT_SESSION_NOT_FOUND",
-                detail="Sessao nao encontrada no Agent Engine",
+                detail="Sessao nao encontrada no runtime",
                 status_code=404,
             ) from exc
-        finally:
-            aclose = getattr(client, "aclose", None) or getattr(client, "close", None)
-            if callable(aclose):
-                try:
-                    result = aclose()
-                    if asyncio.iscoroutine(result):
-                        await result
-                except Exception:
-                    pass
 
         return {
             "session_id": normalized_session_id,
             "agent_id": normalized_agent_id,
             "user_id": user_id,
-            "events": serializable_events,
+            "events": result.get("events", []),
         }
 
     def generate_session_title(
@@ -962,7 +695,7 @@ class AgentService:
         normalized_agent_id = str(agent.get("id") or agent_id).strip()
         normalized_session_id = str(session_id or "").strip()
 
-        title = self._generate_title_via_llm(user_message=user_message, agent_response=agent_response)
+        title = self._generate_title_simple(user_message=user_message)
 
         return {
             "session_id": normalized_session_id,
@@ -971,29 +704,7 @@ class AgentService:
         }
 
     @staticmethod
-    def _generate_title_via_llm(*, user_message: str, agent_response: str) -> str:
-        settings = get_settings()
-        project_id = settings.agent_engine_project_id
-        location = settings.agent_engine_location
-
-        try:
-            vertexai = import_module("vertexai")
-            vertexai.init(project=project_id, location=location)
-            generative_models = import_module("vertexai.generative_models")
-            model = generative_models.GenerativeModel("gemini-2.0-flash")
-            prompt = (
-                "Com base na primeira troca de mensagens abaixo, gere um titulo CURTO (maximo 6 palavras) "
-                "que resuma o assunto da conversa. Responda SOMENTE com o titulo, sem aspas, sem pontuacao final.\n\n"
-                f"Usuario: {user_message[:300]}\n"
-                f"Agente: {agent_response[:300]}"
-            )
-            response = model.generate_content(prompt)
-            title = str(response.text or "").strip()
-            if title:
-                return title[:80]
-        except Exception:
-            logger.warning("generate_session_title_fallback", exc_info=True)
-
+    def _generate_title_simple(*, user_message: str) -> str:
         fallback = str(user_message or "").strip()[:60]
         return fallback or "Nova conversa"
 
@@ -1012,50 +723,27 @@ class AgentService:
 
         agent = self._get_agent_config(agent_id)
         normalized_agent_id = str(agent.get("id") or agent_id).strip()
-        endpoint = str(agent.get("engine_endpoint") or "").strip()
-        if not endpoint:
+        runtime_endpoint = str(agent.get("runtime_endpoint") or "").strip()
+        if not runtime_endpoint:
             raise AppException(
-                code="AGENT_ENGINE_ENDPOINT_MISSING",
-                detail="Agente sem engine_endpoint configurado",
+                code="AGENT_RUNTIME_ENDPOINT_MISSING",
+                detail="Agente sem runtime_endpoint configurado",
                 status_code=422,
             )
 
         try:
-            vertexai = import_module("vertexai")
-        except Exception as exc:
-            raise AppException(
-                code="AGENT_ENGINE_SDK_MISSING",
-                detail=f"SDK do Agent Engine nao esta disponivel no ambiente: {exc}",
-                status_code=500,
-            ) from exc
-
-        endpoint_project, endpoint_location = self._parse_endpoint_parts(endpoint)
-        project_id = self.settings.agent_engine_project_id or self.settings.firebase_project_id or endpoint_project
-        location = self.settings.agent_engine_location or endpoint_location or "us-central1"
-        client = vertexai.Client(project=project_id, location=location)
-        try:
-            try:
-                adk_app = client.agent_engines.get(name=endpoint)
-            except TypeError:
-                adk_app = client.agent_engines.get(resource_name=endpoint)
-
-            await adk_app.async_delete_session(user_id=user_id, session_id=normalized_session_id)
-        except Exception as exc:
-            logger.warning("agent_engine_delete_session_error", session_id=normalized_session_id, error=str(exc))
+            await self.provider.delete_session(
+                runtime_endpoint=runtime_endpoint,
+                session_id=normalized_session_id,
+                user_id=user_id,
+                timeout_seconds=self._resolve_timeout(agent, 30.0),
+            )
+        except (TransientProviderError, NonTransientProviderError) as exc:
             raise AppException(
                 code="AGENT_SESSION_DELETE_FAILED",
-                detail="Falha ao excluir sessao no Agent Engine",
+                detail=f"Falha ao excluir sessao: {exc}",
                 status_code=502,
             ) from exc
-        finally:
-            aclose = getattr(client, "aclose", None) or getattr(client, "close", None)
-            if callable(aclose):
-                try:
-                    result = aclose()
-                    if asyncio.iscoroutine(result):
-                        await result
-                except Exception:
-                    pass
 
         return {
             "session_id": normalized_session_id,

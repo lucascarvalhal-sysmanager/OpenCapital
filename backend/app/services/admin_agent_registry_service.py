@@ -25,6 +25,26 @@ _SENSITIVE_CONFIG_KEYS = {
 }
 
 
+_SNAKE_TO_CAMEL: dict[str, str] = {
+    "runtime_endpoint": "runtimeEndpoint",
+    "app_name": "appName",
+    "interaction_mode": "interactionMode",
+    "transport_mode": "transportMode",
+    "result_mode": "resultMode",
+    "renderer_key": "rendererKey",
+    "supports_session": "supportsSession",
+    "input_schema": "inputSchema",
+    "created_at": "createdAt",
+    "updated_at": "updatedAt",
+    "created_by": "createdBy",
+    "updated_by": "updatedBy",
+}
+
+
+def _to_camel_keys(data: dict[str, Any]) -> dict[str, Any]:
+    return {_SNAKE_TO_CAMEL.get(k, k): v for k, v in data.items()}
+
+
 class AdminAgentRegistryService:
     def __init__(self, db_client=None) -> None:
         self.db = db_client or firestore.client(app=get_firebase_app())
@@ -198,20 +218,33 @@ class AdminAgentRegistryService:
         raw = snapshot.to_dict() if hasattr(snapshot, "to_dict") else {}
         if not isinstance(raw, dict):
             raw = {}
-        raw.setdefault("id", getattr(snapshot, "id", ""))
+        doc_id = getattr(snapshot, "id", "")
         # Retrocompatibilidade: engine_endpoint → runtime_endpoint
         if "engine_endpoint" in raw and "runtime_endpoint" not in raw:
             raw["runtime_endpoint"] = raw.pop("engine_endpoint")
         elif "engine_endpoint" in raw:
             raw.pop("engine_endpoint", None)
-        # Defaults para docs legados
-        raw.setdefault("interaction_mode", "conversation")
-        raw.setdefault("transport_mode", "request_response")
-        raw.setdefault("result_mode", "markdown")
-        raw.setdefault("renderer_key", None)
-        raw.setdefault("supports_session", True)
-        raw.setdefault("input_schema", None)
-        return raw
+
+        return {
+            "id": raw.get("id") or doc_id,
+            "name": raw.get("name", ""),
+            "description": raw.get("description", ""),
+            "type": raw.get("type", ""),
+            "markets": raw.get("markets", []),
+            "status": raw.get("status", "active"),
+            "runtimeEndpoint": raw.get("runtime_endpoint", ""),
+            "appName": raw.get("app_name") or None,
+            "interactionMode": raw.get("interaction_mode", "conversation"),
+            "transportMode": raw.get("transport_mode", "request_response"),
+            "resultMode": raw.get("result_mode", "markdown"),
+            "rendererKey": raw.get("renderer_key") or None,
+            "supportsSession": raw.get("supports_session", True),
+            "inputSchema": raw.get("input_schema") or None,
+            "config": raw.get("config") or {},
+            "createdAt": raw.get("created_at"),
+            "updatedAt": raw.get("updated_at"),
+            "createdBy": raw.get("created_by"),
+        }
 
     def _get_doc_or_404(self, agent_id: str):
         normalized_id = self._normalize_text(agent_id)
@@ -252,6 +285,8 @@ class AdminAgentRegistryService:
         renderer_key = self._normalize_text(payload.get("renderer_key") or "")
         result_mode = self._normalize_result_mode(payload.get("result_mode"))
 
+        app_name = self._normalize_text(payload.get("app_name") or "")
+
         data = {
             "id": doc_ref.id,
             "name": self._require_non_empty(payload.get("name"), field="name", detail="Nome e obrigatorio"),
@@ -268,6 +303,7 @@ class AdminAgentRegistryService:
                 field="runtime_endpoint",
                 detail="runtime_endpoint e obrigatorio",
             ),
+            "app_name": app_name or None,
             "interaction_mode": interaction_mode,
             "transport_mode": transport_mode,
             "result_mode": result_mode,
@@ -282,32 +318,34 @@ class AdminAgentRegistryService:
         }
 
         doc_ref.set(data)
-        return data
+        return _to_camel_keys(data)
 
     def update_agent(self, *, agent_id: str, payload: dict[str, Any], user_uid: str) -> dict[str, Any]:
         doc_ref, snapshot = self._get_doc_or_404(agent_id)
-        current = self._to_payload(snapshot)
+        current = self._to_payload(snapshot)  # camelCase keys
 
-        # Retrocompatibilidade: ler engine_endpoint como runtime_endpoint
-        current_runtime = current.get("runtime_endpoint") or current.get("engine_endpoint", "")
+        current_runtime = current.get("runtimeEndpoint", "")
 
         interaction_mode = self._normalize_interaction_mode(
-            payload.get("interaction_mode", current.get("interaction_mode", "conversation"))
+            payload.get("interaction_mode", current.get("interactionMode", "conversation"))
         )
         transport_mode = self._normalize_transport_mode(
-            payload.get("transport_mode", current.get("transport_mode", "request_response"))
+            payload.get("transport_mode", current.get("transportMode", "request_response"))
         )
         supports_session = bool(
-            payload.get("supports_session", current.get("supports_session", False))
+            payload.get("supports_session", current.get("supportsSession", False))
         )
 
         self._validate_cross_field_rules(interaction_mode, transport_mode, supports_session)
 
-        raw_renderer = payload.get("renderer_key", current.get("renderer_key"))
+        raw_renderer = payload.get("renderer_key", current.get("rendererKey"))
         renderer_key = self._normalize_text(raw_renderer or "")
         result_mode = self._normalize_result_mode(
-            payload.get("result_mode", current.get("result_mode", "markdown"))
+            payload.get("result_mode", current.get("resultMode", "markdown"))
         )
+
+        raw_app_name = payload.get("app_name", current.get("appName"))
+        app_name = self._normalize_text(raw_app_name or "")
 
         update_data = {
             "name": self._require_non_empty(
@@ -332,13 +370,14 @@ class AdminAgentRegistryService:
                 field="runtime_endpoint",
                 detail="runtime_endpoint e obrigatorio",
             ),
+            "app_name": app_name or None,
             "interaction_mode": interaction_mode,
             "transport_mode": transport_mode,
             "result_mode": result_mode,
             "renderer_key": renderer_key or None,
             "supports_session": supports_session,
             "input_schema": self._sanitize_input_schema(
-                payload.get("input_schema", current.get("input_schema"))
+                payload.get("input_schema", current.get("inputSchema"))
             ),
             "config": self._sanitize_config(payload.get("config", current.get("config") or {})),
             "updated_at": self._now_iso(),
@@ -347,13 +386,12 @@ class AdminAgentRegistryService:
 
         doc_ref.update(update_data)
         merged = {
-            **current,
             **update_data,
             "id": current.get("id") or agent_id,
-            "created_at": current.get("created_at"),
-            "created_by": current.get("created_by"),
+            "created_at": current.get("createdAt"),
+            "created_by": current.get("createdBy"),
         }
-        return merged
+        return _to_camel_keys(merged)
 
     def delete_agent(self, *, agent_id: str) -> None:
         doc_ref, _ = self._get_doc_or_404(agent_id)

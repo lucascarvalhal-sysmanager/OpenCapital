@@ -2,16 +2,20 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
+from pydantic.alias_generators import to_camel
 
 
 class AdminAgentPayload(BaseModel):
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
     name: str = Field(min_length=1)
     description: str = Field(min_length=1)
     type: str = Field(min_length=1)
     markets: list[str] = Field(min_length=1)
     status: str = Field(min_length=1)
     runtime_endpoint: str = Field(min_length=1)
+    app_name: str | None = None
     interaction_mode: Literal["conversation", "action"] = "conversation"
     transport_mode: Literal["request_response", "stream"] = "request_response"
     result_mode: Literal["markdown", "structured_json"] = "markdown"
@@ -19,6 +23,26 @@ class AdminAgentPayload(BaseModel):
     supports_session: bool = False
     input_schema: dict[str, Any] | None = None
     config: dict[str, Any] = Field(default_factory=dict)
+
+
+class AgentResult(BaseModel):
+    kind: Literal["markdown", "structured_json"]
+    renderer_key: str | None = None
+    data: Any = None
+
+
+class AgentError(BaseModel):
+    code: str
+    detail: str
+
+
+class AgentEnvelope(BaseModel):
+    agent_id: str
+    interaction_mode: Literal["conversation", "action"]
+    transport_mode: Literal["request_response", "stream"]
+    session_id: str | None = None
+    result: AgentResult | None = None
+    error: AgentError | None = None
 
 
 class AgentInvokePayload(BaseModel):
