@@ -23,6 +23,16 @@ def _sanitize_agent_result(result: object) -> dict:
     if not isinstance(result, dict):
         return {"events": []}
 
+    # Canonical envelope format: {kind, data, renderer_key}
+    if "kind" in result:
+        sanitized: dict = {"kind": result["kind"]}
+        if "data" in result:
+            sanitized["data"] = result["data"]
+        if result.get("renderer_key"):
+            sanitized["renderer_key"] = result["renderer_key"]
+        return sanitized
+
+    # Legacy ADK events format: {events: [...]}
     events = result.get("events")
     if not isinstance(events, list):
         return {"events": []}

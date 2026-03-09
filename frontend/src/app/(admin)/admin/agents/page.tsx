@@ -1,17 +1,30 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ArrowLeft, Plus } from "lucide-react";
 
 import { AgentFormDialog } from "@/components/admin/agents/AgentFormDialog";
 import { AgentRegistryTable } from "@/components/admin/agents/AgentRegistryTable";
-import type { AdminAgent, AdminAgentPayload, AgentStatus } from "@/components/admin/agents/types";
+import type { AdminAgent } from "@/components/admin/agents/types";
 import { Button } from "@/components/ui/button";
 import { apiRequest } from "@/lib/api-client";
 
 type AgentsResponse = {
   agents?: AdminAgent[];
+};
+
+type AgentFormData = {
+  name: string;
+  slug: string;
+  tagline: string;
+  description: string;
+  features: string;
+  ctaText: string;
+  icon: string;
+  color: string;
+  status: "active" | "inactive";
+  runtimeEndpoint: string;
 };
 
 export default function AdminAgentsPage() {
@@ -20,13 +33,10 @@ export default function AdminAgentsPage() {
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const [search, setSearch] = useState("");
-  const [filterType, setFilterType] = useState("");
-
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingAgent, setEditingAgent] = useState<AdminAgent | null>(null);
 
-  const formMode = useMemo(() => (editingAgent ? "edit" : "create"), [editingAgent]);
+  const formMode = editingAgent ? "edit" : "create";
 
   const loadAgents = useCallback(async () => {
     setIsLoading(true);
@@ -45,19 +55,38 @@ export default function AdminAgentsPage() {
     void loadAgents();
   }, [loadAgents]);
 
-  async function handleCreateOrUpdate(payload: AdminAgentPayload) {
+  async function handleSubmit(formData: AgentFormData) {
     setIsSaving(true);
     setError(null);
+
+    const features = formData.features
+      .split(",")
+      .map((f) => f.trim())
+      .filter(Boolean);
+
+    const body = {
+      name: formData.name.trim(),
+      slug: formData.slug.trim(),
+      tagline: formData.tagline.trim(),
+      description: formData.description.trim(),
+      features,
+      ctaText: formData.ctaText.trim() || "Iniciar conversa",
+      icon: formData.icon || "bot",
+      color: formData.color || "primary",
+      status: formData.status,
+      runtimeEndpoint: formData.runtimeEndpoint.trim(),
+    };
+
     try {
       if (editingAgent) {
         await apiRequest(`/api/v1/admin/agents/${editingAgent.id}`, {
           method: "PATCH",
-          body: payload,
+          body,
         });
       } else {
         await apiRequest("/api/v1/admin/agents", {
           method: "POST",
-          body: payload,
+          body,
         });
       }
       setIsFormOpen(false);
@@ -68,19 +97,6 @@ export default function AdminAgentsPage() {
     } finally {
       setIsSaving(false);
     }
-  }
-
-  async function handleToggleStatus(agent: AdminAgent, nextStatus: AgentStatus) {
-    setEditingAgent(agent);
-    await handleCreateOrUpdate({
-      name: agent.name,
-      description: agent.description,
-      type: agent.type,
-      markets: agent.markets,
-      status: nextStatus,
-      engine_endpoint: agent.engine_endpoint,
-      config: agent.config,
-    });
   }
 
   async function handleDelete(agent: AdminAgent) {
@@ -107,9 +123,9 @@ export default function AdminAgentsPage() {
         >
           <ArrowLeft className="size-4" /> Voltar para admin
         </Link>
-        <h1 className="text-h1 tracking-tight">Admin de Agentes</h1>
+        <h1 className="text-h1 tracking-tight">Registro de Agentes</h1>
         <p className="text-data text-muted-foreground">
-          Gerencie o registry de agentes de IA que sera exibido aos traders.
+          Gerencie os agentes da plataforma. Cadastre nome, slug, descricao e endpoint de runtime.
         </p>
       </div>
 
@@ -132,16 +148,11 @@ export default function AdminAgentsPage() {
       {!isLoading ? (
         <AgentRegistryTable
           agents={agents}
-          search={search}
-          filterType={filterType}
           isSaving={isSaving}
-          onSearchChange={setSearch}
-          onFilterTypeChange={setFilterType}
           onEdit={(agent) => {
             setEditingAgent(agent);
             setIsFormOpen(true);
           }}
-          onToggleStatus={(agent, status) => handleToggleStatus(agent, status)}
           onDelete={(agent) => handleDelete(agent)}
         />
       ) : null}
@@ -155,7 +166,7 @@ export default function AdminAgentsPage() {
           setIsFormOpen(false);
           setEditingAgent(null);
         }}
-        onSubmit={handleCreateOrUpdate}
+        onSubmit={handleSubmit}
       />
     </main>
   );

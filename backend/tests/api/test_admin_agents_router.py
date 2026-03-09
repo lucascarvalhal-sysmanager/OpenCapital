@@ -40,47 +40,77 @@ def _patch_auth(monkeypatch: pytest.MonkeyPatch, *, role: str = "admin") -> None
     monkeypatch.setattr(security.auth, "verify_id_token", _fake_verify_id_token)
 
 
+_SAMPLE_AGENT = {
+    "id": "agent-1",
+    "name": "News IA",
+    "slug": "news-ia",
+    "tagline": "Analise de noticias",
+    "description": "Agente para analise automatica de noticias financeiras",
+    "features": ["Analise de sentimento"],
+    "ctaText": "Iniciar conversa",
+    "status": "active",
+    "runtimeEndpoint": "https://news.run.app",
+    "available": True,
+    "createdAt": "2026-03-07T00:00:00+00:00",
+    "updatedAt": "2026-03-07T00:00:00+00:00",
+    "createdBy": "admin-1",
+    "updatedBy": "admin-1",
+}
+
+
 class _DummyAdminAgentRegistryService:
     def __init__(self) -> None:
-        self._items = {
-            "agent-1": {
-                "id": "agent-1",
-                "name": "Scalper IA",
-                "description": "desc",
-                "type": "scalper",
-                "markets": ["B3"],
-                "status": "active",
-                "engine_endpoint": "projects/a/locations/us/reasoningEngines/1",
-                "config": {"risk": "low"},
-                "created_at": "2026-03-07T00:00:00+00:00",
-                "updated_at": "2026-03-07T00:00:00+00:00",
-                "created_by": "admin-1",
-            }
-        }
+        self._agents = {"agent-1": dict(_SAMPLE_AGENT)}
 
     def list_agents(self):
         return {
-            "agents": list(self._items.values()),
+            "agents": list(self._agents.values()),
             "updated_at": "2026-03-07T00:00:00+00:00",
         }
 
     def get_agent(self, *, agent_id: str):
         from app.core.exceptions import AppException
 
-        item = self._items.get(agent_id)
-        if not item:
+        agent = self._agents.get(agent_id)
+        if not agent:
             raise AppException(code="AGENT_NOT_FOUND", detail="Agente nao encontrado", status_code=404)
-        return {"agent": item, "updated_at": "2026-03-07T00:00:00+00:00"}
+        return {"agent": agent, "updated_at": "2026-03-07T00:00:00+00:00"}
 
-    def create_agent(self, *, payload, user_uid: str):
-        created = {"id": "agent-2", **payload, "created_by": user_uid, "updated_by": user_uid}
-        return created
+    def create_agent(self, *, payload: dict, user_uid: str):
+        new_agent = {
+            "id": "agent-new",
+            "name": payload.get("name", ""),
+            "slug": payload.get("slug", ""),
+            "tagline": payload.get("tagline", ""),
+            "description": payload.get("description", ""),
+            "features": payload.get("features", []),
+            "ctaText": payload.get("cta_text", "Iniciar conversa"),
+            "status": payload.get("status", "active"),
+            "runtimeEndpoint": payload.get("runtime_endpoint", ""),
+            "available": bool(payload.get("runtime_endpoint")),
+            "createdBy": user_uid,
+            "updatedBy": user_uid,
+        }
+        self._agents["agent-new"] = new_agent
+        return new_agent
 
-    def update_agent(self, *, agent_id: str, payload, user_uid: str):
-        return {"id": agent_id, **payload, "updated_by": user_uid}
+    def update_agent(self, *, agent_id: str, payload: dict, user_uid: str):
+        from app.core.exceptions import AppException
+
+        if agent_id not in self._agents:
+            raise AppException(code="AGENT_NOT_FOUND", detail="Agente nao encontrado", status_code=404)
+        agent = dict(self._agents[agent_id])
+        agent["name"] = payload.get("name", agent["name"])
+        agent["updatedBy"] = user_uid
+        self._agents[agent_id] = agent
+        return agent
 
     def delete_agent(self, *, agent_id: str):
-        return None
+        from app.core.exceptions import AppException
+
+        if agent_id not in self._agents:
+            raise AppException(code="AGENT_NOT_FOUND", detail="Agente nao encontrado", status_code=404)
+        del self._agents[agent_id]
 
 
 def test_admin_agents_requires_authentication(client: TestClient) -> None:
@@ -101,7 +131,7 @@ def test_admin_agents_rejects_non_admin(
     assert response.json()["error"]["code"] == "FORBIDDEN"
 
 
-def test_admin_agents_crud_routes(
+def test_list_agents(
     client: TestClient,
     monkeypatch: pytest.MonkeyPatch,
     auth_headers: dict[str, str],
@@ -111,31 +141,101 @@ def test_admin_agents_crud_routes(
     _patch_auth(monkeypatch, role="admin")
     monkeypatch.setattr(module, "get_admin_agent_registry_service", lambda: _DummyAdminAgentRegistryService())
 
-    payload = {
-        "name": "Novo Agente",
-        "description": "desc",
-        "type": "swing",
-        "markets": ["indice"],
-        "status": "active",
-        "engine_endpoint": "projects/a/locations/us/reasoningEngines/2",
-        "config": {"risk": "medium"},
-    }
+    resp = client.get("/api/v1/admin/agents", headers=auth_headers)
+    assert resp.status_code == 200
+    agents = resp.json()["data"]["agents"]
+    assert len(agents) == 1
+    assert agents[0]["name"] == "News IA"
 
-    list_resp = client.get("/api/v1/admin/agents", headers=auth_headers)
-    assert list_resp.status_code == 200
-    assert list_resp.json()["data"]["agents"][0]["id"] == "agent-1"
 
-    get_resp = client.get("/api/v1/admin/agents/agent-1", headers=auth_headers)
-    assert get_resp.status_code == 200
-    assert get_resp.json()["data"]["agent"]["id"] == "agent-1"
+def test_get_agent(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    auth_headers: dict[str, str],
+) -> None:
+    from app.api.v1 import admin_agents_router as module
 
-    create_resp = client.post("/api/v1/admin/agents", headers=auth_headers, json=payload)
-    assert create_resp.status_code == 200
-    assert create_resp.json()["data"]["id"] == "agent-2"
+    _patch_auth(monkeypatch, role="admin")
+    monkeypatch.setattr(module, "get_admin_agent_registry_service", lambda: _DummyAdminAgentRegistryService())
 
-    patch_resp = client.patch("/api/v1/admin/agents/agent-1", headers=auth_headers, json=payload)
-    assert patch_resp.status_code == 200
-    assert patch_resp.json()["data"]["id"] == "agent-1"
+    resp = client.get("/api/v1/admin/agents/agent-1", headers=auth_headers)
+    assert resp.status_code == 200
+    assert resp.json()["data"]["agent"]["slug"] == "news-ia"
 
-    delete_resp = client.delete("/api/v1/admin/agents/agent-1", headers=auth_headers)
-    assert delete_resp.status_code == 204
+
+def test_get_nonexistent_agent(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    auth_headers: dict[str, str],
+) -> None:
+    from app.api.v1 import admin_agents_router as module
+
+    _patch_auth(monkeypatch, role="admin")
+    monkeypatch.setattr(module, "get_admin_agent_registry_service", lambda: _DummyAdminAgentRegistryService())
+
+    resp = client.get("/api/v1/admin/agents/nonexistent", headers=auth_headers)
+    assert resp.status_code == 404
+
+
+def test_create_agent(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    auth_headers: dict[str, str],
+) -> None:
+    from app.api.v1 import admin_agents_router as module
+
+    _patch_auth(monkeypatch, role="admin")
+    monkeypatch.setattr(module, "get_admin_agent_registry_service", lambda: _DummyAdminAgentRegistryService())
+
+    resp = client.post(
+        "/api/v1/admin/agents",
+        headers=auth_headers,
+        json={
+            "name": "Chart IA",
+            "slug": "chart-ia",
+            "tagline": "Analise grafica",
+            "description": "Agente para analise de graficos",
+        },
+    )
+    assert resp.status_code == 200
+    data = resp.json()["data"]
+    assert data["name"] == "Chart IA"
+    assert data["slug"] == "chart-ia"
+
+
+def test_update_agent(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    auth_headers: dict[str, str],
+) -> None:
+    from app.api.v1 import admin_agents_router as module
+
+    _patch_auth(monkeypatch, role="admin")
+    monkeypatch.setattr(module, "get_admin_agent_registry_service", lambda: _DummyAdminAgentRegistryService())
+
+    resp = client.patch(
+        "/api/v1/admin/agents/agent-1",
+        headers=auth_headers,
+        json={
+            "name": "News IA v2",
+            "slug": "news-ia",
+            "tagline": "Analise de noticias",
+            "description": "Agente para analise automatica de noticias financeiras",
+        },
+    )
+    assert resp.status_code == 200
+    assert resp.json()["data"]["name"] == "News IA v2"
+
+
+def test_delete_agent(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    auth_headers: dict[str, str],
+) -> None:
+    from app.api.v1 import admin_agents_router as module
+
+    _patch_auth(monkeypatch, role="admin")
+    monkeypatch.setattr(module, "get_admin_agent_registry_service", lambda: _DummyAdminAgentRegistryService())
+
+    resp = client.delete("/api/v1/admin/agents/agent-1", headers=auth_headers)
+    assert resp.status_code == 204

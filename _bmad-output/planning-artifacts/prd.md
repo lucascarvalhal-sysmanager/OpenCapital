@@ -33,7 +33,7 @@ editHistory:
 
 O ai-finance-app é uma plataforma web B2C de inteligência artificial para o mercado financeiro brasileiro que transforma traders em investidores. O produto resolve uma falha estrutural do mercado: plataformas de trading oferecem ferramentas sem orientação, cursos ensinam teoria sem suporte na execução, e bots automatizam entradas sem otimizar saídas. O resultado é um ciclo de perda e desistência que afeta massivamente quem entra na bolsa.
 
-A plataforma consome agentes de IA especializados provisionados no Google Agent Engine, desenvolvidos por um time dedicado e versionados na pasta `agents/`. No MVP, a plataforma entrega a infraestrutura completa de consumo: registry de agentes, interface de interação, logs de auditoria e feedback — pronta para operar quando os agentes forem entregues. Educação integrada via vídeos gravados (Panda Video), aulas ao vivo (Zoom) e biblioteca de materiais (PDFs, planilhas). Gamificação com XP, ranks, streaks, missões e leaderboard impulsiona engajamento. Mercados suportados: B3 (ações), índice e cripto.
+A plataforma consome agentes de IA especializados expostos por APIs dedicadas em Cloud Run e operados por um time externo. No MVP, a plataforma entrega a infraestrutura completa de consumo: registry de agentes com metadata de runtime, interface de interação para modos conversacional e action, logs de auditoria e feedback — pronta para operar conforme os agentes forem disponibilizados. Educação integrada via vídeos gravados (Panda Video), aulas ao vivo (Zoom) e biblioteca de materiais (PDFs, planilhas). Gamificação com XP, ranks, streaks, missões e leaderboard impulsiona engajamento. Mercados suportados: B3 (ações), índice e cripto.
 
 Modelo B2C com assinatura de R$ 299/mês via Hotmart. Metas: 10.000 usuários no 2º trimestre, R$ 5M MRR, churn 3-5%, performance da carteira recomendada 1.5x CDI.
 
@@ -41,7 +41,7 @@ Modelo B2C com assinatura de R$ 299/mês via Hotmart. Metas: 10.000 usuários no
 
 O diferencial não é a automação — é o **resultado que surpreende**. Os agentes entregam análises e execuções que o trader sozinho não pensaria, com resultados acima do esperado. Enquanto concorrentes tratam IA como ferramenta auxiliar (alertas, indicadores), o ai-finance-app posiciona a IA como **operador principal**. O trader deixa de operar e passa a investir — seu dia a dia se resume a observar ganhos e aportar mais capital.
 
-Nenhuma solução conhecida no mercado brasileiro ou global combina educação embeddada + agentes de IA autônomos + operação automatizada em uma única plataforma comercial B2C para traders. É a primeira plataforma comercial que posiciona agentes de IA como funcionalidade core para operação financeira. Os agentes são desenvolvidos por um time dedicado e consumidos pela plataforma via Agent Engine.
+Nenhuma solução conhecida no mercado brasileiro ou global combina educação embeddada + agentes de IA autônomos + operação automatizada em uma única plataforma comercial B2C para traders. É a primeira plataforma comercial que posiciona agentes de IA como funcionalidade core para operação financeira. Os agentes são desenvolvidos por um time dedicado e consumidos pela plataforma via facade backend, a partir de runtimes externos.
 
 **Posicionamento competitivo:**
 - **Mercado brasileiro:** Não existe plataforma B2C com agentes de IA agenticos para operação financeira
@@ -57,7 +57,7 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 | Complexidade | Alta — mercado regulado, dados sensíveis, risco real de capital |
 | Contexto | Greenfield — produto novo, construção do zero |
 | Billing | Hotmart (externo) — webhooks compra/cancelamento/vencimento |
-| Stack de IA | ADK + Google Agent Engine (consumo — agentes desenvolvidos por time separado, versionados em `agents/`) |
+| Stack de IA | APIs de agentes em Cloud Run consumidas via backend facade (agentes desenvolvidos por time separado) |
 | Banco de dados | Firebase (Firestore) |
 | Autenticação | Firebase Auth |
 | Dados operacionais | Input manual de resultados do bot Nelogica via operador |
@@ -110,15 +110,15 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 
 ### MVP — Plataforma + Infraestrutura de Agentes (Phase 1)
 
-**Filosofia:** Entregar a plataforma completa com toda a infraestrutura pronta para consumo dos agentes. Os agentes de IA são desenvolvidos por um time dedicado em paralelo e provisionados no Agent Engine. A plataforma foca em: autenticação, educação, gamificação, operação, administração e a camada de consumo/registry de agentes.
+**Filosofia:** Entregar a plataforma completa com toda a infraestrutura pronta para consumo dos agentes. Os agentes de IA são desenvolvidos por um time dedicado em paralelo e publicados como runtimes externos. A plataforma foca em: autenticação, educação, gamificação, operação, administração e a camada de consumo/registry de agentes.
 
 **Desenvolvimento:** Via agentes de IA. Timeline: 1 semana.
 
 **Capabilities do MVP:**
 
 1. **Plataforma SPA** com autenticação via Firebase Auth + provisionamento via webhooks Hotmart (compra/cancelamento/vencimento)
-2. **Registry de agentes de IA** — cadastro, visualização e gerenciamento de agentes provisionados no Agent Engine. Admin cadastra informações dos agentes (nome, descrição, tipo, mercados, configurações). Agentes desenvolvidos por time separado
-3. **Infraestrutura de comunicação com Agent Engine** — camada de integração pronta (circuit breaker, timeout, retry, logs) para quando agentes estiverem operacionais
+2. **Registry de agentes de IA** — cadastro, visualização e gerenciamento de agentes consumidos pela plataforma. Admin cadastra informações dos agentes (nome, descrição, tipo, mercados, status, metadata de runtime, configurações e modo de interação). Agentes desenvolvidos por time separado
+3. **Infraestrutura de runtime de agentes** — camada de integração backend pronta (circuit breaker, timeout, retry, logs, contrato canônico) para consumir agentes expostos por APIs externas em Cloud Run
 4. **3 mercados suportados:** B3 (ações), índice, cripto (estrutura de dados pronta)
 5. **Dashboard de performance** com comparativo vs CDI
 6. **Assessment inicial** de nível do trader (iniciante/intermediário/avançado)
@@ -199,7 +199,7 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 
 **Cena de Abertura:** Alex e sócios gerenciam a plataforma: cadastro de agentes de IA, aulas ao vivo, materiais da biblioteca, monitoramento de métricas e catálogo de produtos.
 
-**Ação Crescente:** Painel admin. Cadastra informações de um novo agente de IA no registry (nome, descrição, tipo, mercados, configurações) — o agente em si é provisionado no Agent Engine pelo time de agentes. Agenda aulas ao vivo via Zoom na grade da semana. Gerencia vídeos gravados via Panda Video API (categorias, assuntos). Faz upload de PDFs e planilhas para a biblioteca. Configura exibição por nível de trader. Verifica métricas: assinantes, churn, MRR, engajamento.
+**Ação Crescente:** Painel admin. Cadastra informações de um novo agente de IA no registry (nome, descrição, tipo, mercados, configurações, endpoint de runtime, modo de interação, modo de resultado) — o agente em si é mantido pelo time de agentes. Agenda aulas ao vivo via Zoom na grade da semana. Gerencia vídeos gravados via Panda Video API (categorias, assuntos). Faz upload de PDFs e planilhas para a biblioteca. Configura exibição por nível de trader. Verifica métricas: assinantes, churn, MRR, engajamento.
 
 **Clímax:** Dashboard mostra churn em 4.8% — perto do limite. Investiga: traders de cripto saindo. Ação antes da crise.
 
@@ -257,7 +257,7 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 |-----------|----------|
 | Hotmart | Webhooks compra/cancelamento/vencimento → provisionamento e revogação. KYC delegado. Validação de assinatura |
 | Nelogica | Input manual via operador (MVP). Dados alimentam dashboards dos traders |
-| Google Agent Engine | Consumo de agentes provisionados (desenvolvidos por time externo). Comunicação segura, timeout handling, circuit breaker. Infraestrutura pronta no MVP |
+| APIs de agentes em Cloud Run | Consumo de agentes provisionados por time externo. Comunicação segura via backend facade, timeout handling, retry, circuit breaker e normalização de contrato |
 | Firebase Auth | Autenticação de usuários, custom claims para RBAC, provisionamento via webhook Hotmart |
 | Firebase Firestore | Banco de dados principal. Security rules para isolamento de dados por usuário |
 | Panda Video | API para vídeos gravados — listagem, organização por categorias, embed do player |
@@ -279,8 +279,8 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 ### Registry e Infraestrutura de Agentes de IA
 
 - FR7: Plataforma exibe registry de agentes de IA cadastrados, com status (ativo/inativo), descrição, tipo e mercados suportados
-- FR8: Admin cadastra, edita, ativa/desativa e remove informações de agentes no registry (nome, descrição, tipo, mercados, configurações)
-- FR9: Infraestrutura de comunicação com Agent Engine pronta (circuit breaker, timeout, retry, logs) para consumo dos agentes quando provisionados
+- FR8: Admin cadastra, edita, ativa/desativa e remove informações de agentes no registry (nome, descrição, tipo, mercados, configurações, metadata de runtime e modo de interação)
+- FR9: Infraestrutura de execução de agentes pronta (timeout, retry, circuit breaker, logs, contrato canônico) para consumo dos agentes quando disponibilizados
 - FR10: Logs de todas as recomendações com timestamp, input data, decisão, justificativa e resultado (infraestrutura pronta para quando agentes operarem)
 - FR11: Feedback do trader sobre qualidade das recomendações (infraestrutura pronta)
 
@@ -304,7 +304,7 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 - FR21: Taxa de acertividade das recomendações dos agentes (dados disponíveis quando agentes operarem)
 - FR22: Histórico de operações e resultados
 - FR23: Evolução de nível/rank do trader com barra de progressão e XP
-- FR24: Dados em tempo real via WebSocket nas páginas de interação com agentes
+- FR24: Dados em tempo real ou request/response nas páginas de interação com agentes, conforme metadata do agente
 
 ### Educação Integrada
 
@@ -360,7 +360,7 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 | First Contentful Paint | < 2s |
 | Time to Interactive | < 4s |
 | Carregamento dashboard | < 3s |
-| WebSocket (real-time) | Latência < 500ms |
+| Streaming sob demanda (real-time) | Latência < 500ms quando aplicável |
 | API responses (CRUD, auth) | < 1s |
 | Lighthouse score | > 70 |
 | Páginas de agentes | Latência variável — indicador de progresso obrigatório |
@@ -380,8 +380,8 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 
 - **Capacidade inicial:** 10.000 usuários simultâneos (pico abertura mercado 10h)
 - **Crescimento:** Arquitetura suporta 10x sem redesign
-- **WebSocket:** Milhares de conexões simultâneas nas páginas de agentes
-- **Agentes:** Google Agent Engine gerencia escalabilidade dos agentes (dependência externa) — plataforma suporta chamadas concorrentes
+- **Streaming:** Conexões simultâneas apenas para agentes que exigem streaming; agentes action usam request/response
+- **Agentes:** Runtimes externos em Cloud Run gerenciam escalabilidade dos agentes; plataforma suporta chamadas concorrentes via facade backend
 - **Banco de dados:** Firestore com design de coleções otimizado para crescimento de dados de operações e histórico
 
 ### Reliability
@@ -403,7 +403,7 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 ### Web App Architecture
 
 - **SPA:** Framework frontend moderno, navegação sem reload
-- **Real-time:** WebSocket/SSE apenas nas páginas de interação com agentes
+- **Real-time:** Streaming opcional apenas nas páginas de interação com agentes que o exigirem
 - **Browser:** Chrome (últimas 2 versões) como target primário
 - **Autenticação:** Firebase Auth com provisionamento via webhook Hotmart e custom claims para RBAC
 - **State management:** Gerenciamento complexo (dados de mercado, estado dos agentes, perfil do trader)

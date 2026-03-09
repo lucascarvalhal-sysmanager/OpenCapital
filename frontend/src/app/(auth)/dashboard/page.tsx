@@ -1,13 +1,10 @@
 "use client";
 
+import { useEffect, useState } from "react";
+import Link from "next/link";
 import {
   ArrowRight,
-  BarChart3,
-  Brain,
-  Briefcase,
   ChevronRight,
-  Newspaper,
-  Sunset,
 } from "lucide-react";
 
 import { AgentAccuracyCard } from "@/components/dashboard/AgentAccuracyCard";
@@ -17,163 +14,88 @@ import { PerformanceDashboard } from "@/components/dashboard/PerformanceDashboar
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useDashboard } from "@/hooks/use-dashboard";
 import { useAuthStore } from "@/stores/auth-store";
+import { apiRequest } from "@/lib/api-client";
+import type { AgentCatalogEntry, AgentFromAPI } from "@/lib/agent-catalog";
+import { mergeWithVisual } from "@/lib/agent-catalog";
 import { cn } from "@/lib/utils";
 
-type AgentCard = {
-  id: string;
-  name: string;
-  tagline: string;
-  taglineColor: string;
-  description: string;
-  features: string[];
-  cta: string;
-  icon: React.ComponentType<{ className?: string }>;
-  iconBg: string;
-  iconColor: string;
-  status: "active" | "soon";
-};
+function AgentCardComponent({ agent }: { agent: AgentCatalogEntry }) {
+  const Icon = agent.Icon;
+  const colors = agent.colorClasses;
 
-const AGENTS: AgentCard[] = [
-  {
-    id: "news",
-    name: "News IA",
-    tagline: "Inteligencia de mercado em tempo real",
-    taglineColor: "text-profit",
-    description:
-      "Monitora centenas de fontes e entrega um briefing estrategico personalizado.",
-    features: [
-      "Top 10 noticias que movem o mercado",
-      "Impacto nos seus ativos monitorados",
-      "Sentimento macro: risco ON ou OFF?",
-      "Alertas de eventos com volatilidade",
-    ],
-    cta: "Pedir briefing do dia",
-    icon: Newspaper,
-    iconBg: "bg-profit/10",
-    iconColor: "text-profit",
-    status: "active",
-  },
-  {
-    id: "chart",
-    name: "Chart IA",
-    tagline: "Analise tecnica profissional em segundos",
-    taglineColor: "text-info",
-    description:
-      "Envie um grafico e receba analise tecnica com recomendacao de entrada, alvo e stop.",
-    features: [
-      "Padroes: IHC, OCO, triangulos, flags",
-      "Suportes e resistencias chave",
-      "Recomendacao BUY / SELL / NEUTRO",
-      "Sugestao de alvo e stop",
-    ],
-    cta: "Analisar um grafico",
-    icon: BarChart3,
-    iconBg: "bg-info/10",
-    iconColor: "text-info",
-    status: "active",
-  },
-  {
-    id: "closing",
-    name: "Closing IA",
-    tagline: "O fechamento que voce precisa ouvir",
-    taglineColor: "text-caution",
-    description:
-      "Analise consolidada do dia — o que aconteceu, por que, e o que esperar amanha.",
-    features: [
-      "Resumo dos principais movimentos",
-      "Analise de volume e fluxo",
-      "Projecao para o proximo pregao",
-      "Destaque de oportunidades",
-    ],
-    cta: "Ver fechamento de hoje",
-    icon: Sunset,
-    iconBg: "bg-caution/10",
-    iconColor: "text-caution",
-    status: "active",
-  },
-  {
-    id: "portfolio",
-    name: "Portfolio IA",
-    tagline: "Sua carteira sob o microscopio da IA",
-    taglineColor: "text-primary",
-    description:
-      "Diagnostico completo de alocacao, risco e oportunidades de melhoria.",
-    features: [
-      "Diversificacao e concentracao",
-      "Exposicao setorial e por ativo",
-      "Risco vs retorno esperado",
-      "Sugestoes de rebalanceamento",
-    ],
-    cta: "Diagnosticar carteira",
-    icon: Briefcase,
-    iconBg: "bg-primary/10",
-    iconColor: "text-primary",
-    status: "active",
-  },
-];
-
-function AgentCardComponent({ agent }: { agent: AgentCard }) {
   return (
-    <Card className="group border border-border transition-all hover:border-border-hover hover:shadow-glow">
-      <CardHeader className="space-y-2">
-        <div className="flex items-center justify-between">
-          <div className={cn("flex size-10 items-center justify-center rounded-xl", agent.iconBg)}>
-            <agent.icon className={cn("size-5", agent.iconColor)} />
+    <Link href={`/agents/${agent.slug}`} className="group">
+      <Card className="h-full border border-border transition-all hover:border-border-hover hover:shadow-glow">
+        <CardHeader className="space-y-2">
+          <div className="flex items-center justify-between">
+            <div className={cn("flex size-10 items-center justify-center rounded-xl", colors.bg)}>
+              <Icon className={cn("size-5", colors.text)} />
+            </div>
+            <Badge
+              variant="outline"
+              className="text-caption border-profit/30 text-profit"
+            >
+              <span className="mr-1.5 inline-block size-1.5 rounded-full bg-profit" />
+              ATIVO
+            </Badge>
           </div>
-          <Badge
-            variant="outline"
-            className={cn(
-              "text-caption",
-              agent.status === "active"
-                ? "border-profit/30 text-profit"
-                : "border-muted-foreground/30 text-muted-foreground"
-            )}
+          <div>
+            <CardTitle className="text-base font-bold">{agent.name}</CardTitle>
+            <p className={cn("text-data font-semibold", colors.text)}>{agent.tagline}</p>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <p className="text-data text-muted-foreground">{agent.description}</p>
+
+          <ul className="space-y-1.5">
+            {agent.features.map((feature) => (
+              <li key={feature} className="flex items-start gap-2 text-data text-muted-foreground">
+                <span className={cn("mt-1.5 inline-block size-1.5 shrink-0 rounded-full", colors.text.replace("text-", "bg-"))} />
+                {feature}
+              </li>
+            ))}
+          </ul>
+
+          <div
+            className="flex w-full items-center justify-between rounded-lg border border-border px-4 py-2.5 text-data font-medium text-foreground transition-colors group-hover:bg-muted/50"
           >
-            <span
-              className={cn(
-                "mr-1.5 inline-block size-1.5 rounded-full",
-                agent.status === "active" ? "bg-profit" : "bg-muted-foreground"
-              )}
-            />
-            {agent.status === "active" ? "ATIVO" : "EM BREVE"}
-          </Badge>
-        </div>
-        <div>
-          <CardTitle className="text-base font-bold">{agent.name}</CardTitle>
-          <p className={cn("text-data font-medium", agent.taglineColor)}>{agent.tagline}</p>
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <p className="text-data text-muted-foreground">{agent.description}</p>
-
-        <ul className="space-y-1.5">
-          {agent.features.map((feature) => (
-            <li key={feature} className="flex items-start gap-2 text-data text-muted-foreground">
-              <span className={cn("mt-1.5 inline-block size-1.5 shrink-0 rounded-full", agent.iconColor.replace("text-", "bg-"))} />
-              {feature}
-            </li>
-          ))}
-        </ul>
-
-        <button
-          type="button"
-          className={cn(
-            "flex w-full items-center justify-between rounded-lg border border-border px-4 py-2.5 text-data font-medium text-foreground transition-colors hover:bg-muted/50"
-          )}
-        >
-          {agent.cta}
-          <ChevronRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
-        </button>
-      </CardContent>
-    </Card>
+            {agent.ctaText}
+            <ChevronRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+          </div>
+        </CardContent>
+      </Card>
+    </Link>
   );
 }
+
+type AgentsPayload = { agents?: AgentFromAPI[] };
 
 export default function DashboardPage() {
   const email = useAuthStore((s) => s.email);
   const displayName = email?.split("@")[0] ?? "Trader";
+
+  const [agents, setAgents] = useState<AgentCatalogEntry[]>([]);
+  const [isAgentsLoading, setIsAgentsLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadAgents() {
+      try {
+        const payload = await apiRequest<AgentsPayload>("/api/v1/agents");
+        if (cancelled) return;
+        setAgents((payload.agents ?? []).map(mergeWithVisual));
+      } catch {
+        // silently fail — dashboard still works without agents
+      } finally {
+        if (!cancelled) setIsAgentsLoading(false);
+      }
+    }
+    void loadAgents();
+    return () => { cancelled = true; };
+  }, []);
 
   const {
     data,
@@ -227,16 +149,27 @@ export default function DashboardPage() {
                   Ecossistema de IAs
                 </h2>
               </div>
-              <span className="text-data text-muted-foreground">
-                <span className="font-mono">{AGENTS.length}</span> ferramentas disponiveis
-              </span>
+              {!isAgentsLoading && agents.length > 0 && (
+                <span className="text-data text-muted-foreground">
+                  <span className="font-mono">{agents.length}</span> ferramentas disponiveis
+                </span>
+              )}
             </div>
 
-            <div className="stagger-children grid gap-4 sm:grid-cols-2">
-              {AGENTS.map((agent) => (
-                <AgentCardComponent key={agent.id} agent={agent} />
-              ))}
-            </div>
+            {isAgentsLoading ? (
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Skeleton className="h-72 w-full rounded-xl" />
+                <Skeleton className="h-72 w-full rounded-xl" />
+              </div>
+            ) : agents.length === 0 ? (
+              <p className="text-data text-muted-foreground">Nenhum agente disponivel.</p>
+            ) : (
+              <div className="stagger-children grid gap-4 sm:grid-cols-2">
+                {agents.map((agent) => (
+                  <AgentCardComponent key={agent.slug} agent={agent} />
+                ))}
+              </div>
+            )}
           </section>
 
           {/* Right: Dados operacionais */}

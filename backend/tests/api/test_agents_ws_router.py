@@ -90,6 +90,34 @@ def test_ws_streams_thinking_and_response(client: TestClient, monkeypatch: pytes
         assert second["payload"]["recommendation_id"] == "rec-ws-1"
 
 
+def test_ws_streams_canonical_envelope(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.api.v1 import agents_ws_router as module
+
+    class _CanonicalAgentService:
+        async def invoke_agent(self, **_kwargs) -> dict:
+            return {
+                "agent_id": "agent-1",
+                "status": "success",
+                "duration_ms": 50,
+                "result": {"kind": "structured_json", "renderer_key": "trade_card", "data": {"decision": "compra"}},
+                "session_id": "s1",
+            }
+
+    _patch_auth(monkeypatch, role="trader")
+    monkeypatch.setattr(module, "get_agent_service", lambda: _CanonicalAgentService())
+
+    with client.websocket_connect("/api/v1/agents/agent-1/stream?token=fake") as ws:
+        ws.send_json({"type": "agent_request", "payload": {"input": "test"}})
+        ws.receive_json()  # thinking
+        response = ws.receive_json()
+
+        assert response["type"] == "agent_response"
+        result = response["payload"]["result"]
+        assert result["kind"] == "structured_json"
+        assert result["renderer_key"] == "trade_card"
+        assert result["data"]["decision"] == "compra"
+
+
 def test_ws_rejects_invalid_message_type(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     _patch_auth(monkeypatch, role="trader")
 

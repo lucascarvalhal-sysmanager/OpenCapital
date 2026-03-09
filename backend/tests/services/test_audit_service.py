@@ -108,6 +108,68 @@ def test_submit_feedback_success() -> None:
     assert stored["feedback"]["comment"] == "Bom sinal"
 
 
+def test_log_flow_execution_creates_audit_log() -> None:
+    db = _FakeDB()
+    service = AuditService(db_client=db)
+
+    audit_id = service.log_flow_execution(
+        agent_slug="image-analysis",
+        user_id="user-1",
+        input_data="Analise minha carteira",
+        output_data={"summary": "Resultado da analise"},
+        status="success",
+        request_id="req-flow-1",
+        duration_ms=1200,
+    )
+
+    assert audit_id
+    audit_doc = db.collection("audit_logs").document(audit_id).get().to_dict()
+    assert audit_doc["agentSlug"] == "image-analysis"
+    assert audit_doc["userId"] == "user-1"
+    assert audit_doc["action"] == "flow.execute"
+    assert audit_doc["status"] == "success"
+    assert audit_doc["requestId"] == "req-flow-1"
+    assert audit_doc["durationMs"] == 1200
+    assert audit_doc["errorDetail"] is None
+
+
+def test_log_flow_execution_truncates_large_input() -> None:
+    db = _FakeDB()
+    service = AuditService(db_client=db)
+
+    large_input = "x" * 1000
+    audit_id = service.log_flow_execution(
+        agent_slug="portfolio",
+        user_id="user-2",
+        input_data=large_input,
+        output_data=None,
+        status="success",
+    )
+
+    audit_doc = db.collection("audit_logs").document(audit_id).get().to_dict()
+    assert len(audit_doc["inputData"]) < len(large_input)
+    assert audit_doc["inputData"].endswith("...[truncado]")
+
+
+def test_log_flow_execution_records_error_detail() -> None:
+    db = _FakeDB()
+    service = AuditService(db_client=db)
+
+    audit_id = service.log_flow_execution(
+        agent_slug="news",
+        user_id="user-1",
+        input_data="test",
+        output_data=None,
+        status="error",
+        duration_ms=50,
+        error_detail="Timeout ao chamar runtime",
+    )
+
+    audit_doc = db.collection("audit_logs").document(audit_id).get().to_dict()
+    assert audit_doc["status"] == "error"
+    assert audit_doc["errorDetail"] == "Timeout ao chamar runtime"
+
+
 def test_submit_feedback_forbidden_for_different_user() -> None:
     db = _FakeDB()
     recommendation_id = "rec-1"

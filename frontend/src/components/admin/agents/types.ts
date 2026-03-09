@@ -1,27 +1,18 @@
-export type AgentStatus = "active" | "inactive";
-
-export type AgentMarket = "B3" | "indice" | "cripto";
-
 export type AdminAgent = {
   id: string;
   name: string;
+  slug: string;
+  tagline: string;
   description: string;
-  type: string;
-  markets: AgentMarket[];
-  status: AgentStatus;
-  engine_endpoint: string;
-  config: Record<string, unknown>;
-  created_at?: string;
-  updated_at?: string;
-  created_by?: string;
-};
-
-export type AdminAgentPayload = {
-  name: string;
-  description: string;
-  type: string;
-  markets: AgentMarket[];
-  status: AgentStatus;
-  engine_endpoint: string;
-  config: Record<string, unknown>;
+  features: string[];
+  ctaText: string;
+  icon: string;
+  color: string;
+  status: "active" | "inactive";
+  runtimeEndpoint: string;
+  available: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+  createdBy?: string;
+  updatedBy?: string;
 };

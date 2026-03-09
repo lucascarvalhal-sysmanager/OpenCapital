@@ -1,9 +1,23 @@
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { AVAILABLE_COLORS, AVAILABLE_ICONS, resolveIcon } from "@/lib/agent-icons";
 
-import type { AdminAgent, AdminAgentPayload, AgentMarket, AgentStatus } from "./types";
+import type { AdminAgent } from "./types";
+
+type AgentFormData = {
+  name: string;
+  slug: string;
+  tagline: string;
+  description: string;
+  features: string;
+  ctaText: string;
+  icon: string;
+  color: string;
+  status: "active" | "inactive";
+  runtimeEndpoint: string;
+};
 
 type AgentFormDialogProps = {
   open: boolean;
@@ -11,48 +25,54 @@ type AgentFormDialogProps = {
   initialAgent?: AdminAgent | null;
   isSaving?: boolean;
   onClose: () => void;
-  onSubmit: (payload: AdminAgentPayload) => Promise<void> | void;
+  onSubmit: (data: AgentFormData) => Promise<void> | void;
 };
 
-const DEFAULT_PAYLOAD: AdminAgentPayload = {
+const EMPTY_FORM: AgentFormData = {
   name: "",
+  slug: "",
+  tagline: "",
   description: "",
-  type: "",
-  markets: ["B3"],
+  features: "",
+  ctaText: "Iniciar conversa",
+  icon: "bot",
+  color: "primary",
   status: "active",
-  engine_endpoint: "",
-  config: {},
+  runtimeEndpoint: "",
 };
 
-export function AgentFormDialog({ open, mode, initialAgent, isSaving, onClose, onSubmit }: AgentFormDialogProps) {
-  const [form, setForm] = useState<AdminAgentPayload>(DEFAULT_PAYLOAD);
-  const [configText, setConfigText] = useState("{}");
+export function AgentFormDialog({
+  open,
+  mode,
+  initialAgent,
+  isSaving,
+  onClose,
+  onSubmit,
+}: AgentFormDialogProps) {
+  const [form, setForm] = useState<AgentFormData>(EMPTY_FORM);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
-
     if (mode === "edit" && initialAgent) {
       setForm({
         name: initialAgent.name,
+        slug: initialAgent.slug,
+        tagline: initialAgent.tagline,
         description: initialAgent.description,
-        type: initialAgent.type,
-        markets: initialAgent.markets,
+        features: initialAgent.features.join(", "),
+        ctaText: initialAgent.ctaText,
+        icon: initialAgent.icon || "bot",
+        color: initialAgent.color || "primary",
         status: initialAgent.status,
-        engine_endpoint: initialAgent.engine_endpoint,
-        config: initialAgent.config ?? {},
+        runtimeEndpoint: initialAgent.runtimeEndpoint,
       });
-      setConfigText(JSON.stringify(initialAgent.config ?? {}, null, 2));
-      setError(null);
-      return;
+    } else {
+      setForm(EMPTY_FORM);
     }
-
-    setForm(DEFAULT_PAYLOAD);
-    setConfigText("{}");
     setError(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, mode, initialAgent]);
-
-  const title = useMemo(() => (mode === "edit" ? "Editar agente" : "Novo agente"), [mode]);
 
   if (!open) return null;
 
@@ -60,119 +80,188 @@ export function AgentFormDialog({ open, mode, initialAgent, isSaving, onClose, o
     event.preventDefault();
     setError(null);
 
-    let parsedConfig: Record<string, unknown> = {};
-    try {
-      parsedConfig = JSON.parse(configText || "{}");
-      if (typeof parsedConfig !== "object" || Array.isArray(parsedConfig) || parsedConfig === null) {
-        throw new Error("Config deve ser um objeto JSON");
-      }
-    } catch {
-      setError("Config invalida. Use JSON valido.");
+    if (!form.name.trim()) {
+      setError("Nome e obrigatorio");
+      return;
+    }
+    if (!form.slug.trim()) {
+      setError("Slug e obrigatorio");
+      return;
+    }
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(form.slug.trim())) {
+      setError("Slug invalido. Use letras minusculas, numeros e hifens");
+      return;
+    }
+    if (!form.tagline.trim()) {
+      setError("Tagline e obrigatoria");
+      return;
+    }
+    if (!form.description.trim()) {
+      setError("Descricao e obrigatoria");
+      return;
+    }
+    if (
+      form.runtimeEndpoint.trim() &&
+      !form.runtimeEndpoint.trim().startsWith("https://") &&
+      !form.runtimeEndpoint.trim().startsWith("http://localhost")
+    ) {
+      setError("URL deve iniciar com https:// (ou http://localhost para dev)");
       return;
     }
 
-    await onSubmit({ ...form, config: parsedConfig });
+    await onSubmit(form);
   }
 
-  function toggleMarket(market: AgentMarket, checked: boolean) {
-    setForm((prev) => {
-      if (checked && !prev.markets.includes(market)) {
-        return { ...prev, markets: [...prev.markets, market] };
-      }
-      if (!checked) {
-        return { ...prev, markets: prev.markets.filter((item) => item !== market) };
-      }
-      return prev;
-    });
+  const title = mode === "edit" ? "Editar agente" : "Novo agente";
+
+  function updateField(field: keyof AgentFormData, value: string) {
+    setForm((prev) => ({ ...prev, [field]: value }));
   }
 
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/30 p-4">
-      <div className="w-full max-w-2xl rounded-lg border border-border bg-card p-4 shadow-sm">
+      <div className="w-full max-w-lg rounded-lg border border-border bg-card p-4 shadow-sm max-h-[90vh] overflow-y-auto">
         <h3 className="text-h3">{title}</h3>
-        <p className="mt-1 text-data text-muted-foreground">Preencha os dados do agente do registry.</p>
+        <p className="mt-1 text-data text-muted-foreground">
+          {mode === "edit"
+            ? "Atualize os dados do agente."
+            : "Preencha os dados do novo agente."}
+        </p>
 
-        <form className="mt-4 grid gap-3 md:grid-cols-2" onSubmit={handleSubmit}>
-          <Input
-            required
-            placeholder="Nome"
-            value={form.name}
-            onChange={(event) => setForm((prev) => ({ ...prev, name: event.target.value }))}
-          />
-          <Input
-            required
-            placeholder="Tipo"
-            value={form.type}
-            onChange={(event) => setForm((prev) => ({ ...prev, type: event.target.value }))}
-          />
-          <Input
-            required
-            placeholder="Engine endpoint"
-            value={form.engine_endpoint}
-            onChange={(event) => setForm((prev) => ({ ...prev, engine_endpoint: event.target.value }))}
-          />
+        <form className="mt-4 grid gap-4" onSubmit={handleSubmit}>
+          <label className="flex flex-col gap-1 text-data">
+            Nome
+            <Input
+              required
+              placeholder="News IA"
+              value={form.name}
+              onChange={(e) => updateField("name", e.target.value)}
+            />
+          </label>
+
+          <label className="flex flex-col gap-1 text-data">
+            Slug
+            <Input
+              required
+              placeholder="news-ia"
+              value={form.slug}
+              disabled={mode === "edit"}
+              onChange={(e) => updateField("slug", e.target.value)}
+            />
+            <span className="text-caption text-muted-foreground">
+              Identificador unico. Letras minusculas, numeros e hifens.
+            </span>
+          </label>
+
+          <label className="flex flex-col gap-1 text-data">
+            Tagline
+            <Input
+              required
+              placeholder="Analise automatica de noticias financeiras"
+              value={form.tagline}
+              onChange={(e) => updateField("tagline", e.target.value)}
+            />
+          </label>
+
+          <label className="flex flex-col gap-1 text-data">
+            Descricao
+            <textarea
+              required
+              className="min-h-[80px] rounded-md border border-input bg-background px-3 py-2 text-data"
+              placeholder="Descricao completa do agente..."
+              value={form.description}
+              onChange={(e) => updateField("description", e.target.value)}
+            />
+          </label>
+
+          <label className="flex flex-col gap-1 text-data">
+            Features (separadas por virgula)
+            <Input
+              placeholder="Analise de sentimento, Resumo automatico"
+              value={form.features}
+              onChange={(e) => updateField("features", e.target.value)}
+            />
+          </label>
+
+          <label className="flex flex-col gap-1 text-data">
+            Texto do CTA
+            <Input
+              placeholder="Iniciar conversa"
+              value={form.ctaText}
+              onChange={(e) => updateField("ctaText", e.target.value)}
+            />
+          </label>
+
+          <label className="flex flex-col gap-1 text-data">
+            Icone
+            <div className="flex items-center gap-3">
+              <select
+                className="h-9 flex-1 rounded-md border border-input bg-background px-3 text-data"
+                value={form.icon}
+                onChange={(e) => updateField("icon", e.target.value)}
+              >
+                {AVAILABLE_ICONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+              <div className="flex size-9 items-center justify-center rounded-lg bg-muted">
+                {(() => {
+                  const IconPreview = resolveIcon(form.icon);
+                  return <IconPreview className="size-5 text-primary" />;
+                })()}
+              </div>
+            </div>
+          </label>
+
+          <label className="flex flex-col gap-1 text-data">
+            Cor
+            <div className="flex items-center gap-3">
+              <select
+                className="h-9 flex-1 rounded-md border border-input bg-background px-3 text-data"
+                value={form.color}
+                onChange={(e) => updateField("color", e.target.value)}
+              >
+                {AVAILABLE_COLORS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+              <div
+                className={`size-9 rounded-lg ${AVAILABLE_COLORS.find((c) => c.value === form.color)?.preview ?? "bg-primary"}`}
+              />
+            </div>
+          </label>
+
           <label className="flex flex-col gap-1 text-data">
             Status
             <select
               className="h-9 rounded-md border border-input bg-background px-3 text-data"
               value={form.status}
-              onChange={(event) => setForm((prev) => ({ ...prev, status: event.target.value as AgentStatus }))}
+              onChange={(e) => updateField("status", e.target.value)}
             >
-              <option value="active">active</option>
-              <option value="inactive">inactive</option>
+              <option value="active">Ativo</option>
+              <option value="inactive">Inativo</option>
             </select>
           </label>
 
-          <label className="md:col-span-2 flex flex-col gap-1 text-data">
-            Descricao
-            <textarea
-              required
-              className="min-h-24 rounded-md border border-input bg-background px-3 py-2 text-data"
-              value={form.description}
-              onChange={(event) => setForm((prev) => ({ ...prev, description: event.target.value }))}
+          <label className="flex flex-col gap-1 text-data">
+            URL do endpoint (opcional)
+            <Input
+              placeholder="https://runtime.example.com"
+              value={form.runtimeEndpoint}
+              onChange={(e) => updateField("runtimeEndpoint", e.target.value)}
             />
+            <span className="text-caption text-muted-foreground">
+              Deixe vazio se o agente ainda nao esta disponivel.
+            </span>
           </label>
 
-          <div className="md:col-span-2 grid gap-2">
-            <span className="text-data">Mercados</span>
-            <label className="flex items-center gap-2 text-data">
-              <input
-                type="checkbox"
-                checked={form.markets.includes("B3")}
-                onChange={(event) => toggleMarket("B3", event.target.checked)}
-              />
-              B3
-            </label>
-            <label className="flex items-center gap-2 text-data">
-              <input
-                type="checkbox"
-                checked={form.markets.includes("indice")}
-                onChange={(event) => toggleMarket("indice", event.target.checked)}
-              />
-              indice
-            </label>
-            <label className="flex items-center gap-2 text-data">
-              <input
-                type="checkbox"
-                checked={form.markets.includes("cripto")}
-                onChange={(event) => toggleMarket("cripto", event.target.checked)}
-              />
-              cripto
-            </label>
-          </div>
+          {error ? <p className="text-data text-destructive">{error}</p> : null}
 
-          <label className="md:col-span-2 flex flex-col gap-1 text-data">
-            Config (JSON)
-            <textarea
-              className="min-h-28 rounded-md border border-input bg-background px-3 py-2 text-data"
-              value={configText}
-              onChange={(event) => setConfigText(event.target.value)}
-            />
-          </label>
-
-          {error ? <p className="md:col-span-2 text-data text-destructive">{error}</p> : null}
-
-          <div className="md:col-span-2 flex justify-end gap-2">
+          <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={onClose}>
               Cancelar
             </Button>

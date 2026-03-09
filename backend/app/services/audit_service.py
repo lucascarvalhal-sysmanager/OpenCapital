@@ -10,10 +10,69 @@ from app.core.firebase import get_firebase_app
 
 logger = structlog.get_logger("audit_service")
 
+_MAX_PAYLOAD_LENGTH = 500
+
+
+def _truncate_str(value: str, max_length: int = _MAX_PAYLOAD_LENGTH) -> str:
+    if len(value) <= max_length:
+        return value
+    return value[:max_length] + "...[truncado]"
+
+
+def _sanitize_and_truncate(value: Any) -> Any:
+    """Sanitize and truncate payload for audit logging."""
+    if value is None or isinstance(value, (int, float, bool)):
+        return value
+    if isinstance(value, str):
+        return _truncate_str(value)
+    if isinstance(value, dict):
+        return {str(k): _sanitize_and_truncate(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_sanitize_and_truncate(item) for item in value]
+    return _truncate_str(str(value))
+
 
 class AuditService:
     def __init__(self, db_client=None) -> None:
         self.db = db_client or firestore.client(app=get_firebase_app())
+
+    def log_flow_execution(
+        self,
+        *,
+        agent_slug: str,
+        user_id: str,
+        input_data: Any,
+        output_data: Any,
+        status: str,
+        request_id: str | None = None,
+        duration_ms: int | None = None,
+        error_detail: str | None = None,
+    ) -> str:
+        """Log a flow execution to audit_logs (append-only)."""
+        audit_ref = self.db.collection("audit_logs").document()
+        audit_ref.set({
+            "id": audit_ref.id,
+            "agentSlug": str(agent_slug or "").strip(),
+            "userId": str(user_id or "").strip(),
+            "action": "flow.execute",
+            "inputData": _sanitize_and_truncate(input_data),
+            "outputData": _sanitize_and_truncate(output_data),
+            "status": status,
+            "requestId": request_id,
+            "durationMs": duration_ms,
+            "errorDetail": _truncate_str(str(error_detail)) if error_detail else None,
+            "timestamp": firestore.SERVER_TIMESTAMP,
+        })
+
+        logger.info(
+            "flow_execution_logged",
+            audit_id=audit_ref.id,
+            agent_slug=agent_slug,
+            user_id=user_id,
+            status=status,
+            request_id=request_id,
+        )
+        return audit_ref.id
 
     @staticmethod
     def _to_json_safe(value: Any) -> Any:

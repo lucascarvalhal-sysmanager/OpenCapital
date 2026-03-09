@@ -14,7 +14,7 @@ export function AgentDeleteDialog({ agentName, disabled, onConfirm }: AgentDelet
   return (
     <>
       <Button type="button" variant="destructive" size="sm" disabled={disabled} onClick={() => setIsOpen(true)}>
-        Excluir
+        Remover
       </Button>
       {isOpen ? (
         <div className="fixed inset-0 z-50 grid place-items-center bg-black/30 p-4">

@@ -41,45 +41,40 @@ def _patch_auth(monkeypatch: pytest.MonkeyPatch, *, role: str = "trader") -> Non
 
 
 class _DummyAgentRegistryService:
-    def list_agents(self, *, market: str | None = None, agent_type: str | None = None):
-        if market == "forex":
-            from app.core.exceptions import AppException
-
-            raise AppException(
-                code="VALIDATION_ERROR",
-                detail="Mercado invalido. Use B3, indice ou cripto",
-                status_code=400,
-                field="market",
-            )
+    def list_agents(self):
         return {
             "agents": [
                 {
                     "id": "agent-1",
                     "name": "News IA",
-                    "description": "Noticias",
-                    "type": "news",
-                    "markets": ["B3"],
+                    "slug": "news",
+                    "tagline": "Noticias",
+                    "description": "Resumo",
+                    "features": ["Resumo"],
+                    "ctaText": "Ver noticias",
                     "status": "active",
+                    "available": True,
                 }
             ],
-            "filters": {"market": market, "type": agent_type},
             "updated_at": "2026-03-07T00:00:00+00:00",
         }
 
-    def get_agent(self, *, agent_id: str):
-        if agent_id == "missing":
+    def get_agent_by_slug(self, *, slug: str):
+        if slug == "missing":
             from app.core.exceptions import AppException
 
             raise AppException(code="AGENT_NOT_FOUND", detail="Agente nao encontrado", status_code=404)
         return {
             "agent": {
-                "id": agent_id,
+                "id": "agent-1",
                 "name": "News IA",
-                "description": "Noticias",
-                "type": "news",
-                "markets": ["B3"],
+                "slug": slug,
+                "tagline": "Noticias",
+                "description": "Resumo",
+                "features": [],
+                "ctaText": "Ver noticias",
                 "status": "active",
-                "config": {"safe": "ok"},
+                "available": True,
             },
             "updated_at": "2026-03-07T00:00:00+00:00",
         }
@@ -113,15 +108,14 @@ def test_agents_list_success(
     _patch_auth(monkeypatch)
     monkeypatch.setattr(module, "get_agent_registry_service", lambda: _DummyAgentRegistryService())
 
-    response = client.get("/api/v1/agents?market=B3&type=news", headers=auth_headers)
+    response = client.get("/api/v1/agents", headers=auth_headers)
 
     assert response.status_code == 200
     payload = response.json()
-    assert payload["data"]["agents"][0]["id"] == "agent-1"
-    assert payload["data"]["filters"] == {"market": "B3", "type": "news"}
+    assert payload["data"]["agents"][0]["slug"] == "news"
 
 
-def test_agent_detail_not_found(
+def test_agent_by_slug_not_found(
     client: TestClient,
     monkeypatch: pytest.MonkeyPatch,
     auth_headers: dict[str, str],
@@ -137,7 +131,7 @@ def test_agent_detail_not_found(
     assert response.json()["error"]["code"] == "AGENT_NOT_FOUND"
 
 
-def test_agents_invalid_market_returns_400(
+def test_agent_by_slug_success(
     client: TestClient,
     monkeypatch: pytest.MonkeyPatch,
     auth_headers: dict[str, str],
@@ -147,7 +141,7 @@ def test_agents_invalid_market_returns_400(
     _patch_auth(monkeypatch)
     monkeypatch.setattr(module, "get_agent_registry_service", lambda: _DummyAgentRegistryService())
 
-    response = client.get("/api/v1/agents?market=forex", headers=auth_headers)
+    response = client.get("/api/v1/agents/news", headers=auth_headers)
 
-    assert response.status_code == 400
-    assert response.json()["error"]["code"] == "VALIDATION_ERROR"
+    assert response.status_code == 200
+    assert response.json()["data"]["agent"]["slug"] == "news"

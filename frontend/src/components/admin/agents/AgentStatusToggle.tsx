@@ -1,27 +1,13 @@
-import { Button } from "@/components/ui/button";
-
-import type { AgentStatus } from "./types";
+import { Badge } from "@/components/ui/badge";
 
 type AgentStatusToggleProps = {
-  status: AgentStatus;
-  disabled?: boolean;
-  onToggle: (nextStatus: AgentStatus) => void;
+  status: "active" | "inactive";
 };
 
-export function AgentStatusToggle({ status, disabled, onToggle }: AgentStatusToggleProps) {
-  const isActive = status === "active";
-  const nextStatus: AgentStatus = isActive ? "inactive" : "active";
-
+export function AgentStatusToggle({ status }: AgentStatusToggleProps) {
   return (
-    <Button
-      type="button"
-      variant="outline"
-      size="sm"
-      disabled={disabled}
-      onClick={() => onToggle(nextStatus)}
-      aria-label={isActive ? "Desativar agente" : "Ativar agente"}
-    >
-      {isActive ? "Desativar" : "Ativar"}
-    </Button>
+    <Badge variant={status === "active" ? "default" : "secondary"}>
+      {status === "active" ? "Ativo" : "Inativo"}
+    </Badge>
   );
 }

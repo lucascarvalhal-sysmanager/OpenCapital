@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from datetime import UTC, datetime
 from typing import Any
 
@@ -8,18 +9,17 @@ from firebase_admin import firestore
 from app.core.exceptions import AppException
 from app.core.firebase import get_firebase_app
 
-_ALLOWED_MARKETS = {"b3", "indice", "cripto"}
-_ALLOWED_STATUS = {"active", "inactive"}
-_SENSITIVE_CONFIG_KEYS = {
-    "api_key",
-    "apikey",
-    "token",
-    "secret",
-    "password",
-    "credentials",
-    "access_token",
-    "refresh_token",
-}
+_COLLECTION = "agent_registry"
+
+_SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+_HTTPS_RE = re.compile(r"^https://\S+$", re.IGNORECASE)
+_LOCALHOST_RE = re.compile(r"^http://localhost(:\d+)?(/\S*)?$", re.IGNORECASE)
+
+
+def _is_valid_url(value: str) -> bool:
+    if not value:
+        return True  # endpoint is optional (agent may not be configured yet)
+    return bool(_HTTPS_RE.match(value) or _LOCALHOST_RE.match(value))
 
 
 class AdminAgentRegistryService:
@@ -34,112 +34,86 @@ class AdminAgentRegistryService:
     def _normalize_text(value: Any) -> str:
         return str(value or "").strip()
 
-    def _require_non_empty(self, value: Any, *, field: str, detail: str) -> str:
-        normalized = self._normalize_text(value)
+    def _validate_slug(self, slug: str) -> str:
+        normalized = self._normalize_text(slug)
         if not normalized:
-            raise AppException(code="VALIDATION_ERROR", detail=detail, status_code=422, field=field)
-        return normalized
-
-    def _normalize_markets(self, value: Any) -> list[str]:
-        if not isinstance(value, list) or not value:
+            raise AppException(code="VALIDATION_ERROR", detail="Slug e obrigatorio", status_code=422, field="slug")
+        if not _SLUG_RE.match(normalized):
             raise AppException(
                 code="VALIDATION_ERROR",
-                detail="Mercados sao obrigatorios",
+                detail="Slug invalido. Use letras minusculas, numeros e hifens (ex: news-ia)",
                 status_code=422,
-                field="markets",
+                field="slug",
             )
+        return normalized
 
-        dedup: list[str] = []
-        seen: set[str] = set()
-        for item in value:
-            normalized = self._normalize_text(item).lower()
-            if normalized not in _ALLOWED_MARKETS:
+    def _validate_unique_slug(self, slug: str, *, exclude_doc_id: str | None = None) -> None:
+        for snapshot in self.db.collection(_COLLECTION).stream():
+            raw = snapshot.to_dict() if hasattr(snapshot, "to_dict") else {}
+            if not isinstance(raw, dict):
+                continue
+            if raw.get("slug") == slug and snapshot.id != exclude_doc_id:
                 raise AppException(
                     code="VALIDATION_ERROR",
-                    detail="Mercado invalido. Use B3, indice ou cripto",
-                    status_code=422,
-                    field="markets",
+                    detail=f"Slug '{slug}' ja esta em uso",
+                    status_code=409,
+                    field="slug",
                 )
-            if normalized in seen:
-                continue
-            seen.add(normalized)
-            dedup.append("B3" if normalized == "b3" else normalized)
 
-        if not dedup:
+    @staticmethod
+    def _validate_endpoint(value: str) -> str:
+        normalized = value.strip()
+        if normalized and not _is_valid_url(normalized):
             raise AppException(
                 code="VALIDATION_ERROR",
-                detail="Mercados sao obrigatorios",
+                detail="Endpoint deve ser uma URL HTTPS valida",
                 status_code=422,
-                field="markets",
-            )
-
-        return dedup
-
-    def _normalize_status(self, value: Any) -> str:
-        normalized = self._normalize_text(value).lower()
-        if normalized not in _ALLOWED_STATUS:
-            raise AppException(
-                code="VALIDATION_ERROR",
-                detail="Status invalido. Use active ou inactive",
-                status_code=422,
-                field="status",
+                field="runtime_endpoint",
             )
         return normalized
 
-    def _sanitize_config(self, value: Any) -> dict[str, Any]:
-        if value is None:
-            return {}
-        if not isinstance(value, dict):
-            raise AppException(
-                code="VALIDATION_ERROR",
-                detail="config deve ser um objeto JSON",
-                status_code=422,
-                field="config",
-            )
-
-        def _walk(obj: Any, path: str = "config") -> Any:
-            if isinstance(obj, dict):
-                out: dict[str, Any] = {}
-                for key, inner in obj.items():
-                    key_str = str(key).strip()
-                    key_normalized = key_str.lower()
-                    if key_normalized in _SENSITIVE_CONFIG_KEYS:
-                        raise AppException(
-                            code="VALIDATION_ERROR",
-                            detail="config contem chave sensivel nao permitida",
-                            status_code=422,
-                            field=path,
-                        )
-                    out[key_str] = _walk(inner, f"{path}.{key_str}")
-                return out
-            if isinstance(obj, list):
-                return [_walk(item, f"{path}[]") for item in obj]
-            return obj
-
-        return _walk(value)
-
     @staticmethod
-    def _to_payload(snapshot) -> dict[str, Any]:
-        raw = snapshot.to_dict() if hasattr(snapshot, "to_dict") else {}
-        if not isinstance(raw, dict):
-            raw = {}
-        raw.setdefault("id", getattr(snapshot, "id", ""))
-        return raw
+    def _to_response(doc_id: str, raw: dict[str, Any]) -> dict[str, Any]:
+        endpoint = raw.get("runtime_endpoint", "")
+        return {
+            "id": doc_id,
+            "name": raw.get("name", ""),
+            "slug": raw.get("slug", ""),
+            "tagline": raw.get("tagline", ""),
+            "description": raw.get("description", ""),
+            "features": raw.get("features") if isinstance(raw.get("features"), list) else [],
+            "ctaText": raw.get("cta_text", "Iniciar conversa"),
+            "icon": raw.get("icon", "bot"),
+            "color": raw.get("color", "primary"),
+            "status": raw.get("status", "active"),
+            "runtimeEndpoint": endpoint,
+            "available": bool(endpoint and endpoint.strip()),
+            "createdAt": raw.get("created_at"),
+            "updatedAt": raw.get("updated_at"),
+            "createdBy": raw.get("created_by"),
+            "updatedBy": raw.get("updated_by"),
+        }
 
     def _get_doc_or_404(self, agent_id: str):
         normalized_id = self._normalize_text(agent_id)
         if not normalized_id:
             raise AppException(code="AGENT_NOT_FOUND", detail="Agente nao encontrado", status_code=404)
 
-        doc_ref = self.db.collection("agent_configs").document(normalized_id)
+        doc_ref = self.db.collection(_COLLECTION).document(normalized_id)
         snapshot = doc_ref.get()
         if not getattr(snapshot, "exists", False):
             raise AppException(code="AGENT_NOT_FOUND", detail="Agente nao encontrado", status_code=404)
         return doc_ref, snapshot
 
     def list_agents(self) -> dict[str, Any]:
-        items = [self._to_payload(snapshot) for snapshot in self.db.collection("agent_configs").stream()]
-        items.sort(key=lambda item: self._normalize_text(item.get("name")).lower())
+        items: list[dict[str, Any]] = []
+        for snapshot in self.db.collection(_COLLECTION).stream():
+            raw = snapshot.to_dict() if hasattr(snapshot, "to_dict") else {}
+            if not isinstance(raw, dict):
+                raw = {}
+            items.append(self._to_response(snapshot.id, raw))
+
+        items.sort(key=lambda item: item["name"].lower())
         return {
             "agents": items,
             "updated_at": self._now_iso(),
@@ -147,32 +121,60 @@ class AdminAgentRegistryService:
 
     def get_agent(self, *, agent_id: str) -> dict[str, Any]:
         _, snapshot = self._get_doc_or_404(agent_id)
+        raw = snapshot.to_dict() if hasattr(snapshot, "to_dict") else {}
+        if not isinstance(raw, dict):
+            raw = {}
         return {
-            "agent": self._to_payload(snapshot),
+            "agent": self._to_response(snapshot.id, raw),
             "updated_at": self._now_iso(),
         }
 
     def create_agent(self, *, payload: dict[str, Any], user_uid: str) -> dict[str, Any]:
         now_iso = self._now_iso()
-        doc_ref = self.db.collection("agent_configs").document()
 
+        name = self._normalize_text(payload.get("name"))
+        if not name:
+            raise AppException(code="VALIDATION_ERROR", detail="Nome e obrigatorio", status_code=422, field="name")
+
+        slug = self._validate_slug(payload.get("slug", ""))
+        self._validate_unique_slug(slug)
+
+        tagline = self._normalize_text(payload.get("tagline"))
+        if not tagline:
+            raise AppException(
+                code="VALIDATION_ERROR", detail="Tagline e obrigatoria",
+                status_code=422, field="tagline",
+            )
+
+        description = self._normalize_text(payload.get("description"))
+        if not description:
+            raise AppException(
+                code="VALIDATION_ERROR", detail="Descricao e obrigatoria", status_code=422, field="description"
+            )
+
+        features = payload.get("features") if isinstance(payload.get("features"), list) else []
+        cta_text = self._normalize_text(payload.get("cta_text")) or "Iniciar conversa"
+        icon = self._normalize_text(payload.get("icon")) or "bot"
+        color = self._normalize_text(payload.get("color")) or "primary"
+        status = self._normalize_text(payload.get("status")).lower()
+        if status not in ("active", "inactive"):
+            status = "active"
+
+        runtime_endpoint = self._validate_endpoint(self._normalize_text(payload.get("runtime_endpoint")))
+
+        doc_ref = self.db.collection(_COLLECTION).document()
         data = {
             "id": doc_ref.id,
-            "name": self._require_non_empty(payload.get("name"), field="name", detail="Nome e obrigatorio"),
-            "description": self._require_non_empty(
-                payload.get("description"),
-                field="description",
-                detail="Descricao e obrigatoria",
-            ),
-            "type": self._require_non_empty(payload.get("type"), field="type", detail="Tipo e obrigatorio").lower(),
-            "markets": self._normalize_markets(payload.get("markets")),
-            "status": self._normalize_status(payload.get("status")),
-            "engine_endpoint": self._require_non_empty(
-                payload.get("engine_endpoint"),
-                field="engine_endpoint",
-                detail="engine_endpoint e obrigatorio",
-            ),
-            "config": self._sanitize_config(payload.get("config")),
+            "name": name,
+            "slug": slug,
+            "tagline": tagline,
+            "description": description,
+            "features": features,
+            "cta_text": cta_text,
+            "icon": icon,
+            "color": color,
+            "status": status,
+            "runtime_endpoint": runtime_endpoint,
             "created_at": now_iso,
             "updated_at": now_iso,
             "created_by": user_uid,
@@ -180,37 +182,61 @@ class AdminAgentRegistryService:
         }
 
         doc_ref.set(data)
-        return data
+        return self._to_response(doc_ref.id, data)
 
     def update_agent(self, *, agent_id: str, payload: dict[str, Any], user_uid: str) -> dict[str, Any]:
         doc_ref, snapshot = self._get_doc_or_404(agent_id)
-        current = self._to_payload(snapshot)
+        current = snapshot.to_dict() if hasattr(snapshot, "to_dict") else {}
+        if not isinstance(current, dict):
+            current = {}
 
+        name = self._normalize_text(payload.get("name", current.get("name")))
+        if not name:
+            raise AppException(code="VALIDATION_ERROR", detail="Nome e obrigatorio", status_code=422, field="name")
+
+        slug = self._validate_slug(payload.get("slug", current.get("slug", "")))
+        self._validate_unique_slug(slug, exclude_doc_id=agent_id)
+
+        tagline = self._normalize_text(payload.get("tagline", current.get("tagline")))
+        if not tagline:
+            raise AppException(
+                code="VALIDATION_ERROR", detail="Tagline e obrigatoria",
+                status_code=422, field="tagline",
+            )
+
+        description = self._normalize_text(payload.get("description", current.get("description")))
+        if not description:
+            raise AppException(
+                code="VALIDATION_ERROR", detail="Descricao e obrigatoria", status_code=422, field="description"
+            )
+
+        features = payload.get("features", current.get("features"))
+        if not isinstance(features, list):
+            features = []
+        cta_text = self._normalize_text(payload.get("cta_text", current.get("cta_text"))) or "Iniciar conversa"
+        icon = self._normalize_text(payload.get("icon", current.get("icon"))) or "bot"
+        color = self._normalize_text(payload.get("color", current.get("color"))) or "primary"
+        status = self._normalize_text(payload.get("status", current.get("status"))).lower()
+        if status not in ("active", "inactive"):
+            status = "active"
+
+        runtime_endpoint = self._validate_endpoint(
+            self._normalize_text(payload.get("runtime_endpoint", current.get("runtime_endpoint")))
+        )
+
+        now_iso = self._now_iso()
         update_data = {
-            "name": self._require_non_empty(
-                payload.get("name", current.get("name")),
-                field="name",
-                detail="Nome e obrigatorio",
-            ),
-            "description": self._require_non_empty(
-                payload.get("description", current.get("description")),
-                field="description",
-                detail="Descricao e obrigatoria",
-            ),
-            "type": self._require_non_empty(
-                payload.get("type", current.get("type")),
-                field="type",
-                detail="Tipo e obrigatorio",
-            ).lower(),
-            "markets": self._normalize_markets(payload.get("markets", current.get("markets"))),
-            "status": self._normalize_status(payload.get("status", current.get("status"))),
-            "engine_endpoint": self._require_non_empty(
-                payload.get("engine_endpoint", current.get("engine_endpoint")),
-                field="engine_endpoint",
-                detail="engine_endpoint e obrigatorio",
-            ),
-            "config": self._sanitize_config(payload.get("config", current.get("config") or {})),
-            "updated_at": self._now_iso(),
+            "name": name,
+            "slug": slug,
+            "tagline": tagline,
+            "description": description,
+            "features": features,
+            "cta_text": cta_text,
+            "icon": icon,
+            "color": color,
+            "status": status,
+            "runtime_endpoint": runtime_endpoint,
+            "updated_at": now_iso,
             "updated_by": user_uid,
         }
 
@@ -218,11 +244,9 @@ class AdminAgentRegistryService:
         merged = {
             **current,
             **update_data,
-            "id": current.get("id") or agent_id,
-            "created_at": current.get("created_at"),
-            "created_by": current.get("created_by"),
+            "id": agent_id,
         }
-        return merged
+        return self._to_response(agent_id, merged)
 
     def delete_agent(self, *, agent_id: str) -> None:
         doc_ref, _ = self._get_doc_or_404(agent_id)

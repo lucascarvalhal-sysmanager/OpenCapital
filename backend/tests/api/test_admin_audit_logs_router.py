@@ -96,3 +96,35 @@ def test_admin_audit_logs_success(
     assert response.status_code == 200
     assert response.json()["data"]["logs"][0]["id"] == "log-1"
     assert response.json()["data"]["pagination"]["page_size"] == 10
+
+
+def test_admin_audit_logs_passes_agent_slug_filter(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    auth_headers: dict[str, str],
+) -> None:
+    from app.api.v1 import admin_audit_logs_router as module
+
+    _patch_auth(monkeypatch, role="admin")
+
+    captured_kwargs: dict = {}
+
+    class _CapturingService:
+        def list_logs(self, **kwargs):
+            captured_kwargs.update(kwargs)
+            return {
+                "logs": [],
+                "pagination": {"page": 1, "page_size": 20, "total": 0, "total_pages": 1, "has_next": False},
+                "filters": {"agent_slug": kwargs.get("agent_slug")},
+                "updated_at": "2026-03-09T10:00:00+00:00",
+            }
+
+    monkeypatch.setattr(module, "get_admin_audit_logs_service", lambda: _CapturingService())
+
+    response = client.get(
+        "/api/v1/admin/audit-logs?agent_slug=image-analysis",
+        headers=auth_headers,
+    )
+
+    assert response.status_code == 200
+    assert captured_kwargs["agent_slug"] == "image-analysis"

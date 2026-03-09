@@ -86,4 +86,4 @@ def test_get_agent_config_returns_data() -> None:
     config = service._get_agent_config("agent-1")
     assert config["id"] == "agent-1"
     assert config["status"] == "active"
-    assert config["engine_endpoint"] == "projects/p/locations/us/reasoningEngines/1"
+    assert config["runtime_endpoint"] == "projects/p/locations/us/reasoningEngines/1"

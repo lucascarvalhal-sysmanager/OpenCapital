@@ -54,7 +54,7 @@ class _DummyAgentService:
 
         if agent_id == "down":
             raise AppException(
-                code="AGENT_ENGINE_UNAVAILABLE",
+                code="AGENT_RUNTIME_UNAVAILABLE",
                 detail="Agente temporariamente indisponivel",
                 status_code=503,
             )
@@ -179,7 +179,7 @@ def test_invoke_success(
     monkeypatch: pytest.MonkeyPatch,
     auth_headers: dict[str, str],
 ) -> None:
-    from app.api.v1 import agent_engine_router as module
+    from app.api.v1 import agent_runtime_router as module
 
     _patch_auth(monkeypatch, role="trader")
     monkeypatch.setattr(module, "get_agent_service", lambda: _DummyAgentService())
@@ -201,7 +201,7 @@ def test_invoke_unavailable_returns_503(
     monkeypatch: pytest.MonkeyPatch,
     auth_headers: dict[str, str],
 ) -> None:
-    from app.api.v1 import agent_engine_router as module
+    from app.api.v1 import agent_runtime_router as module
 
     _patch_auth(monkeypatch, role="trader")
     monkeypatch.setattr(module, "get_agent_service", lambda: _DummyAgentService())
@@ -209,7 +209,7 @@ def test_invoke_unavailable_returns_503(
     response = client.post("/api/v1/agents/down/invoke", headers=auth_headers, json={"input": "ping"})
 
     assert response.status_code == 503
-    assert response.json()["error"]["code"] == "AGENT_ENGINE_UNAVAILABLE"
+    assert response.json()["error"]["code"] == "AGENT_RUNTIME_UNAVAILABLE"
 
 
 def test_feedback_success(
@@ -217,7 +217,7 @@ def test_feedback_success(
     monkeypatch: pytest.MonkeyPatch,
     auth_headers: dict[str, str],
 ) -> None:
-    from app.api.v1 import agent_engine_router as module
+    from app.api.v1 import agent_runtime_router as module
 
     _patch_auth(monkeypatch, role="trader")
     monkeypatch.setattr(module, "get_agent_service", lambda: _DummyAgentService())
@@ -242,7 +242,7 @@ def test_feedback_not_found_returns_404(
     monkeypatch: pytest.MonkeyPatch,
     auth_headers: dict[str, str],
 ) -> None:
-    from app.api.v1 import agent_engine_router as module
+    from app.api.v1 import agent_runtime_router as module
 
     _patch_auth(monkeypatch, role="trader")
     monkeypatch.setattr(module, "get_agent_service", lambda: _DummyAgentService())
@@ -266,7 +266,7 @@ def test_create_session_success(
     monkeypatch: pytest.MonkeyPatch,
     auth_headers: dict[str, str],
 ) -> None:
-    from app.api.v1 import agent_engine_router as module
+    from app.api.v1 import agent_runtime_router as module
 
     _patch_auth(monkeypatch, role="trader")
     monkeypatch.setattr(module, "get_agent_service", lambda: _DummyAgentService())
@@ -287,7 +287,7 @@ def test_list_sessions_success(
     monkeypatch: pytest.MonkeyPatch,
     auth_headers: dict[str, str],
 ) -> None:
-    from app.api.v1 import agent_engine_router as module
+    from app.api.v1 import agent_runtime_router as module
 
     _patch_auth(monkeypatch, role="trader")
     monkeypatch.setattr(module, "get_agent_service", lambda: _DummyAgentService())
@@ -303,7 +303,7 @@ def test_delete_session_success(
     monkeypatch: pytest.MonkeyPatch,
     auth_headers: dict[str, str],
 ) -> None:
-    from app.api.v1 import agent_engine_router as module
+    from app.api.v1 import agent_runtime_router as module
 
     _patch_auth(monkeypatch, role="trader")
     monkeypatch.setattr(module, "get_agent_service", lambda: _DummyAgentService())
@@ -319,7 +319,7 @@ def test_generate_session_title_success(
     monkeypatch: pytest.MonkeyPatch,
     auth_headers: dict[str, str],
 ) -> None:
-    from app.api.v1 import agent_engine_router as module
+    from app.api.v1 import agent_runtime_router as module
 
     _patch_auth(monkeypatch, role="trader")
     monkeypatch.setattr(module, "get_agent_service", lambda: _DummyAgentService())
