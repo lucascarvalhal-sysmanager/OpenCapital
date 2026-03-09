@@ -1,15 +1,51 @@
-import os
 import json
 import re
+import unicodedata
 from typing import Any, Literal
 from google.adk.models.llm_response import LlmResponse
 from google.adk.agents.context import Context
 from pydantic import BaseModel, Field
 from google.genai import types
 
+
+PATTERN_TRANSLATIONS_PTBR = {
+    "hammer": "martelo",
+    "inverted_hammer": "martelo invertido",
+    "shooting_star": "estrela cadente",
+    "engulfing_bullish": "engolfo de alta",
+    "engulfing_bearish": "engolfo de baixa",
+    "harami_bullish": "harami de alta",
+    "harami_bearish": "harami de baixa",
+    "piercing_line": "linha de perfuração",
+    "dark_cloud_cover": "nuvem escura",
+    "morning_star": "estrela da manhã",
+    "evening_star": "estrela da tarde",
+    "doji_dragonfly": "doji libélula",
+    "doji_gravestone": "doji lápide",
+}
+
+PATTERN_ALIASES = {
+    "hammer": {"hammer", "martelo"},
+    "inverted_hammer": {"inverted_hammer", "inverted hammer", "martelo_invertido", "martelo invertido"},
+    "shooting_star": {"shooting_star", "shooting star", "estrela_cadente", "estrela cadente"},
+    "engulfing_bullish": {"engulfing_bullish", "bullish_engulfing", "engolfo_de_alta", "engolfo de alta"},
+    "engulfing_bearish": {"engulfing_bearish", "bearish_engulfing", "engolfo_de_baixa", "engolfo de baixa"},
+    "harami_bullish": {"harami_bullish", "bullish_harami", "harami_de_alta", "harami de alta"},
+    "harami_bearish": {"harami_bearish", "bearish_harami", "harami_de_baixa", "harami de baixa"},
+    "piercing_line": {"piercing_line", "piercing line", "linha_de_perfuracao", "linha de perfuracao", "linha de perfuração"},
+    "dark_cloud_cover": {"dark_cloud_cover", "dark cloud cover", "nuvem_escura", "nuvem escura"},
+    "morning_star": {"morning_star", "morning star", "estrela_da_manha", "estrela da manha", "estrela da manhã"},
+    "evening_star": {"evening_star", "evening star", "estrela_da_tarde", "estrela da tarde"},
+    "doji_dragonfly": {"doji_dragonfly", "dragonfly_doji", "doji_libelula", "doji libelula", "doji libélula"},
+    "doji_gravestone": {"doji_gravestone", "gravestone_doji", "doji_lapide", "doji lapide", "doji lápide"},
+}
+
+
 class TradeAnalysisContract(BaseModel):
     decision: Literal["compra", "venda", "ficar_de_fora"]
     probability: int = Field(ge=0, le=100)
+    symbol: str = Field(default="", max_length=32)
+    identified_patterns: list[str] = Field(default_factory=list)
     thesis: str = Field(min_length=1, max_length=4000)
 
 
@@ -98,6 +134,106 @@ def _extract_labeled_value(text: str, labels: list[str]) -> str | None:
     return None
 
 
+def _strip_accents(text: str) -> str:
+    return "".join(
+        char for char in unicodedata.normalize("NFKD", text) if not unicodedata.combining(char)
+    )
+
+
+def _normalize_pattern_token(value: Any) -> str:
+    text = _strip_accents(str(value or "").strip().lower())
+    text = re.sub(r"[^a-z0-9]+", "_", text)
+    return text.strip("_")
+
+
+def _translate_pattern_to_ptbr(pattern_name: Any) -> str | None:
+    normalized = _normalize_pattern_token(pattern_name)
+    if not normalized:
+        return None
+
+    for canonical_name, aliases in PATTERN_ALIASES.items():
+        normalized_aliases = {_normalize_pattern_token(alias) for alias in aliases}
+        if normalized == canonical_name or normalized in normalized_aliases:
+            return PATTERN_TRANSLATIONS_PTBR.get(canonical_name)
+    return None
+
+
+def _extract_patterns_from_text(text: str) -> list[str]:
+    matches: list[str] = []
+    normalized_text = _normalize_pattern_token(text)
+    if not normalized_text:
+        return matches
+
+    token_stream = f"_{normalized_text}_"
+    for canonical_name, translated_name in PATTERN_TRANSLATIONS_PTBR.items():
+        aliases = PATTERN_ALIASES.get(canonical_name, set())
+        candidates = {canonical_name, *aliases}
+        normalized_candidates = {_normalize_pattern_token(candidate) for candidate in candidates}
+        for candidate in normalized_candidates:
+            if candidate and f"_{candidate}_" in token_stream:
+                matches.append(translated_name)
+                break
+
+    deduped_matches: list[str] = []
+    seen: set[str] = set()
+    for match in matches:
+        if match not in seen:
+            seen.add(match)
+            deduped_matches.append(match)
+    return deduped_matches
+
+
+def _normalize_identified_patterns(value: Any) -> list[str]:
+    raw_values: list[Any]
+    if value is None:
+        raw_values = []
+    elif isinstance(value, list):
+        raw_values = value
+    elif isinstance(value, tuple):
+        raw_values = list(value)
+    elif isinstance(value, str):
+        stripped = value.strip()
+        if not stripped:
+            raw_values = []
+        else:
+            try:
+                parsed = json.loads(stripped)
+            except json.JSONDecodeError:
+                parsed = None
+            if isinstance(parsed, list):
+                raw_values = parsed
+            elif isinstance(parsed, str):
+                raw_values = [parsed]
+            else:
+                raw_values = re.split(r"\s*[,\n;/|]\s*", stripped)
+    else:
+        raw_values = [value]
+
+    translated_patterns: list[str] = []
+    for item in raw_values:
+        translated = _translate_pattern_to_ptbr(item)
+        if translated:
+            translated_patterns.append(translated)
+            continue
+        if isinstance(item, str):
+            translated_patterns.extend(_extract_patterns_from_text(item))
+
+    deduped_patterns: list[str] = []
+    seen: set[str] = set()
+    for pattern in translated_patterns:
+        if pattern not in seen:
+            seen.add(pattern)
+            deduped_patterns.append(pattern)
+    return deduped_patterns
+
+
+def _normalize_symbol(value: Any) -> str:
+    text = str(value or "").strip().upper()
+    text = re.sub(r"\s+", "", text)
+    text = re.sub(r"[^A-Z0-9._-]", "", text)
+    return text[:32]
+
+
 def _normalize_thesis(value: Any) -> str:
     text = str(value or "").strip()
     if not text:
@@ -154,6 +290,35 @@ def _coerce_trade_contract(text: str) -> TradeAnalysisContract:
         or payload.get("probabilidade")
         or _extract_labeled_value(text, ["probability", "probabilidade"])
     )
+    symbol = _normalize_symbol(
+        payload.get("symbol")
+        or payload.get("ativo")
+        or payload.get("ticker")
+        or _extract_labeled_value(text, ["symbol", "ativo", "ticker"])
+    )
+    identified_patterns = _normalize_identified_patterns(
+        payload.get("identified_patterns")
+        or payload.get("patterns")
+        or payload.get("candlestick_patterns")
+        or payload.get("padroes_identificados")
+        or payload.get("padrões_identificados")
+        or payload.get("pattern")
+        or payload.get("padrao")
+        or payload.get("padrão")
+        or _extract_labeled_value(
+            text,
+            [
+                "identified_patterns",
+                "patterns",
+                "candlestick_patterns",
+                "padroes_identificados",
+                "padrões_identificados",
+                "pattern",
+                "padrao",
+                "padrão",
+            ],
+        )
+    )
     raw_thesis = (
         payload.get("thesis")
         or payload.get("por_que")
@@ -166,6 +331,8 @@ def _coerce_trade_contract(text: str) -> TradeAnalysisContract:
     return TradeAnalysisContract(
         decision=decision,
         probability=probability,
+        symbol=symbol,
+        identified_patterns=identified_patterns,
         thesis=_normalize_thesis(raw_thesis),
     )
 

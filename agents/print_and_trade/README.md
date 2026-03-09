@@ -52,6 +52,24 @@ Quando houver conflito entre leitura visual e dados quantitativos, o agente deve
 2. Usar RSI, MACD, médias e suporte/resistência para desempatar.
 3. Responder `FICAR DE FORA` caso o gráfico não permita identificar o ativo/timeframe com precisão ou a confiança final ficar abaixo de 65%.
 
+## Contrato de Resposta
+
+O payload final normalizado pelo agente segue este contrato JSON:
+
+```json
+{
+  "decision": "compra",
+  "probability": 71,
+  "symbol": "PETR4",
+  "identified_patterns": ["martelo"],
+  "thesis": "Martelo em suporte com confirmacao."
+}
+```
+
+Regras:
+* `symbol` sai normalizado em maiúsculas.
+* `identified_patterns` sai sempre em pt-BR, mesmo que o modelo responda em inglês (`morning star` -> `estrela da manhã`, `hammer` -> `martelo`).
+
 ---
 
 ## Como Configurar e Utilizar

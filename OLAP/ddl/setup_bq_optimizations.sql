@@ -13,7 +13,7 @@ SELECT
     DATE(ts) as market_date,
     ROUND(close_price, 2) as price_level,
     SUM(volume_financial) as total_volume,
-    COUNT(trades_count) as total_trades
+    SUM(trades_count) as total_trades
 FROM `seu-projeto.seu_dataset.market_candles_1m`
 GROUP BY symbol, market_date, price_level;
 
@@ -76,17 +76,17 @@ SELECT
     -- Lógica de Engolfo de Alta
     CASE WHEN 
         open_price < close_price 
-        AND LAG(close_price) OVER(PARTITION BY symbol ORDER BY ts) < LAG(open_price) OVER(PARTITION BY symbol ORDER BY ts)
-        AND close_price > LAG(open_price) OVER(PARTITION BY symbol ORDER BY ts)
-        AND open_price < LAG(close_price) OVER(PARTITION BY symbol ORDER BY ts)
+        AND prev_close < prev_open
+        AND close_price > prev_open
+        AND open_price < prev_close
     THEN TRUE ELSE FALSE END as is_engulfing_bullish,
     
     -- Lógica de Engolfo de Baixa
     CASE WHEN 
         open_price > close_price 
-        AND LAG(close_price) OVER(PARTITION BY symbol ORDER BY ts) > LAG(open_price) OVER(PARTITION BY symbol ORDER BY ts)
-        AND close_price < LAG(open_price) OVER(PARTITION BY symbol ORDER BY ts)
-        AND open_price > LAG(close_price) OVER(PARTITION BY symbol ORDER BY ts)
+        AND prev_close > prev_open
+        AND close_price < prev_open
+        AND open_price > prev_close
     THEN TRUE ELSE FALSE END as is_engulfing_bearish
     ,
 
@@ -163,3 +163,34 @@ SELECT
         AND (LEAST(open_price, close_price) - low) <= GREATEST(high - low, 0.0001) * 0.15
     THEN TRUE ELSE FALSE END as is_doji_gravestone
 FROM base;
+
+-- 3. View Lógica para Backtest de Day Trade (Acelera a ferramenta get_day_trade_backtest)
+-- Agrupa as próximas 60 velas para cada padrão identificado, permitindo simulação de Stop Loss e Take Profit.
+CREATE OR REPLACE VIEW `seu-projeto.seu_dataset.vw_pattern_future_candles`
+AS
+WITH Patterns AS (
+    SELECT * FROM `seu-projeto.seu_dataset.vw_candles_with_patterns`
+    WHERE is_hammer OR is_inverted_hammer OR is_shooting_star OR is_engulfing_bullish OR is_engulfing_bearish 
+       OR is_harami_bullish OR is_harami_bearish OR is_piercing_line OR is_dark_cloud_cover OR is_morning_star 
+       OR is_evening_star OR is_doji_dragonfly OR is_doji_gravestone
+)
+SELECT 
+    p.ts as setup_ts,
+    p.symbol,
+    p.high as setup_high,
+    p.low as setup_low,
+    p.close_price as setup_close,
+    p.is_hammer, p.is_inverted_hammer, p.is_shooting_star, p.is_engulfing_bullish, p.is_engulfing_bearish,
+    p.is_harami_bullish, p.is_harami_bearish, p.is_piercing_line, p.is_dark_cloud_cover, p.is_morning_star,
+    p.is_evening_star, p.is_doji_dragonfly, p.is_doji_gravestone,
+    ARRAY_AGG(STRUCT(f.ts as ts, f.high as high, f.low as low, f.close_price as close_price)) AS future_candles
+FROM Patterns p
+JOIN `seu-projeto.seu_dataset.market_candles_1m` f 
+  ON f.symbol = p.symbol 
+ AND f.ts > p.ts 
+ AND f.ts <= DATETIME_ADD(p.ts, INTERVAL 60 MINUTE)
+GROUP BY 
+    p.ts, p.symbol, p.high, p.low, p.close_price,
+    p.is_hammer, p.is_inverted_hammer, p.is_shooting_star, p.is_engulfing_bullish, p.is_engulfing_bearish,
+    p.is_harami_bullish, p.is_harami_bearish, p.is_piercing_line, p.is_dark_cloud_cover, p.is_morning_star,
+    p.is_evening_star, p.is_doji_dragonfly, p.is_doji_gravestone;

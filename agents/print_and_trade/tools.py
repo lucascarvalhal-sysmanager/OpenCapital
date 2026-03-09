@@ -9,138 +9,54 @@ PATTERN_SPECS = {
     "hammer": {
         "target_direction": "up",
         "aliases": {"hammer", "martelo"},
-        "condition": """
-            (
-                LEAST(open_price, close_price) > low
-                AND (LEAST(open_price, close_price) - low) >= 2 * ABS(close_price - open_price)
-                AND (high - GREATEST(open_price, close_price)) <= ABS(close_price - open_price) * 0.35
-            )
-        """,
     },
     "inverted_hammer": {
         "target_direction": "up",
         "aliases": {"inverted_hammer", "inverted hammer", "martelo_invertido", "martelo invertido"},
-        "condition": """
-            (
-                high > GREATEST(open_price, close_price)
-                AND (high - GREATEST(open_price, close_price)) >= 2 * ABS(close_price - open_price)
-                AND (LEAST(open_price, close_price) - low) <= ABS(close_price - open_price) * 0.35
-            )
-        """,
     },
     "shooting_star": {
         "target_direction": "down",
         "aliases": {"shooting_star", "shooting star", "estrela_cadente", "estrela cadente"},
-        "condition": """
-            (
-                high > GREATEST(open_price, close_price)
-                AND (high - GREATEST(open_price, close_price)) >= 2 * ABS(close_price - open_price)
-                AND (LEAST(open_price, close_price) - low) <= ABS(close_price - open_price) * 0.35
-                AND close_price <= open_price
-            )
-        """,
     },
     "engulfing_bullish": {
         "target_direction": "up",
         "aliases": {"engulfing_bullish", "bullish_engulfing", "engolfo_de_alta", "engolfo de alta"},
-        "condition": """
-            prev_close < prev_open
-            AND close_price > open_price
-            AND close_price >= prev_open
-            AND open_price <= prev_close
-        """,
     },
     "engulfing_bearish": {
         "target_direction": "down",
         "aliases": {"engulfing_bearish", "bearish_engulfing", "engolfo_de_baixa", "engolfo de baixa"},
-        "condition": """
-            prev_close > prev_open
-            AND close_price < open_price
-            AND close_price <= prev_open
-            AND open_price >= prev_close
-        """,
     },
     "harami_bullish": {
         "target_direction": "up",
         "aliases": {"harami_bullish", "bullish_harami", "harami_de_alta", "harami de alta"},
-        "condition": """
-            prev_close < prev_open
-            AND close_price > open_price
-            AND open_price >= prev_close
-            AND close_price <= prev_open
-        """,
     },
     "harami_bearish": {
         "target_direction": "down",
         "aliases": {"harami_bearish", "bearish_harami", "harami_de_baixa", "harami de baixa"},
-        "condition": """
-            prev_close > prev_open
-            AND close_price < open_price
-            AND open_price <= prev_close
-            AND close_price >= prev_open
-        """,
     },
     "piercing_line": {
         "target_direction": "up",
         "aliases": {"piercing_line", "piercing line", "linha_de_perfuracao", "linha de perfuracao"},
-        "condition": """
-            prev_close < prev_open
-            AND close_price > open_price
-            AND open_price < prev_low
-            AND close_price > (prev_open + prev_close) / 2
-            AND close_price < prev_open
-        """,
     },
     "dark_cloud_cover": {
         "target_direction": "down",
         "aliases": {"dark_cloud_cover", "dark cloud cover", "nuvem_escura", "nuvem escura"},
-        "condition": """
-            prev_close > prev_open
-            AND close_price < open_price
-            AND open_price > prev_high
-            AND close_price < (prev_open + prev_close) / 2
-            AND close_price > prev_open
-        """,
     },
     "morning_star": {
         "target_direction": "up",
         "aliases": {"morning_star", "morning star", "estrela_da_manha", "estrela da manha"},
-        "condition": """
-            prev2_close < prev2_open
-            AND ABS(prev_close - prev_open) <= ABS(prev2_close - prev2_open) * 0.4
-            AND close_price > open_price
-            AND close_price >= (prev2_open + prev2_close) / 2
-            AND prev_close <= prev2_close
-        """,
     },
     "evening_star": {
         "target_direction": "down",
         "aliases": {"evening_star", "evening star", "estrela_da_tarde", "estrela da tarde"},
-        "condition": """
-            prev2_close > prev2_open
-            AND ABS(prev_close - prev_open) <= ABS(prev2_close - prev2_open) * 0.4
-            AND close_price < open_price
-            AND close_price <= (prev2_open + prev2_close) / 2
-            AND prev_close >= prev2_close
-        """,
     },
     "doji_dragonfly": {
         "target_direction": "up",
         "aliases": {"doji_dragonfly", "dragonfly_doji", "doji_dragonfly", "doji_libelula", "doji libelula"},
-        "condition": """
-            ABS(close_price - open_price) <= GREATEST(high - low, 0.0001) * 0.1
-            AND (LEAST(open_price, close_price) - low) >= GREATEST(high - low, 0.0001) * 0.6
-            AND (high - GREATEST(open_price, close_price)) <= GREATEST(high - low, 0.0001) * 0.15
-        """,
     },
     "doji_gravestone": {
         "target_direction": "down",
         "aliases": {"doji_gravestone", "gravestone_doji", "doji_lapide", "doji lapide"},
-        "condition": """
-            ABS(close_price - open_price) <= GREATEST(high - low, 0.0001) * 0.1
-            AND (high - GREATEST(open_price, close_price)) >= GREATEST(high - low, 0.0001) * 0.6
-            AND (LEAST(open_price, close_price) - low) <= GREATEST(high - low, 0.0001) * 0.15
-        """,
     },
 }
 
@@ -169,6 +85,13 @@ def _get_patterns_view_id() -> str:
     return os.getenv(
         "CEDRO_PATTERNS_VIEW",
         "pc-open-capital-dev.sbx.vw_candles_with_patterns",
+    )
+
+
+def _get_future_candles_view_id() -> str:
+    return os.getenv(
+        "CEDRO_FUTURE_CANDLES_VIEW",
+        "pc-open-capital-dev.sbx.vw_pattern_future_candles",
     )
 
 
@@ -483,6 +406,136 @@ def get_pattern_winrate(symbol: str, pattern_name: str) -> str:
             "statistical_confidence": statistical_confidence_label,
             "probability_of_success": f"{probability_of_success:.2f}%",
             "successful_trades": success,
+        })
+    except Exception as e:
+         return json.dumps({"error": str(e)})
+
+
+def get_day_trade_backtest(symbol: str, pattern_name: str, risk_reward_ratio: float = 1.5) -> str:
+    """
+    Simula uma operação de Day Trade completa baseada no padrão especificado.
+    
+    A simulação funciona assim:
+    1. Compra/Venda ocorre no rompimento da máxima ou mínima da vela do padrão.
+    2. O Stop Loss é posicionado no extremo oposto da vela do padrão.
+    3. O Take Profit (Alvo) é definido usando a razão Risco/Retorno (risk_reward_ratio).
+    4. Analisa os próximos 60 minutos para verificar qual é atingido primeiro.
+    
+    Args:
+        symbol: Ticker do ativo (ex: 'PETR4', 'VALE3').
+        pattern_name: O nome do padrão de candlestick.
+        risk_reward_ratio: A relação de Risco/Retorno para o alvo (default: 1.5).
+        
+    Returns:
+        Um JSON contendo os resultados consolidados do backtest (total de entradas, wins, losses, win rate real).
+    """
+    client = _get_bq_client()
+    future_candles_view_id = _get_future_candles_view_id()
+    
+    normalized_pattern_name = _normalize_pattern_name(pattern_name)
+    if not normalized_pattern_name:
+        supported_patterns = ", ".join(sorted(PATTERN_SPECS.keys()))
+        return json.dumps({
+            "error": f"Padrão '{pattern_name}' não suportado.",
+            "supported_patterns": supported_patterns,
+        })
+
+    pattern_spec = PATTERN_SPECS[normalized_pattern_name]
+    target_direction = pattern_spec["target_direction"]
+    pattern_column = f"is_{normalized_pattern_name}"
+
+    if target_direction == "up":
+        query = f"""
+            WITH TargetSetups AS (
+                SELECT 
+                    setup_ts, symbol, setup_high as entry_price, setup_low as stop_loss,
+                    setup_high + ((setup_high - setup_low) * @rr_ratio) as take_profit, future_candles
+                FROM `{future_candles_view_id}`
+                WHERE symbol = @symbol AND {pattern_column} = TRUE
+                  AND setup_ts >= DATETIME_SUB(CURRENT_DATETIME(), INTERVAL 60 DAY)
+            ),
+            Evaluation AS (
+                SELECT 
+                    setup_ts, future_candles, entry_price, stop_loss, take_profit,
+                    (SELECT AS STRUCT MIN(CASE WHEN c.high >= entry_price THEN c.ts END) as entry_ts
+                     FROM UNNEST(future_candles) c) as entry_data
+                FROM TargetSetups
+            ),
+            TradeResults AS (
+                SELECT 
+                    setup_ts,
+                    (SELECT CASE WHEN c.low <= stop_loss THEN 'loss' WHEN c.high >= take_profit THEN 'win' END
+                     FROM UNNEST(future_candles) c
+                     WHERE c.ts >= entry_data.entry_ts AND (c.low <= stop_loss OR c.high >= take_profit)
+                     ORDER BY c.ts ASC LIMIT 1) as result
+                FROM Evaluation
+                WHERE entry_data.entry_ts IS NOT NULL
+            )
+            SELECT COUNT(*) as total, COUNTIF(result = 'win') as wins, COUNTIF(result = 'loss') as losses FROM TradeResults
+        """
+    else:
+        query = f"""
+            WITH TargetSetups AS (
+                SELECT 
+                    setup_ts, symbol, setup_low as entry_price, setup_high as stop_loss,
+                    setup_low - ((setup_high - setup_low) * @rr_ratio) as take_profit, future_candles
+                FROM `{future_candles_view_id}`
+                WHERE symbol = @symbol AND {pattern_column} = TRUE
+                  AND setup_ts >= DATETIME_SUB(CURRENT_DATETIME(), INTERVAL 60 DAY)
+            ),
+            Evaluation AS (
+                SELECT 
+                    setup_ts, future_candles, entry_price, stop_loss, take_profit,
+                    (SELECT AS STRUCT MIN(CASE WHEN c.low <= entry_price THEN c.ts END) as entry_ts
+                     FROM UNNEST(future_candles) c) as entry_data
+                FROM TargetSetups
+            ),
+            TradeResults AS (
+                SELECT 
+                    setup_ts,
+                    (SELECT CASE WHEN c.high >= stop_loss THEN 'loss' WHEN c.low <= take_profit THEN 'win' END
+                     FROM UNNEST(future_candles) c
+                     WHERE c.ts >= entry_data.entry_ts AND (c.high >= stop_loss OR c.low <= take_profit)
+                     ORDER BY c.ts ASC LIMIT 1) as result
+                FROM Evaluation
+                WHERE entry_data.entry_ts IS NOT NULL
+            )
+            SELECT COUNT(*) as total, COUNTIF(result = 'win') as wins, COUNTIF(result = 'loss') as losses FROM TradeResults
+        """
+    
+    job_config = bigquery.QueryJobConfig(
+        query_parameters=[
+            bigquery.ScalarQueryParameter("symbol", "STRING", symbol),
+            bigquery.ScalarQueryParameter("rr_ratio", "FLOAT64", risk_reward_ratio),
+        ]
+    )
+    
+    try:
+        rows = list(client.query(query, job_config=job_config).result())
+        if not rows or rows[0].total == 0:
+            return json.dumps({
+                "pattern": normalized_pattern_name,
+                "win_rate": "0%",
+                "total_setups_triggered": 0,
+                "message": f"Nenhum trade acionado para {normalized_pattern_name} nos últimos 60 dias."
+            })
+            
+        total = rows[0].total
+        wins = rows[0].wins if rows[0].wins else 0
+        losses = rows[0].losses if rows[0].losses else 0
+        win_rate = (wins / total) * 100 if total > 0 else 0
+        
+        expected_value = (win_rate/100 * risk_reward_ratio) - ((100-win_rate)/100 * 1)
+        
+        return json.dumps({
+            "pattern": normalized_pattern_name,
+            "target_direction": target_direction,
+            "risk_reward_ratio": risk_reward_ratio,
+            "win_rate": f"{win_rate:.2f}%",
+            "total_setups_triggered": total,
+            "wins": wins,
+            "losses": losses,
+            "mathematical_expectation": f"{expected_value:.2f} R",
         })
     except Exception as e:
          return json.dumps({"error": str(e)})
