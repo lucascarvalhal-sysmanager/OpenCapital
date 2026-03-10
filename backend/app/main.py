@@ -16,6 +16,8 @@ from app.api.v1.education_router import router as education_router
 from app.api.v1.flow_results_router import router as flow_results_router
 from app.api.v1.health_router import router as health_router
 from app.api.v1.users_router import router as users_router
+from app.api.v1.admin_gamification_router import router as admin_gamification_router
+from app.api.v1.gamification_router import router as gamification_router
 from app.api.v1.webhooks_router import router as webhooks_router
 from app.core.config import get_settings
 from app.core.exceptions import AppException
@@ -137,4 +139,6 @@ app.include_router(education_router)
 app.include_router(admin_education_router)
 app.include_router(admin_agents_router)
 app.include_router(admin_audit_logs_router)
+app.include_router(gamification_router)
+app.include_router(admin_gamification_router)
 app.include_router(webhooks_router)
