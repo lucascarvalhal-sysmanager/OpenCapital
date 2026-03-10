@@ -4,13 +4,13 @@ import { useState } from "react";
 import { signOut } from "firebase/auth";
 import {
   Brain,
-  ChevronDown,
   GraduationCap,
   LayoutDashboard,
   LogOut,
   Menu,
   ScrollText,
   Shield,
+  User,
   Wrench,
   X,
 } from "lucide-react";
@@ -18,6 +18,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 
 import { auth } from "@/lib/firebase";
+import { useProfile } from "@/hooks/use-profile";
 import { useAuthStore } from "@/stores/auth-store";
 import { cn } from "@/lib/utils";
 
@@ -55,8 +56,9 @@ export function AppHeader() {
   const role = useAuthStore((s) => s.role);
   const [mobileOpen, setMobileOpen] = useState(false);
 
+  const { data: profile } = useProfile();
   const navItems = NAV_BY_ROLE[role ?? ""] ?? DEFAULT_NAV;
-  const displayName = email?.split("@")[0] ?? "";
+  const displayName = profile?.userName ?? email?.split("@")[0] ?? "";
 
   async function handleLogout() {
     if (auth) {
@@ -127,16 +129,22 @@ export function AppHeader() {
 
           {/* ─── Right: User + Actions ─── */}
           <div className="flex items-center gap-2">
-            {/* User pill (desktop) */}
+            {/* User pill (desktop) — links to profile */}
             {displayName && (
-              <div className="hidden items-center gap-2 rounded-full border border-border/40 bg-muted/30 py-1 pl-1 pr-3 sm:flex">
+              <Link
+                href="/profile"
+                className={cn(
+                  "hidden items-center gap-2 rounded-full border border-border/40 bg-muted/30 py-1 pl-1 pr-3 transition-colors hover:border-border-hover hover:bg-muted/50 sm:flex",
+                  pathname === "/profile" && "border-primary/30 bg-primary/5",
+                )}
+              >
                 <div className="flex size-6 items-center justify-center rounded-full bg-primary/15 text-[10px] font-bold uppercase text-primary">
                   {displayName.charAt(0)}
                 </div>
                 <span className="text-[12px] font-medium text-muted-foreground">
                   {displayName}
                 </span>
-              </div>
+              </Link>
             )}
 
             <ThemeToggle />
@@ -197,7 +205,7 @@ export function AppHeader() {
               })}
             </div>
 
-            {/* Mobile user + logout */}
+            {/* Mobile user + profile + logout */}
             <div className="mt-4 border-t border-border/30 pt-4">
               {displayName && (
                 <div className="mb-3 flex items-center gap-3 px-4">
@@ -210,6 +218,19 @@ export function AppHeader() {
                   </div>
                 </div>
               )}
+              <Link
+                href="/profile"
+                onClick={() => setMobileOpen(false)}
+                className={cn(
+                  "flex items-center gap-3 rounded-xl px-4 py-3 text-data font-medium transition-colors",
+                  pathname === "/profile"
+                    ? "bg-primary/10 text-primary"
+                    : "text-muted-foreground hover:bg-muted/50 hover:text-foreground",
+                )}
+              >
+                <User className="size-4" />
+                Meu Perfil
+              </Link>
               <button
                 type="button"
                 onClick={() => {

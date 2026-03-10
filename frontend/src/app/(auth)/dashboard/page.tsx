@@ -22,6 +22,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useDashboard } from "@/hooks/use-dashboard";
+import { useProfile } from "@/hooks/use-profile";
 import { useAuthStore } from "@/stores/auth-store";
 import { apiRequest } from "@/lib/api-client";
 import type { AgentCatalogEntry, AgentFromAPI } from "@/lib/agent-catalog";
@@ -147,7 +148,8 @@ type AgentsPayload = { agents?: AgentFromAPI[] };
 
 export default function DashboardPage() {
   const email = useAuthStore((s) => s.email);
-  const displayName = email?.split("@")[0] ?? "Trader";
+  const { data: profile } = useProfile();
+  const displayName = profile?.userName ?? email?.split("@")[0] ?? "Trader";
 
   const [agents, setAgents] = useState<AgentCatalogEntry[]>([]);
   const [isAgentsLoading, setIsAgentsLoading] = useState(true);

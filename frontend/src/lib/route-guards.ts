@@ -12,7 +12,7 @@ function getHomePathByRole(role?: string): string {
   return "/dashboard";
 }
 
-export function getRedirectPath(pathname: string, cookies: GuardCookies): string | null {
+export function getRedirectPath(pathname: string, cookies: GuardCookies, searchParams?: string): string | null {
   const authToken = cookies.authToken;
   const role = cookies.role;
   const isTrader = role === "trader";
@@ -78,7 +78,11 @@ export function getRedirectPath(pathname: string, cookies: GuardCookies): string
   }
 
   if (authToken && isTrader && assessmentCompleted === true && pathname.startsWith("/onboarding/assessment")) {
-    return "/dashboard";
+    // Allow redo when explicitly requested via ?redo query param
+    const params = searchParams ? new URLSearchParams(searchParams) : null;
+    if (!params?.has("redo")) {
+      return "/dashboard";
+    }
   }
 
   if (pathname.startsWith("/admin") && role && role !== "admin") {
