@@ -12,6 +12,7 @@ import type { AgentCatalogEntry } from "@/lib/agent-catalog";
 import { cn } from "@/lib/utils";
 
 import { ChatMarkdown } from "../ChatMarkdown";
+import { FlowHistorySection } from "../history/FlowHistorySection";
 import { StructuredResult } from "../renderers";
 
 type AgentFlowLayoutProps = {
@@ -103,6 +104,7 @@ export function AgentFlowLayout({ agent }: AgentFlowLayoutProps) {
   const [input, setInput] = useState("");
   const [imageBase64, setImageBase64] = useState<string | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [historyRefreshKey, setHistoryRefreshKey] = useState(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const Icon = agent.Icon;
   const colors = agent.colorClasses;
@@ -145,6 +147,7 @@ export function AgentFlowLayout({ agent }: AgentFlowLayoutProps) {
     reset();
     setInput("");
     clearImage();
+    setHistoryRefreshKey((k) => k + 1);
   }
 
   return (
@@ -309,8 +312,16 @@ export function AgentFlowLayout({ agent }: AgentFlowLayoutProps) {
             kind={result.result.kind}
             data={result.result.data}
             rendererKey={result.result.renderer_key}
+            imageUrl={imagePreview}
+            resultId={result.result_id}
+            slug={result.slug}
           />
         </div>
+      )}
+
+      {/* History */}
+      {!isLoading && (
+        <FlowHistorySection slug={agent.slug} refreshKey={historyRefreshKey} agentColor={colors.text} />
       )}
     </div>
   );
@@ -320,13 +331,19 @@ function FlowResultView({
   kind,
   data,
   rendererKey,
+  imageUrl,
+  resultId,
+  slug,
 }: {
   kind: string;
   data: unknown;
   rendererKey?: string | null;
+  imageUrl?: string | null;
+  resultId?: string | null;
+  slug?: string | null;
 }) {
   if (kind === "structured_json" && data) {
-    return <StructuredResult kind={kind} data={data} rendererKey={rendererKey} />;
+    return <StructuredResult kind={kind} data={data} rendererKey={rendererKey} imageUrl={imageUrl} resultId={resultId} slug={slug} />;
   }
 
   if (kind === "markdown" && typeof data === "string") {

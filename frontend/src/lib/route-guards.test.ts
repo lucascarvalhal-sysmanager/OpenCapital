@@ -144,4 +144,16 @@ describe("getRedirectPath", () => {
   it("does not redirect authenticated user without role from dashboard (avoid redirect loop)", () => {
     expect(getRedirectPath("/dashboard", { authToken: "token" })).toBeNull();
   });
+
+  it("allows assessment redo when ?redo query param is present", () => {
+    expect(
+      getRedirectPath("/onboarding/assessment", {
+        authToken: "token",
+        role: "trader",
+        mustChangePassword: false,
+        termsAccepted: true,
+        assessmentCompleted: true
+      }, "?redo")
+    ).toBeNull();
+  });
 });

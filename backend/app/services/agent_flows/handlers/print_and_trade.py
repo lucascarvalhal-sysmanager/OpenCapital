@@ -19,6 +19,46 @@ from app.services.agent_provider import CloudRunAgentProvider
 _provider = CloudRunAgentProvider()
 
 
+def _extract_usage_metadata(events: Any) -> dict[str, Any]:
+    """Aggregate token usage and model info from ADK event array."""
+    if not isinstance(events, list):
+        return {}
+
+    model_version = None
+    total_prompt_tokens = 0
+    total_candidates_tokens = 0
+    total_thoughts_tokens = 0
+    total_tokens = 0
+
+    for event in events:
+        if not isinstance(event, dict):
+            continue
+
+        if not model_version and event.get("modelVersion"):
+            model_version = event["modelVersion"]
+
+        usage = event.get("usageMetadata")
+        if not isinstance(usage, dict):
+            continue
+
+        total_prompt_tokens += usage.get("promptTokenCount", 0)
+        total_candidates_tokens += usage.get("candidatesTokenCount", 0)
+        total_thoughts_tokens += usage.get("thoughtsTokenCount", 0)
+        total_tokens += usage.get("totalTokenCount", 0)
+
+    result: dict[str, Any] = {}
+    if model_version:
+        result["model"] = model_version
+    if total_tokens > 0:
+        result["tokens"] = {
+            "prompt": total_prompt_tokens,
+            "candidates": total_candidates_tokens,
+            "thoughts": total_thoughts_tokens,
+            "total": total_tokens,
+        }
+    return result
+
+
 def _extract_structured_data(events: Any) -> dict[str, Any] | None:
     """Try to extract structured JSON from ADK event array or dict response."""
     # Already a dict with result/data
@@ -86,13 +126,15 @@ async def run(ctx: FlowContext) -> FlowResult:
         request_id=ctx.request_id,
     )
 
+    usage = _extract_usage_metadata(raw)
     extracted = _extract_structured_data(raw)
     if not extracted:
-        return FlowResult(kind="markdown", data=str(raw))
+        return FlowResult(kind="markdown", data=str(raw), extra=usage)
 
     return FlowResult(
         kind=extracted.get("kind", "structured_json"),
         data=extracted.get("data"),
         renderer_key=extracted.get("renderer_key", "trade_card"),
         session_id=extracted.get("session_id"),
+        extra=usage,
     )

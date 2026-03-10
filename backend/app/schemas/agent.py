@@ -65,3 +65,9 @@ class AgentSessionTitlePayload(BaseModel):
 class AgentFlowRunPayload(BaseModel):
     input: str = Field(default="ping", min_length=1)
     image_base64: str | None = None
+
+
+class FlowFeedbackPayload(BaseModel):
+    outcome: Literal["hit", "miss"]
+    rating: int = Field(ge=1, le=5)
+    comment: str = Field(default="", max_length=500)

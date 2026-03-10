@@ -13,6 +13,7 @@ type FlowResult = {
     data: unknown;
     renderer_key?: string | null;
   };
+  result_id?: string | null;
   session_id?: string | null;
   status: string;
   duration_ms: number;
