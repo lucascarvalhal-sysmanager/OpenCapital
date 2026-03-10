@@ -88,8 +88,8 @@ development_status:
   4-1-engine-de-xp-e-sistema-de-ranks: review
   4-2-streaks-e-missoes-diarias: review
   4-3-desafios-semanais-e-leaderboard: review
-  4-4-admin-config-gamificacao: backlog
-  4-5-sidebar-de-gamificacao-e-barra-de-progressao: backlog
+  4-4-admin-config-gamificacao: done  # coberta por 4.1 (rank config), 4.2 (missions CRUD), 4.3 (leaderboard recalc)
+  4-5-sidebar-de-gamificacao-e-barra-de-progressao: review
   epic-4-retrospective: optional
 
   # Epic 6: Input de Dados Operacionais

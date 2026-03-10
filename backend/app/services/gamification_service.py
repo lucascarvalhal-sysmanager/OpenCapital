@@ -442,9 +442,18 @@ class GamificationService:
             )
 
             if weekly_xp > 0:
+                # Resolve display name: try Firestore fields, then Firebase Auth
+                display_name = user_data.get("user_name") or user_data.get("display_name") or user_data.get("name") or ""
+                if not display_name:
+                    try:
+                        from firebase_admin import auth as fb_auth
+                        fb_user = fb_auth.get_user(user_doc.id)
+                        display_name = fb_user.display_name or fb_user.email or user_doc.id
+                    except Exception:
+                        display_name = user_doc.id
                 rankings.append({
                     "user_id": user_doc.id,
-                    "display_name": user_data.get("display_name", user_data.get("name", user_doc.id)),
+                    "display_name": display_name,
                     "xp": weekly_xp,
                     "rank": user_data.get("rank", "Trader"),
                 })
@@ -489,17 +498,29 @@ class GamificationService:
             return {
                 "period": period_key,
                 "rankings": [],
-                "updated_at": None,
-                "my_position": None,
+                "updatedAt": None,
+                "myPosition": None,
             }
 
         lb_data = lb_doc.to_dict() or {}
-        rankings = lb_data.get("rankings", [])
+        raw_rankings = lb_data.get("rankings", [])
         updated_at = self._format_ts(lb_data.get("updated_at"))
+
+        # Convert rankings to camelCase for frontend consistency
+        rankings = [
+            {
+                "position": r.get("position", 0),
+                "userId": r.get("user_id", ""),
+                "displayName": r.get("display_name", r.get("name", "")),
+                "xp": r.get("xp", 0),
+                "rank": r.get("rank", "Trader"),
+            }
+            for r in raw_rankings
+        ]
 
         my_position = None
         if user_id:
-            for entry in rankings:
+            for entry in raw_rankings:
                 if entry.get("user_id") == user_id:
                     my_position = {
                         "position": entry["position"],
@@ -509,14 +530,14 @@ class GamificationService:
                     break
 
             # If user not in top 50, estimate position
-            if my_position is None and rankings:
+            if my_position is None and raw_rankings:
                 # Calculate user's weekly XP to estimate position
                 user_weekly_xp = self._get_user_weekly_xp(user_id)
                 if user_weekly_xp > 0:
                     # Count how many in top 50 have more XP
-                    higher = sum(1 for r in rankings if r["xp"] > user_weekly_xp)
+                    higher = sum(1 for r in raw_rankings if r["xp"] > user_weekly_xp)
                     my_position = {
-                        "position": higher + 1 if higher < len(rankings) else len(rankings) + 1,
+                        "position": higher + 1 if higher < len(raw_rankings) else len(raw_rankings) + 1,
                         "xp": user_weekly_xp,
                         "rank": self._get_user_rank(user_id),
                     }
@@ -524,8 +545,8 @@ class GamificationService:
         return {
             "period": period_key,
             "rankings": rankings,
-            "updated_at": updated_at,
-            "my_position": my_position,
+            "updatedAt": updated_at,
+            "myPosition": my_position,
         }
 
     def _get_user_weekly_xp(self, user_id: str) -> int:

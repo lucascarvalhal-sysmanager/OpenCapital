@@ -94,10 +94,10 @@ class _DummyGamificationService:
         return {
             "period": "weekly-2026-W11",
             "rankings": [
-                {"user_id": "u-1", "display_name": "Alice", "xp": 200, "rank": "Analista", "position": 1},
+                {"userId": "u-1", "displayName": "Alice", "xp": 200, "rank": "Analista", "position": 1},
             ],
-            "updated_at": "2026-03-10T10:00:00Z",
-            "my_position": {"position": 5, "xp": 50, "rank": "Trader"} if user_id else None,
+            "updatedAt": "2026-03-10T10:00:00Z",
+            "myPosition": {"position": 5, "xp": 50, "rank": "Trader"} if user_id else None,
         }
 
     def recalculate_leaderboard(self, *, period_type: str = "weekly"):
@@ -383,8 +383,8 @@ def test_leaderboard_returns_rankings(
     data = resp.json()["data"]
     assert data["period"] == "weekly-2026-W11"
     assert len(data["rankings"]) == 1
-    assert data["my_position"] is not None
-    assert data["my_position"]["position"] == 5
+    assert data["myPosition"] is not None
+    assert data["myPosition"]["position"] == 5
 
 
 def test_leaderboard_requires_auth(client: TestClient) -> None:

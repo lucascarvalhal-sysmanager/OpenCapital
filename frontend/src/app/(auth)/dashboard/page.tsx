@@ -17,6 +17,7 @@ import { AgentAccuracyCard } from "@/components/dashboard/AgentAccuracyCard";
 import { DataUpdateStatus } from "@/components/dashboard/DataUpdateStatus";
 import { OperationsHistoryTable } from "@/components/dashboard/OperationsHistoryTable";
 import { PerformanceDashboard } from "@/components/dashboard/PerformanceDashboard";
+import { GamificationSidebar } from "@/components/gamification/GamificationSidebar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -337,6 +338,9 @@ export default function DashboardPage() {
                 isLoading={isAccuracyLoading}
                 error={accuracyError}
               />
+
+              {/* Gamification */}
+              <GamificationSidebar />
 
               {/* Compact performance card */}
               <Card className="border-border/40">

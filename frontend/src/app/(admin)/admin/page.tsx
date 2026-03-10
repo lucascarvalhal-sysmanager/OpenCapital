@@ -41,6 +41,17 @@ export default function AdminPage() {
             </Link>
           </CardContent>
         </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Gamificacao</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Link href="/admin/gamification" className="text-data font-medium text-primary underline-offset-4 hover:underline">
+              Ir para Gamificacao Admin
+            </Link>
+          </CardContent>
+        </Card>
       </div>
     </main>
   );

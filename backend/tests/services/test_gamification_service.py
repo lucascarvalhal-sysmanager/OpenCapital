@@ -626,13 +626,14 @@ class TestGetLeaderboard:
         result = service.get_leaderboard(period_type="weekly")
         assert result["period"] == period_key
         assert len(result["rankings"]) == 2
-        assert result["rankings"][0]["user_id"] == "u-1"
+        assert result["rankings"][0]["userId"] == "u-1"
+        assert result["rankings"][0]["displayName"] == "Alice"
 
     def test_returns_empty_when_no_leaderboard(self, db, service):
         """Returns empty rankings when no leaderboard exists."""
         result = service.get_leaderboard(period_type="weekly")
         assert result["rankings"] == []
-        assert result["my_position"] is None
+        assert result["myPosition"] is None
 
     def test_includes_my_position_in_top_50(self, db, service):
         """Finds trader's position when they are in the top 50."""
@@ -651,12 +652,12 @@ class TestGetLeaderboard:
         }
 
         result = service.get_leaderboard(period_type="weekly", user_id="u-me")
-        assert result["my_position"] is not None
-        assert result["my_position"]["position"] == 2
-        assert result["my_position"]["xp"] == 100
+        assert result["myPosition"] is not None
+        assert result["myPosition"]["position"] == 2
+        assert result["myPosition"]["xp"] == 100
 
     def test_my_position_none_when_user_not_found_and_no_xp(self, db, service):
-        """my_position is None when user has no weekly XP and is not in rankings."""
+        """myPosition is None when user has no weekly XP and is not in rankings."""
         today = date.today()
         iso = today.isocalendar()
         period_key = f"weekly-{iso.year}-W{iso.week:02d}"
@@ -671,4 +672,4 @@ class TestGetLeaderboard:
         }
 
         result = service.get_leaderboard(period_type="weekly", user_id="u-nobody")
-        assert result["my_position"] is None
+        assert result["myPosition"] is None

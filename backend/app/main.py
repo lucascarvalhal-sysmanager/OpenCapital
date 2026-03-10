@@ -6,6 +6,7 @@ from starlette.responses import JSONResponse
 from app.api.v1.admin_agents_router import router as admin_agents_router
 from app.api.v1.admin_audit_logs_router import router as admin_audit_logs_router
 from app.api.v1.admin_education_router import router as admin_education_router
+from app.api.v1.admin_gamification_router import router as admin_gamification_router
 from app.api.v1.agent_flow_router import router as agent_flow_router
 from app.api.v1.agent_runtime_router import router as agent_runtime_router
 from app.api.v1.agents_router import router as agents_router
@@ -14,10 +15,9 @@ from app.api.v1.auth_router import router as auth_router
 from app.api.v1.dashboard_router import router as dashboard_router
 from app.api.v1.education_router import router as education_router
 from app.api.v1.flow_results_router import router as flow_results_router
+from app.api.v1.gamification_router import router as gamification_router
 from app.api.v1.health_router import router as health_router
 from app.api.v1.users_router import router as users_router
-from app.api.v1.admin_gamification_router import router as admin_gamification_router
-from app.api.v1.gamification_router import router as gamification_router
 from app.api.v1.webhooks_router import router as webhooks_router
 from app.core.config import get_settings
 from app.core.exceptions import AppException
