@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from "react";
+import { createElement, FormEvent, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -41,6 +41,24 @@ const EMPTY_FORM: AgentFormData = {
   runtimeEndpoint: "",
 };
 
+function buildInitialForm(mode: "create" | "edit", agent?: AdminAgent | null): AgentFormData {
+  if (mode === "edit" && agent) {
+    return {
+      name: agent.name,
+      slug: agent.slug,
+      tagline: agent.tagline,
+      description: agent.description,
+      features: agent.features.join(", "),
+      ctaText: agent.ctaText,
+      icon: agent.icon || "bot",
+      color: agent.color || "primary",
+      status: agent.status,
+      runtimeEndpoint: agent.runtimeEndpoint,
+    };
+  }
+  return EMPTY_FORM;
+}
+
 export function AgentFormDialog({
   open,
   mode,
@@ -49,32 +67,33 @@ export function AgentFormDialog({
   onClose,
   onSubmit,
 }: AgentFormDialogProps) {
-  const [form, setForm] = useState<AgentFormData>(EMPTY_FORM);
+  if (!open) return null;
+
+  return (
+    <AgentFormDialogInner
+      key={initialAgent?.id ?? "create"}
+      mode={mode}
+      initialAgent={initialAgent}
+      isSaving={isSaving}
+      onClose={onClose}
+      onSubmit={onSubmit}
+    />
+  );
+}
+
+function AgentFormDialogInner({
+  mode,
+  initialAgent,
+  isSaving,
+  onClose,
+  onSubmit,
+}: Omit<AgentFormDialogProps, "open">) {
+  const [form, setForm] = useState<AgentFormData>(() => buildInitialForm(mode, initialAgent));
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!open) return;
-    if (mode === "edit" && initialAgent) {
-      setForm({
-        name: initialAgent.name,
-        slug: initialAgent.slug,
-        tagline: initialAgent.tagline,
-        description: initialAgent.description,
-        features: initialAgent.features.join(", "),
-        ctaText: initialAgent.ctaText,
-        icon: initialAgent.icon || "bot",
-        color: initialAgent.color || "primary",
-        status: initialAgent.status,
-        runtimeEndpoint: initialAgent.runtimeEndpoint,
-      });
-    } else {
-      setForm(EMPTY_FORM);
-    }
-    setError(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, mode, initialAgent]);
-
-  if (!open) return null;
+  const iconPreview = createElement(resolveIcon(form.icon), {
+    className: "size-5 text-primary",
+  });
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -207,10 +226,7 @@ export function AgentFormDialog({
                 ))}
               </select>
               <div className="flex size-9 items-center justify-center rounded-lg bg-muted">
-                {(() => {
-                  const IconPreview = resolveIcon(form.icon);
-                  return <IconPreview className="size-5 text-primary" />;
-                })()}
+                {iconPreview}
               </div>
             </div>
           </label>
