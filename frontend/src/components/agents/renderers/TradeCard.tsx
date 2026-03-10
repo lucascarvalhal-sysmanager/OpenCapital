@@ -121,13 +121,13 @@ export function TradeCard({
         className={`group w-full cursor-pointer rounded-xl border ${config.borderColor} ${config.bgColor} p-3 text-left transition-all hover:ring-2 hover:ring-ring/30`}
         onClick={() => setOpen(true)}
       >
-        <div className={imageUrl ? "flex gap-3" : ""}>
+        <div className={imageUrl ? "flex flex-col gap-3 sm:flex-row" : ""}>
           {/* Image thumbnail */}
           {imageUrl && (
             <img
               src={imageUrl}
               alt="Grafico analisado"
-              className="size-24 shrink-0 rounded-lg border border-border object-cover"
+              className="h-40 w-full shrink-0 rounded-lg border border-border object-cover sm:size-24 sm:h-24 sm:w-24"
             />
           )}
 
@@ -192,14 +192,14 @@ export function TradeCard({
             </DialogTitle>
           </DialogHeader>
 
-          <div className={imageUrl ? "flex gap-5" : ""}>
+          <div className={imageUrl ? "flex flex-col gap-4 sm:flex-row sm:gap-5" : ""}>
             {/* Image panel */}
             {imageUrl && (
               <div className="shrink-0">
                 <img
                   src={imageUrl}
                   alt="Grafico analisado"
-                  className="max-h-80 w-64 rounded-lg border border-border object-contain"
+                  className="max-h-60 w-full rounded-lg border border-border object-contain sm:max-h-80 sm:w-64"
                 />
               </div>
             )}
