@@ -102,7 +102,7 @@ def test_coerce_trade_contract_does_not_use_reasoning_as_thesis() -> None:
         "Por que: Perda de suporte com continuidade vendedora. Additional hidden reasoning should not appear."
     )
 
-    assert contract.decision == "ficar_de_fora"
+    assert contract.decision == "compra"
     assert contract.symbol == ""
     assert contract.identified_patterns == []
     assert "Perda de suporte com continuidade vendedora." in contract.thesis

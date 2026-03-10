@@ -27,7 +27,7 @@ GROUP BY symbol, market_date, price_level;
 -- Views lógicas não custam armazenamento extra e encapsulam a complexidade do SQL.
 CREATE OR REPLACE VIEW `seu-projeto.seu_dataset.vw_candles_with_patterns`
 AS
-WITH base AS (
+WITH price_changes AS (
     SELECT 
         ts,
         symbol,
@@ -36,6 +36,33 @@ WITH base AS (
         low,
         close_price,
         volume_financial,
+        AVG(close_price) OVER(PARTITION BY symbol ORDER BY ts ROWS BETWEEN 19 PRECEDING AND CURRENT ROW) as sma_20,
+        AVG(close_price) OVER(PARTITION BY symbol ORDER BY ts ROWS BETWEEN 49 PRECEDING AND CURRENT ROW) as sma_50,
+        close_price - LAG(close_price, 1) OVER(PARTITION BY symbol ORDER BY ts) as change
+    FROM `seu-projeto.seu_dataset.market_candles_1m`
+),
+rsi_base AS (
+    SELECT 
+        *,
+        AVG(IF(change > 0, change, 0)) OVER(PARTITION BY symbol ORDER BY ts ROWS BETWEEN 13 PRECEDING AND CURRENT ROW) as avg_gain,
+        AVG(IF(change < 0, ABS(change), 0)) OVER(PARTITION BY symbol ORDER BY ts ROWS BETWEEN 13 PRECEDING AND CURRENT ROW) as avg_loss
+    FROM price_changes
+),
+base AS (
+    SELECT 
+        ts,
+        symbol,
+        open_price,
+        high,
+        low,
+        close_price,
+        volume_financial,
+        sma_20,
+        sma_50,
+        CASE 
+            WHEN avg_loss = 0 THEN 100 
+            ELSE 100 - (100 / (1 + (avg_gain / avg_loss))) 
+        END as rsi_14,
         LAG(open_price, 1) OVER(PARTITION BY symbol ORDER BY ts) as prev_open,
         LAG(high, 1) OVER(PARTITION BY symbol ORDER BY ts) as prev_high,
         LAG(low, 1) OVER(PARTITION BY symbol ORDER BY ts) as prev_low,
@@ -43,7 +70,7 @@ WITH base AS (
         LAG(open_price, 2) OVER(PARTITION BY symbol ORDER BY ts) as prev2_open,
         LAG(close_price, 2) OVER(PARTITION BY symbol ORDER BY ts) as prev2_close,
         LEAD(close_price) OVER(PARTITION BY symbol ORDER BY ts) as next_close_price
-    FROM `seu-projeto.seu_dataset.market_candles_1m`
+    FROM rsi_base
 )
 SELECT 
     ts,
@@ -60,6 +87,18 @@ SELECT
     prev2_open,
     prev2_close,
     next_close_price,
+    
+    -- Context
+    CASE 
+        WHEN sma_20 > sma_50 THEN 'uptrend' 
+        WHEN sma_20 < sma_50 THEN 'downtrend' 
+        ELSE 'neutral' 
+    END as trend,
+    CASE 
+        WHEN rsi_14 > 70 THEN 'overbought' 
+        WHEN rsi_14 < 30 THEN 'oversold' 
+        ELSE 'neutral' 
+    END as rsi_category,
     
     -- Lógica do Martelo (Hammer)
     CASE WHEN 
@@ -180,6 +219,8 @@ SELECT
     p.high as setup_high,
     p.low as setup_low,
     p.close_price as setup_close,
+    p.trend,
+    p.rsi_category,
     p.is_hammer, p.is_inverted_hammer, p.is_shooting_star, p.is_engulfing_bullish, p.is_engulfing_bearish,
     p.is_harami_bullish, p.is_harami_bearish, p.is_piercing_line, p.is_dark_cloud_cover, p.is_morning_star,
     p.is_evening_star, p.is_doji_dragonfly, p.is_doji_gravestone,
@@ -190,7 +231,7 @@ JOIN `seu-projeto.seu_dataset.market_candles_1m` f
  AND f.ts > p.ts 
  AND f.ts <= DATETIME_ADD(p.ts, INTERVAL 60 MINUTE)
 GROUP BY 
-    p.ts, p.symbol, p.high, p.low, p.close_price,
+    p.ts, p.symbol, p.high, p.low, p.close_price, p.trend, p.rsi_category,
     p.is_hammer, p.is_inverted_hammer, p.is_shooting_star, p.is_engulfing_bullish, p.is_engulfing_bearish,
     p.is_harami_bullish, p.is_harami_bearish, p.is_piercing_line, p.is_dark_cloud_cover, p.is_morning_star,
     p.is_evening_star, p.is_doji_dragonfly, p.is_doji_gravestone;

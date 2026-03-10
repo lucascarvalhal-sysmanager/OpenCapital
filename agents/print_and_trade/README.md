@@ -20,7 +20,7 @@ O agente foi equipado com três ferramentas principais que consultam o Google Bi
 ### 1. `get_current_indicators(symbol: str)`
 Retorna o "Raio-X" exato do mercado no minuto atual.
 * **O que faz:** Busca os últimos 150 minutos do ativo no BigQuery e calcula em milissegundos os principais indicadores técnicos usando a biblioteca `ta`.
-* **Retorno:** RSI (14), MACD (Linha, Sinal e Histograma), Médias Móveis Exponenciais (EMA 20 e 50) e Bandas de Bollinger.
+* **Retorno:** RSI (14), MACD (Linha, Sinal e Histograma), Médias Móveis Exponenciais (EMA 20 e 50), Bandas de Bollinger e atributos derivados de regime como inclinação das médias, posição dentro das bandas, retornos recentes e volatilidade intraday.
 * **Por que existe:** O LLM consegue "ver" se o preço subiu na imagem, mas não consegue calcular se o RSI está em 71.5 (sobrecomprado). A tool entrega a matemática pronta.
 
 ### 2. `get_key_levels(symbol: str)`
@@ -31,12 +31,25 @@ Identifica as trincheiras invisíveis do mercado (Suporte e Resistência).
 * **Por que existe:** Um "Engolfo de Alta" no meio do nada não significa muito. O mesmo padrão em cima de um suporte com altíssimo volume histórico é uma forte indicação de compra.
 
 ### 3. `get_pattern_winrate(symbol: str, pattern_name: str)`
-A "bola de cristal" baseada em probabilidade real.
+A "bola de cristal" baseada em probabilidade real para **Opções Binárias**.
 * **Fonte principal:** `pc-open-capital-dev.sbx.vw_candles_with_patterns`
 * **O que faz:** Consulta a view lógica de candles com padrões pré-calculados, filtra as ocorrências do padrão solicitado nos últimos 60 dias e verifica o que aconteceu no candle seguinte.
 * **Padrões suportados:** `hammer`, `inverted_hammer`, `engulfing_bullish`, `engulfing_bearish`, `harami_bullish`, `harami_bearish`, `piercing_line`, `dark_cloud_cover`, `morning_star`, `evening_star`, `doji_dragonfly`, `doji_gravestone`, `shooting_star` (com aliases em PT/EN).
 * **Retorno:** A taxa de vitória (*Win Rate*), total de ocorrências, quantidade de acertos históricos, direção esperada do padrão, `probability_of_success`, `confidence_score`, `statistical_confidence` e uma recomendação sempre direcional (`buy` ou `sell`).
-* **Por que existe:** Para que o agente valide sua tese visual contra o comportamento real daquele ativo específico. Um padrão pode funcionar 70% das vezes no EUR/USD e apenas 45% no Bitcoin.
+* **Por que existe:** Para validar teses de curtíssimo prazo (como a próxima vela vai se comportar).
+
+### 4. `get_trade_recommendation(symbol: str, pattern_name: str, visual_direction: str | None = None)`
+Scorer determinístico do backend para **Day Trade**.
+* **Fonte principal:** `pc-open-capital-dev.sbx.vw_pattern_future_candles` + indicadores atuais + níveis de preço.
+* **O que faz:** Consolida, em uma única chamada, os indicadores atuais, a proximidade de suportes/resistências e o backtest do padrão em múltiplos cenários de risco/retorno (`1.5`, `1.7`, `1.85`, `2.0`).
+* **Retorno:** Direção recomendada (`buy`, `sell` ou `stay_out`), `probability`, nível de confiança, melhor `risk_reward_ratio`, componentes do score, snapshot contextual e matriz histórica dos cenários testados.
+* **Por que existe:** Para tirar do LLM a responsabilidade de arbitrar a confiança final e evitar que uma estatística crua e generalista derrube sinais com contexto técnico forte.
+
+### 5. `get_day_trade_backtest(symbol: str, pattern_name: str, risk_reward_ratio: float)`
+Simulador individual de operações institucionais para **Day Trade**.
+* **Fonte principal:** `pc-open-capital-dev.sbx.vw_pattern_future_candles`
+* **O que faz:** Mantém a simulação por cenário isolado para debug, auditoria e comparação.
+* **Retorno:** Total de entradas acionadas, Wins, Losses, Win Rate real e a **Expectativa Matemática** daquele `risk_reward_ratio`.
 
 ## Regra de Decisão
 

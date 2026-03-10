@@ -96,3 +96,121 @@ def test_get_pattern_winrate_returns_directional_recommendation(monkeypatch) -> 
     assert response["confidence_score"] >= 69.9
 
 
+def test_score_trade_recommendation_prefers_pattern_direction_with_context() -> None:
+    history = {
+        "best_scenario": {
+            "risk_reward_ratio": 1.7,
+            "win_rate_value": 49.0,
+            "total_setups_triggered": 120,
+            "expected_value_r": 0.323,
+        }
+    }
+    indicators = {
+        "close_price": 100.0,
+        "RSI_14": 34.0,
+        "MACD": 1.2,
+        "MACD_Signal": 0.8,
+        "MACD_Histogram": 0.4,
+        "EMA_20": 99.2,
+        "EMA_50": 98.4,
+        "EMA_20_slope_pct": 0.35,
+        "EMA_50_slope_pct": 0.12,
+        "bollinger_position": 0.18,
+        "realized_volatility_15m_pct": 0.22,
+        "return_5m_pct": 0.4,
+        "return_15m_pct": 0.8,
+        "trend_state": "uptrend",
+        "rsi_category": "oversold",
+    }
+    levels = {
+        "nearest_supports": [{"price": 99.85, "volume_score": 1000}],
+        "nearest_resistances": [{"price": 101.5, "volume_score": 900}],
+    }
+
+    response = tools._score_trade_recommendation(
+        symbol="PETR4",
+        pattern_name="hammer",
+        target_direction="up",
+        indicators=indicators,
+        levels=levels,
+        history=history,
+        visual_direction="up",
+    )
+
+    assert response["recommended_decision"] == "buy"
+    assert response["probability"] >= 65
+    assert response["best_risk_reward_ratio"] == 1.7
+
+
+def test_get_trade_recommendation_aggregates_context_and_history(monkeypatch) -> None:
+    monkeypatch.setattr(
+        tools,
+        "get_current_indicators",
+        lambda symbol: json.dumps(
+            {
+                "symbol": symbol,
+                "close_price": 100.0,
+                "RSI_14": 31.0,
+                "MACD": 0.8,
+                "MACD_Signal": 0.4,
+                "MACD_Histogram": 0.4,
+                "EMA_20": 99.5,
+                "EMA_50": 98.9,
+                "EMA_20_slope_pct": 0.2,
+                "EMA_50_slope_pct": 0.1,
+                "bollinger_position": 0.22,
+                "realized_volatility_15m_pct": 0.2,
+                "return_5m_pct": 0.25,
+                "return_15m_pct": 0.55,
+                "trend_state": "uptrend",
+                "rsi_category": "neutral",
+            }
+        ),
+    )
+    monkeypatch.setattr(
+        tools,
+        "get_key_levels",
+        lambda symbol: json.dumps(
+            {
+                "symbol": symbol,
+                "nearest_supports": [{"price": 99.9, "volume_score": 1200}],
+                "nearest_resistances": [{"price": 101.0, "volume_score": 800}],
+            }
+        ),
+    )
+    monkeypatch.setattr(tools, "_get_bq_client", lambda: object())
+    monkeypatch.setattr(tools, "_get_future_candles_view_id", lambda: "project.dataset.vw_pattern_future_candles")
+    monkeypatch.setattr(
+        tools,
+        "_run_day_trade_backtest_matrix",
+        lambda **kwargs: [
+            {
+                "risk_reward_ratio": 1.5,
+                "win_rate": "54.00%",
+                "win_rate_value": 54.0,
+                "total_setups_triggered": 90,
+                "wins": 49,
+                "losses": 41,
+                "expected_value_r": 0.35,
+                "mathematical_expectation": "0.35 R",
+            },
+            {
+                "risk_reward_ratio": 1.7,
+                "win_rate": "50.00%",
+                "win_rate_value": 50.0,
+                "total_setups_triggered": 90,
+                "wins": 45,
+                "losses": 45,
+                "expected_value_r": 0.35,
+                "mathematical_expectation": "0.35 R",
+            },
+        ],
+    )
+
+    response = json.loads(tools.get_trade_recommendation("PETR4", "hammer", "up"))
+
+    assert response["recommended_decision"] == "buy"
+    assert response["probability"] >= 65
+    assert response["historical_backtest"]["best_scenario"]["risk_reward_ratio"] in {1.5, 1.7}
+    assert response["trend_filter"] == "uptrend"
+

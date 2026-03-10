@@ -42,7 +42,7 @@ PATTERN_ALIASES = {
 
 
 class TradeAnalysisContract(BaseModel):
-    decision: Literal["compra", "venda", "ficar_de_fora"]
+    decision: Literal["compra", "venda"]
     probability: int = Field(ge=0, le=100)
     symbol: str = Field(default="", max_length=32)
     identified_patterns: list[str] = Field(default_factory=list)
@@ -104,14 +104,8 @@ def _normalize_decision(value: Any) -> str:
         "venda": "venda",
         "vender": "venda",
         "put": "venda",
-        "stay_out": "ficar_de_fora",
-        "stay out": "ficar_de_fora",
-        "ficar_de_fora": "ficar_de_fora",
-        "ficar de fora": "ficar_de_fora",
-        "no_trade": "ficar_de_fora",
-        "no trade": "ficar_de_fora",
     }
-    return mapping.get(normalized, "ficar_de_fora")
+    return mapping.get(normalized, "compra")
 
 
 def _normalize_probability(value: Any) -> int:
@@ -127,7 +121,8 @@ def _normalize_probability(value: Any) -> int:
 
 def _extract_labeled_value(text: str, labels: list[str]) -> str | None:
     for label in labels:
-        pattern = rf"{label}\s*[:\-]\s*(.+)"
+        label_pattern = label.replace("_", r"[_\s]+")
+        pattern = rf"{label_pattern}\s*[:\-]\s*(.+)"
         match = re.search(pattern, text, flags=re.IGNORECASE)
         if match:
             return match.group(1).strip()
@@ -216,7 +211,16 @@ def _normalize_identified_patterns(value: Any) -> list[str]:
             translated_patterns.append(translated)
             continue
         if isinstance(item, str):
-            translated_patterns.extend(_extract_patterns_from_text(item))
+            extracted = _extract_patterns_from_text(item)
+            if extracted:
+                translated_patterns.extend(extracted)
+            else:
+                cleaned = item.strip()
+                if cleaned and len(cleaned) <= 60:
+                    cleaned_lower = cleaned.lower()
+                    ignore_list = ["nenhum", "none", "n/a", "null", "nenhum padrão", "nenhum padrao", "nenhum identificado"]
+                    if not any(ignore in cleaned_lower for ignore in ignore_list) and len(cleaned.split()) <= 4:
+                        translated_patterns.append(cleaned)
 
     deduped_patterns: list[str] = []
     seen: set[str] = set()
