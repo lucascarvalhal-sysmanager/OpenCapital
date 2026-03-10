@@ -52,6 +52,17 @@ export default function AdminPage() {
             </Link>
           </CardContent>
         </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Metricas de Negocio</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Link href="/admin/metrics" className="text-data font-medium text-primary underline-offset-4 hover:underline">
+              Ir para Metricas
+            </Link>
+          </CardContent>
+        </Card>
       </div>
     </main>
   );

@@ -93,14 +93,15 @@ development_status:
   epic-4-retrospective: optional
 
   # Epic 6: Input de Dados Operacionais
-  epic-6: backlog
-  6-1-formulario-de-input-nelogica: backlog
-  6-2-validacao-processamento-batch-e-integracao-com-dashboards: backlog
+  # BLOQUEADO: Aguardando informacoes da Nelogica (API/dados de input)
+  epic-6: blocked
+  6-1-formulario-de-input-nelogica: blocked
+  6-2-validacao-processamento-batch-e-integracao-com-dashboards: blocked
   epic-6-retrospective: optional
 
   # Epic 7: Painel Administrativo & Metricas
-  epic-7: backlog
-  7-1-dashboard-de-metricas-de-negocio: backlog
+  epic-7: in-progress
+  7-1-dashboard-de-metricas-de-negocio: ready-for-dev
   7-2-gestao-de-usuarios-e-catalogo: backlog
   7-3-alertas-de-metricas-criticas: backlog
   epic-7-retrospective: optional
