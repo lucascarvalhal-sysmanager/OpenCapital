@@ -49,7 +49,6 @@ class AdminMetricsService:
 
         # Time series
         days = self._get_series_dates(current_start, now)
-        prev_days = self._get_series_dates(previous_start, previous_end)
 
         return {
             "mrr": self._build_metric(
