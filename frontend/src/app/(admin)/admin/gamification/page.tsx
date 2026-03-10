@@ -1,8 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useState } from "react";
-import { ArrowLeft, Loader2, Plus, RefreshCw, Save, Trash2 } from "lucide-react";
+import { Loader2, Plus, RefreshCw, Save, Sparkles, Trash2 } from "lucide-react";
+
+import { AdminPageShell } from "@/components/admin/admin-page-shell";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -189,21 +190,14 @@ export default function AdminGamificationPage() {
   const sortedRanks = Object.entries(rankForm).sort(([, a], [, b]) => a - b);
 
   return (
-    <main className="mx-auto max-w-7xl space-y-6 p-6">
-      <div className="space-y-2">
-        <Link
-          href="/admin"
-          className="inline-flex items-center gap-1 text-data text-muted-foreground transition-colors hover:text-foreground"
-        >
-          <ArrowLeft className="size-4" /> Voltar para admin
-        </Link>
-        <h1 className="text-h1 tracking-tight">Admin de Gamificacao</h1>
-        <p className="text-data text-muted-foreground">
-          Gerencie missoes, configuracao de ranks e leaderboard.
-        </p>
-      </div>
-
-      {error ? <p className="text-data text-destructive">{error}</p> : null}
+    <AdminPageShell
+      overline="Engajamento"
+      title="Sistema de"
+      titleAccent="Gamificacao"
+      subtitle="Gerencie missoes, configuracao de ranks e leaderboard."
+      icon={<Sparkles className="size-5" />}
+      error={error}
+    >
       {isLoading ? (
         <div className="inline-flex items-center gap-2 text-data text-muted-foreground">
           <Loader2 className="size-4 animate-spin" /> Carregando dados...
@@ -219,7 +213,7 @@ export default function AdminGamificationPage() {
 
         {/* ---- MISSIONS TAB ---- */}
         <TabsContent value="missions" className="space-y-4">
-          <Card>
+          <Card className="border-border/40 bg-card/60 backdrop-blur-sm">
             <CardHeader>
               <CardTitle className="text-base">Formulario de missao</CardTitle>
             </CardHeader>
@@ -301,7 +295,7 @@ export default function AdminGamificationPage() {
             </CardContent>
           </Card>
 
-          <Card>
+          <Card className="border-border/40 bg-card/60 backdrop-blur-sm">
             <CardHeader>
               <CardTitle className="text-base">Missoes cadastradas</CardTitle>
             </CardHeader>
@@ -312,7 +306,7 @@ export default function AdminGamificationPage() {
               {missions.map((item) => (
                 <div
                   key={item.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border/30 bg-card/30 p-3 transition-colors hover:bg-card/50"
                 >
                   <div className="space-y-0.5">
                     <div className="flex items-center gap-2">
@@ -361,7 +355,7 @@ export default function AdminGamificationPage() {
 
         {/* ---- RANKS TAB ---- */}
         <TabsContent value="ranks" className="space-y-4">
-          <Card>
+          <Card className="border-border/40 bg-card/60 backdrop-blur-sm">
             <CardHeader>
               <CardTitle className="text-base">Configuracao de Ranks</CardTitle>
             </CardHeader>
@@ -423,7 +417,7 @@ export default function AdminGamificationPage() {
 
         {/* ---- LEADERBOARD TAB ---- */}
         <TabsContent value="leaderboard" className="space-y-4">
-          <Card>
+          <Card className="border-border/40 bg-card/60 backdrop-blur-sm">
             <CardHeader>
               <CardTitle className="text-base">Leaderboard</CardTitle>
             </CardHeader>
@@ -448,6 +442,6 @@ export default function AdminGamificationPage() {
           </Card>
         </TabsContent>
       </Tabs>
-    </main>
+    </AdminPageShell>
   );
 }

@@ -1,8 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Loader2, Plus, Save, Trash2 } from "lucide-react";
+import { BookOpen, Loader2, Plus, Save, Trash2 } from "lucide-react";
+
+import { AdminPageShell } from "@/components/admin/admin-page-shell";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -263,21 +264,14 @@ export default function AdminEducationPage() {
   }
 
   return (
-    <main className="mx-auto max-w-7xl space-y-6 p-6">
-      <div className="space-y-2">
-        <Link
-          href="/admin"
-          className="inline-flex items-center gap-1 text-data text-muted-foreground transition-colors hover:text-foreground"
-        >
-          <ArrowLeft className="size-4" /> Voltar para admin
-        </Link>
-        <h1 className="text-h1 tracking-tight">Admin de Educacao</h1>
-        <p className="text-data text-muted-foreground">
-          Gerencie aulas ao vivo, videos gravados e biblioteca de materiais.
-        </p>
-      </div>
-
-      {error ? <p className="text-data text-destructive">{error}</p> : null}
+    <AdminPageShell
+      overline="Capital School"
+      title="Gestao de"
+      titleAccent="Educacao"
+      subtitle="Gerencie aulas ao vivo, videos gravados e biblioteca de materiais."
+      icon={<BookOpen className="size-5" />}
+      error={error}
+    >
       {isLoading ? (
         <div className="inline-flex items-center gap-2 text-data text-muted-foreground">
           <Loader2 className="size-4 animate-spin" /> Carregando dados...
@@ -292,7 +286,7 @@ export default function AdminEducationPage() {
         </TabsList>
 
         <TabsContent value="live" className="space-y-4">
-          <Card>
+          <Card className="border-border/40 bg-card/60 backdrop-blur-sm">
             <CardHeader>
               <CardTitle className="text-base">Formulario de aula</CardTitle>
             </CardHeader>
@@ -375,14 +369,14 @@ export default function AdminEducationPage() {
             </CardContent>
           </Card>
 
-          <Card>
+          <Card className="border-border/40 bg-card/60 backdrop-blur-sm">
             <CardHeader>
               <CardTitle className="text-base">Aulas cadastradas</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
               {liveClasses.length === 0 ? <p className="text-data text-muted-foreground">Sem aulas cadastradas.</p> : null}
               {liveClasses.map((item) => (
-                <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3">
+                <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border/30 bg-card/30 p-3 transition-colors hover:bg-card/50">
                   <div>
                     <p className="text-data font-medium">{item.title}</p>
                     <p className="text-caption text-muted-foreground">
@@ -420,7 +414,7 @@ export default function AdminEducationPage() {
         </TabsContent>
 
         <TabsContent value="videos" className="space-y-4">
-          <Card>
+          <Card className="border-border/40 bg-card/60 backdrop-blur-sm">
             <CardHeader>
               <CardTitle className="text-base">Formulario de video</CardTitle>
             </CardHeader>
@@ -504,14 +498,14 @@ export default function AdminEducationPage() {
             </CardContent>
           </Card>
 
-          <Card>
+          <Card className="border-border/40 bg-card/60 backdrop-blur-sm">
             <CardHeader>
               <CardTitle className="text-base">Videos cadastrados</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
               {videos.length === 0 ? <p className="text-data text-muted-foreground">Sem videos cadastrados.</p> : null}
               {videos.map((item) => (
-                <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3">
+                <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border/30 bg-card/30 p-3 transition-colors hover:bg-card/50">
                   <div>
                     <p className="text-data font-medium">{item.title}</p>
                     <p className="text-caption text-muted-foreground">
@@ -555,7 +549,7 @@ export default function AdminEducationPage() {
         </TabsContent>
 
         <TabsContent value="materials" className="space-y-4">
-          <Card>
+          <Card className="border-border/40 bg-card/60 backdrop-blur-sm">
             <CardHeader>
               <CardTitle className="text-base">Formulario de material</CardTitle>
             </CardHeader>
@@ -636,14 +630,14 @@ export default function AdminEducationPage() {
             </CardContent>
           </Card>
 
-          <Card>
+          <Card className="border-border/40 bg-card/60 backdrop-blur-sm">
             <CardHeader>
               <CardTitle className="text-base">Materiais cadastrados</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
               {materials.length === 0 ? <p className="text-data text-muted-foreground">Sem materiais cadastrados.</p> : null}
               {materials.map((item) => (
-                <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3">
+                <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border/30 bg-card/30 p-3 transition-colors hover:bg-card/50">
                   <div>
                     <p className="text-data font-medium">{item.title}</p>
                     <p className="text-caption text-muted-foreground">
@@ -684,6 +678,6 @@ export default function AdminEducationPage() {
           </Card>
         </TabsContent>
       </Tabs>
-    </main>
+    </AdminPageShell>
   );
 }

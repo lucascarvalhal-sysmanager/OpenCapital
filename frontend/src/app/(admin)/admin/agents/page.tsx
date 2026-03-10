@@ -1,12 +1,12 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, Plus } from "lucide-react";
+import { Bot, Plus } from "lucide-react";
 
 import { AgentFormDialog } from "@/components/admin/agents/AgentFormDialog";
 import { AgentRegistryTable } from "@/components/admin/agents/AgentRegistryTable";
 import type { AdminAgent } from "@/components/admin/agents/types";
+import { AdminPageShell } from "@/components/admin/admin-page-shell";
 import { Button } from "@/components/ui/button";
 import { apiRequest } from "@/lib/api-client";
 
@@ -115,22 +115,14 @@ export default function AdminAgentsPage() {
   }
 
   return (
-    <main className="mx-auto max-w-7xl space-y-6 p-6">
-      <div className="space-y-2">
-        <Link
-          href="/admin"
-          className="inline-flex items-center gap-1 text-data text-muted-foreground transition-colors hover:text-foreground"
-        >
-          <ArrowLeft className="size-4" /> Voltar para admin
-        </Link>
-        <h1 className="text-h1 tracking-tight">Registro de Agentes</h1>
-        <p className="text-data text-muted-foreground">
-          Gerencie os agentes da plataforma. Cadastre nome, slug, descricao e endpoint de runtime.
-        </p>
-      </div>
-
-      {error ? <p className="text-data text-destructive">{error}</p> : null}
-
+    <AdminPageShell
+      overline="Registry"
+      title="Registro de"
+      titleAccent="Agentes"
+      subtitle="Gerencie os agentes da plataforma. Cadastre nome, slug, descricao e endpoint de runtime."
+      icon={<Bot className="size-5" />}
+      error={error}
+    >
       <div>
         <Button
           type="button"
@@ -168,6 +160,6 @@ export default function AdminAgentsPage() {
         }}
         onSubmit={handleSubmit}
       />
-    </main>
+    </AdminPageShell>
   );
 }

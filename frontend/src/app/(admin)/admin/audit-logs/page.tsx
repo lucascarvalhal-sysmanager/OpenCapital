@@ -1,9 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft } from "lucide-react";
+import { ScrollText } from "lucide-react";
 
+import { AdminPageShell } from "@/components/admin/admin-page-shell";
 import { AuditLogsFilters } from "@/components/admin/audit-logs/AuditLogsFilters";
 import { AuditLogsTable } from "@/components/admin/audit-logs/AuditLogsTable";
 import type { AdminAuditLog, AdminAuditLogsResponse } from "@/components/admin/audit-logs/types";
@@ -64,23 +64,16 @@ export default function AdminAuditLogsPage() {
   }, [loadLogs]);
 
   return (
-    <main className="mx-auto max-w-7xl space-y-6 p-6">
-      <div className="space-y-2">
-        <Link
-          href="/admin"
-          className="inline-flex items-center gap-1 text-data text-muted-foreground transition-colors hover:text-foreground"
-        >
-          <ArrowLeft className="size-4" /> Voltar para admin
-        </Link>
-        <h1 className="text-h1 tracking-tight">Audit Logs</h1>
-        <p className="text-data text-muted-foreground">
-          Visualize logs de execucao dos agentes com filtros administrativos.
-        </p>
-      </div>
-
-      {error ? <p className="text-data text-destructive">{error}</p> : null}
-
-      <AuditLogsFilters
+    <AdminPageShell
+      overline="Auditoria"
+      title="Audit"
+      titleAccent="Logs"
+      subtitle="Visualize logs de execucao dos agentes com filtros administrativos."
+      icon={<ScrollText className="size-5" />}
+      error={error}
+    >
+      <div className="space-y-6">
+        <AuditLogsFilters
         agentId={agentId}
         userId={userId}
         requestId={requestId}
@@ -107,35 +100,36 @@ export default function AdminAuditLogsPage() {
           setDateTo("");
           setPage(1);
         }}
-      />
+        />
 
-      {isLoading ? <p className="text-data text-muted-foreground">Carregando logs...</p> : <AuditLogsTable logs={logs} />}
+        {isLoading ? <p className="text-data text-muted-foreground">Carregando logs...</p> : <AuditLogsTable logs={logs} />}
 
-      <div className="flex items-center justify-between">
-        <p className="text-caption text-muted-foreground">
-          Pagina {page} de {totalPages}
-        </p>
-        <div className="flex gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={page <= 1 || isLoading}
-            onClick={() => setPage((prev) => Math.max(1, prev - 1))}
-          >
-            Anterior
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={page >= totalPages || isLoading}
-            onClick={() => setPage((prev) => prev + 1)}
-          >
-            Proxima
-          </Button>
+        <div className="flex items-center justify-between">
+          <p className="text-caption text-muted-foreground">
+            Pagina {page} de {totalPages}
+          </p>
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={page <= 1 || isLoading}
+              onClick={() => setPage((prev) => Math.max(1, prev - 1))}
+            >
+              Anterior
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={page >= totalPages || isLoading}
+              onClick={() => setPage((prev) => prev + 1)}
+            >
+              Proxima
+            </Button>
+          </div>
         </div>
       </div>
-    </main>
+    </AdminPageShell>
   );
 }

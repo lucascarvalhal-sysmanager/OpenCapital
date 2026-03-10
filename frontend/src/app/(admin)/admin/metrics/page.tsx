@@ -1,8 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, Loader2, TrendingDown, TrendingUp } from "lucide-react";
+import { BarChart3, Loader2, TrendingDown, TrendingUp } from "lucide-react";
 import {
   CartesianGrid,
   Line,
@@ -15,6 +14,7 @@ import {
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { AdminPageShell } from "@/components/admin/admin-page-shell";
 import { apiRequest } from "@/lib/api-client";
 
 /* ---------- Types ---------- */
@@ -124,90 +124,84 @@ export default function AdminMetricsPage() {
   }
 
   return (
-    <main className="mx-auto max-w-7xl space-y-6 p-6">
-      <div className="space-y-2">
-        <Link
-          href="/admin"
-          className="inline-flex items-center gap-1 text-data text-muted-foreground transition-colors hover:text-foreground"
-        >
-          <ArrowLeft className="size-4" /> Voltar para admin
-        </Link>
-        <h1 className="text-h1 tracking-tight">Metricas de Negocio</h1>
-        <p className="text-data text-muted-foreground">
-          Acompanhe a saude da plataforma em tempo real.
-        </p>
-      </div>
-
-      {/* Period selector */}
-      <div className="flex gap-2">
-        {PERIODS.map((p) => (
-          <Button
-            key={p.value}
-            variant={period === p.value ? "default" : "outline"}
-            size="sm"
-            onClick={() => handlePeriodChange(p.value)}
-          >
-            {p.label}
-          </Button>
-        ))}
-      </div>
-
-      {error ? <p className="text-data text-destructive">{error}</p> : null}
-
-      {/* Metric cards */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {isLoading
-          ? METRIC_CONFIGS.map((cfg) => <MetricCardSkeleton key={cfg.key} />)
-          : metrics
-            ? METRIC_CONFIGS.map((cfg) => {
-                const metric = metrics[cfg.key];
-                const isPositiveGood = cfg.key !== "churn";
-                const isPositive = (metric.change_pct ?? 0) >= 0;
-                const isGood = isPositiveGood ? isPositive : !isPositive;
-
-                return (
-                  <Card key={cfg.key}>
-                    <CardHeader className="pb-2">
-                      <CardTitle className="text-sm font-medium text-muted-foreground">
-                        {cfg.label}
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                      <p className="text-2xl font-bold">{cfg.format(metric.current)}</p>
-                      <div className="mt-1 flex items-center gap-1 text-sm">
-                        {isGood ? (
-                          <TrendingUp className="size-4 text-emerald-500" />
-                        ) : (
-                          <TrendingDown className="size-4 text-red-500" />
-                        )}
-                        <span className={isGood ? "text-emerald-500" : "text-red-500"}>
-                          {metric.change_pct !== null
-                            ? `${metric.change_pct > 0 ? "+" : ""}${metric.change_pct.toFixed(1)}%`
-                            : "—"}
-                        </span>
-                        <span className="text-muted-foreground">vs periodo anterior</span>
-                      </div>
-                    </CardContent>
-                  </Card>
-                );
-              })
-            : null}
-      </div>
-
-      {/* Charts */}
-      {!isLoading && metrics ? (
-        <div className="grid gap-6 lg:grid-cols-2">
-          <ChartCard title="MRR" data={metrics.mrr.series} format={formatCurrency} />
-          <ChartCard title="Assinantes Ativos" data={metrics.active_subscribers.series} format={formatNumber} />
-          <ChartCard title="DAU" data={metrics.dau.series} format={formatNumber} />
-          <ChartCard title="Engajamento (DAU/MAU)" data={metrics.engagement.series} format={formatPercent} />
+    <AdminPageShell
+      overline="Analytics"
+      title="Metricas de"
+      titleAccent="Negocio"
+      subtitle="Acompanhe a saude da plataforma em tempo real."
+      icon={<BarChart3 className="size-5" />}
+      error={error}
+    >
+      <div className="space-y-6">
+        {/* Period selector */}
+        <div className="flex gap-2">
+          {PERIODS.map((p) => (
+            <Button
+              key={p.value}
+              variant={period === p.value ? "default" : "outline"}
+              size="sm"
+              onClick={() => handlePeriodChange(p.value)}
+            >
+              {p.label}
+            </Button>
+          ))}
         </div>
-      ) : isLoading ? (
-        <div className="flex items-center justify-center py-12">
-          <Loader2 className="size-6 animate-spin text-muted-foreground" />
+
+        {/* Metric cards */}
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {isLoading
+            ? METRIC_CONFIGS.map((cfg) => <MetricCardSkeleton key={cfg.key} />)
+            : metrics
+              ? METRIC_CONFIGS.map((cfg) => {
+                  const metric = metrics[cfg.key];
+                  const isPositiveGood = cfg.key !== "churn";
+                  const isPositive = (metric.change_pct ?? 0) >= 0;
+                  const isGood = isPositiveGood ? isPositive : !isPositive;
+
+                  return (
+                    <Card key={cfg.key} className="border-border/40 bg-card/60 backdrop-blur-sm">
+                      <CardHeader className="pb-2">
+                        <CardTitle className="text-sm font-medium text-muted-foreground">
+                          {cfg.label}
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <p className="text-2xl font-bold">{cfg.format(metric.current)}</p>
+                        <div className="mt-1 flex items-center gap-1 text-sm">
+                          {isGood ? (
+                            <TrendingUp className="size-4 text-emerald-500" />
+                          ) : (
+                            <TrendingDown className="size-4 text-red-500" />
+                          )}
+                          <span className={isGood ? "text-emerald-500" : "text-red-500"}>
+                            {metric.change_pct !== null
+                              ? `${metric.change_pct > 0 ? "+" : ""}${metric.change_pct.toFixed(1)}%`
+                              : "—"}
+                          </span>
+                          <span className="text-muted-foreground">vs periodo anterior</span>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  );
+                })
+              : null}
         </div>
-      ) : null}
-    </main>
+
+        {/* Charts */}
+        {!isLoading && metrics ? (
+          <div className="grid gap-6 lg:grid-cols-2">
+            <ChartCard title="MRR" data={metrics.mrr.series} format={formatCurrency} />
+            <ChartCard title="Assinantes Ativos" data={metrics.active_subscribers.series} format={formatNumber} />
+            <ChartCard title="DAU" data={metrics.dau.series} format={formatNumber} />
+            <ChartCard title="Engajamento (DAU/MAU)" data={metrics.engagement.series} format={formatPercent} />
+          </div>
+        ) : isLoading ? (
+          <div className="flex items-center justify-center py-12">
+            <Loader2 className="size-6 animate-spin text-muted-foreground" />
+          </div>
+        ) : null}
+      </div>
+    </AdminPageShell>
   );
 }
 
@@ -224,7 +218,7 @@ function ChartCard({
 }) {
   if (data.length === 0) {
     return (
-      <Card>
+      <Card className="border-border/40 bg-card/60 backdrop-blur-sm">
         <CardHeader>
           <CardTitle className="text-base">{title}</CardTitle>
         </CardHeader>
@@ -236,7 +230,7 @@ function ChartCard({
   }
 
   return (
-    <Card>
+    <Card className="border-border/40 bg-card/60 backdrop-blur-sm">
       <CardHeader>
         <CardTitle className="text-base">{title}</CardTitle>
       </CardHeader>
