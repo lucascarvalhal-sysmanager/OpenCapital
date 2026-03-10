@@ -115,6 +115,69 @@ def test_adk_event_array_with_markdown(monkeypatch) -> None:
     assert "padrao" in result.data.lower()
 
 
+def test_adk_event_array_with_new_contract(monkeypatch) -> None:
+    """Provider returns ADK event array with new nested contract (signal/market/analysis/...)."""
+    import json
+
+    trade_data = {
+        "signal": {
+            "decision": "VENDA",
+            "confidence": 85,
+            "technical_score": 92,
+            "confluence": "5/5",
+        },
+        "market": {"symbol": "BBDC4", "timeframe": "5 Minutos", "trend": "Baixa"},
+        "analysis": {
+            "patterns": ["Topo Duplo", "Divergencia Bearish"],
+            "context": "Ativo em tendencia de baixa",
+            "main_reason": "Confluencia de indicadores bearish",
+        },
+        "levels": {"support": [19.40, 19.20], "resistance": [19.80, 20.00]},
+        "trade_setup": {
+            "entry": 19.55,
+            "stop_loss": 19.80,
+            "targets": [
+                {"label": "TP1", "price": 19.30, "probability": 69, "risk_reward": "1:1"},
+                {"label": "TP2", "price": 19.10, "probability": 48, "risk_reward": "1:2"},
+            ],
+        },
+        "risk": {
+            "invalidation": "Fechamento acima de 19.80",
+            "warnings": ["Volume abaixo da media"],
+        },
+    }
+    adk_events = [
+        {
+            "modelVersion": "gemini-2.5-pro",
+            "content": {
+                "role": "model",
+                "parts": [{"text": json.dumps(trade_data)}],
+            },
+            "usageMetadata": {
+                "promptTokenCount": 5000,
+                "candidatesTokenCount": 100,
+                "thoughtsTokenCount": 800,
+                "totalTokenCount": 5900,
+            },
+        }
+    ]
+
+    async def _fake_invoke(**kwargs: Any) -> Any:
+        return adk_events
+
+    monkeypatch.setattr(print_and_trade._provider, "invoke", _fake_invoke)
+
+    ctx = _make_ctx()
+    result = _run(run(ctx))
+
+    assert result.kind == "structured_json"
+    assert result.renderer_key == "trade_card"
+    assert result.data["signal"]["decision"] == "VENDA"
+    assert result.data["signal"]["confidence"] == 85
+    assert result.data["market"]["symbol"] == "BBDC4"
+    assert result.data["trade_setup"]["entry"] == 19.55
+
+
 def test_extracts_usage_metadata_from_adk_events(monkeypatch) -> None:
     """Handler extracts model version and token counts from ADK events."""
     import json

@@ -102,7 +102,7 @@ development_status:
   # Epic 7: Painel Administrativo & Metricas
   epic-7: in-progress
   7-1-dashboard-de-metricas-de-negocio: ready-for-dev
-  7-2-gestao-de-usuarios-e-catalogo: backlog
+  7-2-gestao-de-usuarios-e-catalogo: review
   7-3-alertas-de-metricas-criticas: backlog
   epic-7-retrospective: optional
 

@@ -12,6 +12,9 @@ function JsonFallback({ data }: { data: unknown }) {
 function looksLikeTradeData(data: unknown): boolean {
   if (!data || typeof data !== "object") return false;
   const d = data as Record<string, unknown>;
+  // New contract: nested signal object
+  if ("signal" in d && typeof d.signal === "object") return true;
+  // Legacy: flat fields
   return "decision" in d && "probability" in d && "thesis" in d;
 }
 

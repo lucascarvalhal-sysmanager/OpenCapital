@@ -66,7 +66,10 @@ def _extract_structured_data(events: Any) -> dict[str, Any] | None:
         result = events.get("result", events)
         if isinstance(result, dict) and "data" in result:
             return result
-        # Direct structured data (decision, probability, thesis)
+            # New contract: nested signal.decision
+        if "signal" in events and isinstance(events.get("signal"), dict):
+            return {"kind": "structured_json", "data": events, "renderer_key": "trade_card"}
+        # Legacy: flat decision field
         if "decision" in events:
             return {"kind": "structured_json", "data": events, "renderer_key": "trade_card"}
         return result

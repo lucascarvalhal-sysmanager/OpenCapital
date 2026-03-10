@@ -86,6 +86,15 @@ const MODULES = [
     tag: "Engajamento",
   },
   {
+    href: "/admin/users",
+    label: "Gestao de Usuarios",
+    description: "Visualize, filtre e gerencie usuarios, roles e status da plataforma",
+    icon: Users,
+    accent: "from-rose-500/20 to-rose-600/5",
+    iconBg: "bg-rose-500/10 text-rose-400",
+    tag: "Usuarios",
+  },
+  {
     href: "/admin/metrics",
     label: "Metricas Detalhadas",
     description: "Graficos de evolucao temporal, filtros por periodo e comparativos",
