@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -41,6 +41,29 @@ const EMPTY_FORM: AgentFormData = {
   runtimeEndpoint: "",
 };
 
+function buildInitialForm(mode: "create" | "edit", agent?: AdminAgent | null): AgentFormData {
+  if (mode === "edit" && agent) {
+    return {
+      name: agent.name,
+      slug: agent.slug,
+      tagline: agent.tagline,
+      description: agent.description,
+      features: agent.features.join(", "),
+      ctaText: agent.ctaText,
+      icon: agent.icon || "bot",
+      color: agent.color || "primary",
+      status: agent.status,
+      runtimeEndpoint: agent.runtimeEndpoint,
+    };
+  }
+  return EMPTY_FORM;
+}
+
+function IconPreview({ iconKey }: { iconKey: string }) {
+  const Icon = resolveIcon(iconKey);
+  return <Icon className="size-5 text-primary" />;
+}
+
 export function AgentFormDialog({
   open,
   mode,
@@ -52,26 +75,13 @@ export function AgentFormDialog({
   const [form, setForm] = useState<AgentFormData>(EMPTY_FORM);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!open) return;
-    if (mode === "edit" && initialAgent) {
-      setForm({
-        name: initialAgent.name,
-        slug: initialAgent.slug,
-        tagline: initialAgent.tagline,
-        description: initialAgent.description,
-        features: initialAgent.features.join(", "),
-        ctaText: initialAgent.ctaText,
-        icon: initialAgent.icon || "bot",
-        color: initialAgent.color || "primary",
-        status: initialAgent.status,
-        runtimeEndpoint: initialAgent.runtimeEndpoint,
-      });
-    } else {
-      setForm(EMPTY_FORM);
-    }
+  // Reset form when dialog opens (track previous open state via ref)
+  const prevOpen = useRef(false);
+  if (open && !prevOpen.current) {
+    setForm(buildInitialForm(mode, initialAgent));
     setError(null);
-  }, [open, mode, initialAgent]);
+  }
+  prevOpen.current = open;
 
   if (!open) return null;
 
@@ -206,10 +216,7 @@ export function AgentFormDialog({
                 ))}
               </select>
               <div className="flex size-9 items-center justify-center rounded-lg bg-muted">
-                {(() => {
-                  const IconPreview = resolveIcon(form.icon);
-                  return <IconPreview className="size-5 text-primary" />;
-                })()}
+                <IconPreview iconKey={form.icon} />
               </div>
             </div>
           </label>

@@ -35,15 +35,15 @@ function ProcessingDialog({
   agentName: string;
 }) {
   const [activeStage, setActiveStage] = useState(0);
-  const prevOpen = useRef(open);
+
+  // Reset on open transition (outside effect to avoid lint error)
+  const prevOpen = useRef(false);
+  if (open && !prevOpen.current) {
+    setActiveStage(0);
+  }
+  prevOpen.current = open;
 
   useEffect(() => {
-    // Reset stage only on transition from closed → open
-    if (open && !prevOpen.current) {
-      setActiveStage(0);
-    }
-    prevOpen.current = open;
-
     if (!open) return;
 
     let cancelled = false;
