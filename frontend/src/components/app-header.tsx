@@ -1,7 +1,19 @@
 "use client";
 
+import { useState } from "react";
 import { signOut } from "firebase/auth";
-import { Brain, GraduationCap, LayoutDashboard, LogOut, ScrollText, Shield, Wrench } from "lucide-react";
+import {
+  Brain,
+  ChevronDown,
+  GraduationCap,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  ScrollText,
+  Shield,
+  Wrench,
+  X,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 
@@ -11,29 +23,40 @@ import { cn } from "@/lib/utils";
 
 import { OpenCapitalLogo } from "./brand/open-capital-logo";
 import { ThemeToggle } from "./theme-toggle";
-import { Button } from "./ui/button";
+
+type NavItem = {
+  readonly href: string;
+  readonly label: string;
+  readonly icon: typeof LayoutDashboard;
+};
+
+const NAV_BY_ROLE: Record<string, readonly NavItem[]> = {
+  admin: [
+    { href: "/admin", label: "Painel Admin", icon: Shield },
+    { href: "/admin/education", label: "Educacao Admin", icon: GraduationCap },
+    { href: "/admin/agents", label: "Agentes Admin", icon: Brain },
+    { href: "/admin/audit-logs", label: "Audit Logs", icon: ScrollText },
+  ],
+  operador: [
+    { href: "/operator", label: "Painel Operador", icon: Wrench },
+  ],
+};
+
+const DEFAULT_NAV: readonly NavItem[] = [
+  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/agents", label: "Agentes", icon: Brain },
+  { href: "/education/live", label: "Capital School", icon: GraduationCap },
+];
 
 export function AppHeader() {
   const pathname = usePathname();
   const router = useRouter();
   const email = useAuthStore((s) => s.email);
   const role = useAuthStore((s) => s.role);
+  const [mobileOpen, setMobileOpen] = useState(false);
 
-  const navItems =
-    role === "admin"
-      ? ([
-          { href: "/admin", label: "Painel Admin", icon: Shield },
-          { href: "/admin/education", label: "Educacao Admin", icon: GraduationCap },
-          { href: "/admin/agents", label: "Agentes Admin", icon: Brain },
-          { href: "/admin/audit-logs", label: "Audit Logs", icon: ScrollText },
-        ] as const)
-      : role === "operador"
-      ? ([{ href: "/operator", label: "Painel Operador", icon: Wrench }] as const)
-      : ([
-          { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-          { href: "/agents", label: "Agentes", icon: Brain },
-          { href: "/education/live", label: "Capital School", icon: GraduationCap },
-        ] as const);
+  const navItems = NAV_BY_ROLE[role ?? ""] ?? DEFAULT_NAV;
+  const displayName = email?.split("@")[0] ?? "";
 
   async function handleLogout() {
     if (auth) {
@@ -47,53 +70,161 @@ export function AppHeader() {
     router.replace("/login");
   }
 
-  return (
-    <header className="sticky top-0 z-[200] border-b border-border bg-card/80 backdrop-blur-md">
-      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-6">
-        <div className="flex items-center gap-8">
-          <Link href="/dashboard" className="transition-opacity hover:opacity-80">
-            <OpenCapitalLogo
-              className="inline-flex items-center gap-2"
-              textClassName="text-base font-semibold tracking-tight text-foreground"
-              markClassName="size-5 text-signal-green"
-            />
-          </Link>
+  function isActive(href: string) {
+    if (href === "/dashboard") return pathname === href;
+    return pathname.startsWith(href);
+  }
 
-          <nav className="hidden items-center gap-1 sm:flex">
-            {navItems.map((item) => {
-              const active = pathname === item.href;
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={cn(
-                    "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-data font-medium transition-colors",
-                    active
-                      ? "bg-primary/10 text-primary"
-                      : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                  )}
-                >
-                  <item.icon className="size-4" />
-                  {item.label}
-                </Link>
-              );
-            })}
+  return (
+    <>
+      <header className="sticky top-0 z-[200] border-b border-border/50 bg-card/70 backdrop-blur-xl backdrop-saturate-150">
+        {/* Top accent line */}
+        <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-primary/25 to-transparent" />
+
+        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4 sm:px-6">
+          {/* ─── Left: Logo + Nav ─── */}
+          <div className="flex items-center gap-6">
+            <Link
+              href="/dashboard"
+              className="group flex items-center gap-2.5 transition-opacity hover:opacity-90"
+            >
+              <OpenCapitalLogo
+                className="inline-flex items-center gap-2"
+                textClassName="text-[15px] font-semibold tracking-tight text-foreground"
+                markClassName="size-5 text-signal-green transition-transform group-hover:scale-110"
+              />
+            </Link>
+
+            {/* Desktop nav */}
+            <div className="hidden items-center sm:flex">
+              <div className="mr-3 h-5 w-px bg-border/50" />
+              <nav className="flex items-center gap-0.5">
+                {navItems.map((item) => {
+                  const active = isActive(item.href);
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className={cn(
+                        "relative inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-medium transition-all duration-200",
+                        active
+                          ? "text-primary"
+                          : "text-muted-foreground/70 hover:text-foreground",
+                      )}
+                    >
+                      <item.icon className={cn("size-3.5", active && "text-primary")} />
+                      {item.label}
+                      {/* Active indicator dot */}
+                      {active && (
+                        <span className="absolute -bottom-[11px] left-1/2 size-1 -translate-x-1/2 rounded-full bg-primary" />
+                      )}
+                    </Link>
+                  );
+                })}
+              </nav>
+            </div>
+          </div>
+
+          {/* ─── Right: User + Actions ─── */}
+          <div className="flex items-center gap-2">
+            {/* User pill (desktop) */}
+            {displayName && (
+              <div className="hidden items-center gap-2 rounded-full border border-border/40 bg-muted/30 py-1 pl-1 pr-3 sm:flex">
+                <div className="flex size-6 items-center justify-center rounded-full bg-primary/15 text-[10px] font-bold uppercase text-primary">
+                  {displayName.charAt(0)}
+                </div>
+                <span className="text-[12px] font-medium text-muted-foreground">
+                  {displayName}
+                </span>
+              </div>
+            )}
+
+            <ThemeToggle />
+
+            {/* Logout (desktop) */}
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="hidden items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[12px] font-medium text-muted-foreground/60 transition-colors hover:text-foreground sm:flex"
+            >
+              <LogOut className="size-3.5" />
+              Sair
+            </button>
+
+            {/* Mobile hamburger */}
+            <button
+              type="button"
+              onClick={() => setMobileOpen(!mobileOpen)}
+              className="flex size-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground sm:hidden"
+              aria-label={mobileOpen ? "Fechar menu" : "Abrir menu"}
+            >
+              {mobileOpen ? <X className="size-4" /> : <Menu className="size-4" />}
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* ─── Mobile Nav Drawer ─── */}
+      {mobileOpen && (
+        <div className="fixed inset-0 top-14 z-[199] sm:hidden">
+          {/* Backdrop */}
+          <div
+            className="absolute inset-0 bg-background/80 backdrop-blur-sm"
+            onClick={() => setMobileOpen(false)}
+          />
+
+          {/* Panel */}
+          <nav className="relative border-b border-border/40 bg-card p-4 shadow-lg animate-slide-up">
+            <div className="space-y-1">
+              {navItems.map((item) => {
+                const active = isActive(item.href);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => setMobileOpen(false)}
+                    className={cn(
+                      "flex items-center gap-3 rounded-xl px-4 py-3 text-data font-medium transition-colors",
+                      active
+                        ? "bg-primary/10 text-primary"
+                        : "text-muted-foreground hover:bg-muted/50 hover:text-foreground",
+                    )}
+                  >
+                    <item.icon className="size-4" />
+                    {item.label}
+                  </Link>
+                );
+              })}
+            </div>
+
+            {/* Mobile user + logout */}
+            <div className="mt-4 border-t border-border/30 pt-4">
+              {displayName && (
+                <div className="mb-3 flex items-center gap-3 px-4">
+                  <div className="flex size-8 items-center justify-center rounded-full bg-primary/15 text-[11px] font-bold uppercase text-primary">
+                    {displayName.charAt(0)}
+                  </div>
+                  <div>
+                    <p className="text-data font-medium text-foreground capitalize">{displayName}</p>
+                    <p className="text-[11px] text-muted-foreground/60">{email}</p>
+                  </div>
+                </div>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileOpen(false);
+                  void handleLogout();
+                }}
+                className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-data font-medium text-loss/80 transition-colors hover:bg-loss/5"
+              >
+                <LogOut className="size-4" />
+                Sair da conta
+              </button>
+            </div>
           </nav>
         </div>
-
-        <div className="flex items-center gap-3">
-          {email ? (
-            <span className="hidden text-data text-muted-foreground sm:block">
-              {email}
-            </span>
-          ) : null}
-          <ThemeToggle />
-          <Button variant="ghost" size="sm" onClick={handleLogout}>
-            <LogOut className="size-4" />
-            <span className="hidden sm:inline">Sair</span>
-          </Button>
-        </div>
-      </div>
-    </header>
+      )}
+    </>
   );
 }

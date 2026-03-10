@@ -3,8 +3,14 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
+  Activity,
   ArrowRight,
+  ArrowUpRight,
   ChevronRight,
+  Crosshair,
+  Sparkles,
+  TrendingUp,
+  Zap,
 } from "lucide-react";
 
 import { AgentAccuracyCard } from "@/components/dashboard/AgentAccuracyCard";
@@ -22,54 +28,120 @@ import type { AgentCatalogEntry, AgentFromAPI } from "@/lib/agent-catalog";
 import { mergeWithVisual } from "@/lib/agent-catalog";
 import { cn } from "@/lib/utils";
 
-function AgentCardComponent({ agent }: { agent: AgentCatalogEntry }) {
+/* ─── Agent Card ─── */
+
+function AgentCardComponent({ agent, index }: { agent: AgentCatalogEntry; index: number }) {
   const Icon = agent.Icon;
   const colors = agent.colorClasses;
 
   return (
-    <Link href={`/agents/${agent.slug}`} className="group">
-      <Card className="h-full border border-border transition-all hover:border-border-hover hover:shadow-glow">
-        <CardHeader className="space-y-2">
-          <div className="flex items-center justify-between">
-            <div className={cn("flex size-10 items-center justify-center rounded-xl", colors.bg)}>
+    <Link
+      href={`/agents/${agent.slug}`}
+      className="group"
+      style={{ animationDelay: `${index * 80}ms` }}
+    >
+      <div className="relative h-full overflow-hidden rounded-xl border border-border/60 bg-card transition-all duration-300 hover:border-border-hover hover:shadow-glow">
+        {/* Top gradient accent line */}
+        <div
+          className={cn(
+            "absolute inset-x-0 top-0 h-[2px] opacity-60 transition-opacity group-hover:opacity-100",
+            colors.bg,
+          )}
+        />
+
+        <div className="p-5">
+          {/* Header row */}
+          <div className="flex items-start justify-between">
+            <div
+              className={cn(
+                "flex size-11 items-center justify-center rounded-xl border border-border/40 transition-shadow group-hover:shadow-glow",
+                colors.bg,
+              )}
+            >
               <Icon className={cn("size-5", colors.text)} />
             </div>
             <Badge
               variant="outline"
-              className="text-caption border-profit/30 text-profit"
+              className="border-profit/20 text-[10px] uppercase tracking-widest text-profit"
             >
-              <span className="mr-1.5 inline-block size-1.5 rounded-full bg-profit" />
-              ATIVO
+              <span className="mr-1.5 inline-block size-1 rounded-full bg-profit animate-pulse-green" />
+              Ativo
             </Badge>
           </div>
-          <div>
-            <CardTitle className="text-base font-bold">{agent.name}</CardTitle>
-            <p className={cn("text-data font-semibold", colors.text)}>{agent.tagline}</p>
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <p className="text-data text-muted-foreground">{agent.description}</p>
 
-          <ul className="space-y-1.5">
+          {/* Title + tagline */}
+          <div className="mt-4">
+            <h3 className="text-base font-semibold tracking-tight text-foreground">
+              {agent.name}
+            </h3>
+            <p className={cn("mt-0.5 text-data font-medium", colors.text)}>
+              {agent.tagline}
+            </p>
+          </div>
+
+          {/* Description */}
+          <p className="mt-3 text-data leading-relaxed text-muted-foreground">
+            {agent.description}
+          </p>
+
+          {/* Features */}
+          <ul className="mt-3 space-y-1">
             {agent.features.map((feature) => (
-              <li key={feature} className="flex items-start gap-2 text-data text-muted-foreground">
-                <span className={cn("mt-1.5 inline-block size-1.5 shrink-0 rounded-full", colors.text.replace("text-", "bg-"))} />
+              <li
+                key={feature}
+                className="flex items-start gap-2 text-[13px] text-muted-foreground/80"
+              >
+                <span
+                  className={cn(
+                    "mt-[7px] inline-block size-1 shrink-0 rounded-full",
+                    colors.text.replace("text-", "bg-"),
+                  )}
+                />
                 {feature}
               </li>
             ))}
           </ul>
 
-          <div
-            className="flex w-full items-center justify-between rounded-lg border border-border px-4 py-2.5 text-data font-medium text-foreground transition-colors group-hover:bg-muted/50"
-          >
+          {/* CTA */}
+          <div className="mt-4 flex items-center justify-between rounded-lg border border-border/40 bg-background/50 px-4 py-2.5 text-data font-medium text-foreground transition-all group-hover:border-border-hover group-hover:bg-muted/30">
             {agent.ctaText}
-            <ChevronRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+            <ChevronRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-1" />
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </div>
     </Link>
   );
 }
+
+/* ─── KPI Metric ─── */
+
+function KpiMetric({
+  label,
+  value,
+  valueColor,
+  icon: MetricIcon,
+}: {
+  label: string;
+  value: string;
+  valueColor?: string;
+  icon: typeof TrendingUp;
+}) {
+  return (
+    <div className="flex items-center gap-3">
+      <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10">
+        <MetricIcon className="size-4 text-primary" />
+      </div>
+      <div className="min-w-0">
+        <p className="text-[11px] uppercase tracking-wider text-muted-foreground/70">{label}</p>
+        <p className={cn("font-mono text-data font-semibold", valueColor ?? "text-foreground")}>
+          {value}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+/* ─── Page ─── */
 
 type AgentsPayload = { agents?: AgentFromAPI[] };
 
@@ -94,7 +166,9 @@ export default function DashboardPage() {
       }
     }
     void loadAgents();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const {
@@ -118,41 +192,102 @@ export default function DashboardPage() {
     reloadAccuracyStatus,
   } = useDashboard();
 
+  const hasKpis = data && !data.emptyState;
+
   return (
     <main className="texture-dot-grid min-h-screen">
-      <div className="mx-auto max-w-7xl space-y-6 p-6">
-        {/* Welcome bar */}
-        <header className="animate-capital-reveal flex items-center gap-4 rounded-xl border border-border bg-card p-4">
-          <div className="flex size-12 items-center justify-center rounded-full bg-primary/20 text-h3 text-primary">
-            {displayName.charAt(0).toUpperCase()}
-          </div>
-          <div className="flex-1">
-            <p className="text-data text-muted-foreground">Bem-vindo de volta,</p>
-            <p className="text-h3 text-foreground capitalize">{displayName}</p>
-          </div>
-          <div className="hidden items-center gap-3 sm:flex">
-            <Badge variant="outline" className="border-profit/30 text-profit">
-              <span className="mr-1.5 inline-block size-1.5 rounded-full bg-profit animate-pulse-green" />
-              Online
-            </Badge>
-            <span className="text-data text-muted-foreground">Plano Pro</span>
+      <div className="mx-auto max-w-7xl space-y-8 px-4 py-6 sm:px-6">
+        {/* ═══ HERO WELCOME ═══ */}
+        <header className="animate-capital-reveal relative overflow-hidden rounded-2xl border border-border/40 bg-card">
+          {/* Gradient surface overlay */}
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-primary/[0.04] via-transparent to-transparent" />
+          {/* Subtle scanline texture */}
+          <div className="pointer-events-none absolute inset-0 texture-scanlines opacity-50" />
+
+          <div className="relative flex items-center gap-5 p-5 sm:p-6">
+            {/* Avatar ring with glow */}
+            <div className="relative">
+              <div className="absolute -inset-1 rounded-full bg-gradient-to-br from-emerald-deep to-mint-glow opacity-30 blur-sm" />
+              <div className="relative flex size-14 items-center justify-center rounded-full border border-primary/30 bg-gradient-to-br from-emerald-deep/80 to-signal-green text-h3 font-bold text-capital-white">
+                {displayName.charAt(0).toUpperCase()}
+              </div>
+            </div>
+
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] uppercase tracking-[0.15em] text-muted-foreground/60">
+                Bem-vindo de volta
+              </p>
+              <p className="truncate text-h3 font-semibold tracking-tight text-foreground capitalize">
+                {displayName}
+              </p>
+            </div>
+
+            <div className="hidden items-center gap-4 sm:flex">
+              <Badge
+                variant="outline"
+                className="border-profit/25 bg-profit/5 text-[10px] uppercase tracking-widest text-profit"
+              >
+                <span className="mr-1.5 inline-block size-1.5 rounded-full bg-profit animate-pulse-green" />
+                Online
+              </Badge>
+              <div className="h-5 w-px bg-border/60" />
+              <span className="flex items-center gap-1.5 text-data text-muted-foreground/70">
+                <Sparkles className="size-3" />
+                Plano Pro
+              </span>
+            </div>
           </div>
         </header>
 
-        {/* Main grid: Agents (2/3) + Sidebar (1/3) */}
-        <div className="grid gap-6 lg:grid-cols-3">
-          {/* Left: Ecossistema de IAs */}
-          <section className="space-y-4 lg:col-span-2">
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-overline uppercase tracking-wider text-muted-foreground">
-                  Ecossistema de IAs
-                </h2>
+        {/* ═══ KPI STRIP ═══ */}
+        {hasKpis && (
+          <div className="animate-capital-reveal grid grid-cols-1 gap-3 sm:grid-cols-3" style={{ animationDelay: "100ms" }}>
+            <div className="rounded-xl border border-border/40 bg-card/80 px-4 py-3.5">
+              <KpiMetric
+                label="Rentabilidade"
+                value={`${data.kpis.totalReturnPct >= 0 ? "+" : ""}${data.kpis.totalReturnPct.toFixed(2)}%`}
+                valueColor={data.kpis.totalReturnPct >= 0 ? "text-profit" : "text-loss"}
+                icon={TrendingUp}
+              />
+            </div>
+            <div className="rounded-xl border border-border/40 bg-card/80 px-4 py-3.5">
+              <KpiMetric
+                label="vs CDI"
+                value={`${data.kpis.vsCdiMultiple.toFixed(2)}x`}
+                icon={Crosshair}
+              />
+            </div>
+            <div className="rounded-xl border border-border/40 bg-card/80 px-4 py-3.5">
+              <KpiMetric
+                label="Saldo"
+                value={(data.kpis.currentBalanceCents / 100).toLocaleString("pt-BR", {
+                  style: "currency",
+                  currency: "BRL",
+                })}
+                icon={Zap}
+              />
+            </div>
+          </div>
+        )}
+
+        {/* ═══ MAIN GRID: Agents + Sidebar ═══ */}
+        <div className="grid gap-8 lg:grid-cols-3">
+          {/* ─── Left: Agent Ecosystem ─── */}
+          <section className="space-y-5 lg:col-span-2">
+            <div className="flex items-center gap-3">
+              <div className="flex size-7 items-center justify-center rounded-lg bg-primary/10">
+                <Activity className="size-3.5 text-primary" />
               </div>
+              <h2 className="text-data font-semibold uppercase tracking-wider text-foreground/80">
+                Ecossistema de IAs
+              </h2>
               {!isAgentsLoading && agents.length > 0 && (
-                <span className="text-data text-muted-foreground">
-                  <span className="font-mono">{agents.length}</span> ferramentas disponiveis
-                </span>
+                <>
+                  <div className="h-px flex-1 bg-gradient-to-r from-border/60 to-transparent" />
+                  <span className="text-[11px] tabular-nums text-muted-foreground/60">
+                    <span className="font-mono">{agents.length}</span> agentes
+                  </span>
+                </>
               )}
             </div>
 
@@ -162,21 +297,29 @@ export default function DashboardPage() {
                 <Skeleton className="h-72 w-full rounded-xl" />
               </div>
             ) : agents.length === 0 ? (
-              <p className="text-data text-muted-foreground">Nenhum agente disponivel.</p>
+              <div className="rounded-xl border border-dashed border-border/40 p-8 text-center">
+                <p className="text-data text-muted-foreground">Nenhum agente disponivel.</p>
+              </div>
             ) : (
               <div className="stagger-children grid gap-4 sm:grid-cols-2">
-                {agents.map((agent) => (
-                  <AgentCardComponent key={agent.slug} agent={agent} />
+                {agents.map((agent, i) => (
+                  <AgentCardComponent key={agent.slug} agent={agent} index={i} />
                 ))}
               </div>
             )}
           </section>
 
-          {/* Right: Dados operacionais */}
-          <aside className="space-y-4 lg:col-span-1">
-            <h2 className="text-overline uppercase tracking-wider text-muted-foreground">
-              Seus dados
-            </h2>
+          {/* ─── Right: Operational Data ─── */}
+          <aside className="space-y-5 lg:col-span-1">
+            <div className="flex items-center gap-3">
+              <div className="flex size-7 items-center justify-center rounded-lg bg-primary/10">
+                <ArrowUpRight className="size-3.5 text-primary" />
+              </div>
+              <h2 className="text-data font-semibold uppercase tracking-wider text-foreground/80">
+                Seus dados
+              </h2>
+              <div className="h-px flex-1 bg-gradient-to-r from-border/60 to-transparent" />
+            </div>
 
             <div className="stagger-children space-y-4">
               <AgentAccuracyCard
@@ -193,47 +336,60 @@ export default function DashboardPage() {
                 error={accuracyError}
               />
 
-              {/* Performance compacto */}
-              <Card>
+              {/* Compact performance card */}
+              <Card className="border-border/40">
                 <CardHeader>
                   <div className="flex items-center justify-between">
-                    <CardTitle className="text-data">Performance</CardTitle>
-                    <Button variant="ghost" size="xs" className="gap-1 text-primary">
+                    <div className="flex items-center gap-2">
+                      <TrendingUp className="size-3.5 text-primary" />
+                      <CardTitle className="text-data">Performance</CardTitle>
+                    </div>
+                    <Button variant="ghost" size="xs" className="gap-1 text-primary hover:text-primary">
                       Ver completo <ArrowRight className="size-3" />
                     </Button>
                   </div>
                 </CardHeader>
                 <CardContent>
-                  {data && !data.emptyState ? (
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between">
-                        <span className="text-data text-muted-foreground">Rentabilidade</span>
-                        <span className={cn(
-                          "font-mono text-data font-semibold",
-                          data.kpis.totalReturnPct >= 0 ? "text-profit" : "text-loss"
-                        )}>
-                          {data.kpis.totalReturnPct >= 0 ? "+" : ""}
-                          {data.kpis.totalReturnPct.toFixed(2)}%
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-data text-muted-foreground">vs CDI</span>
-                        <span className="font-mono text-data font-semibold">
-                          {data.kpis.vsCdiMultiple.toFixed(2)}x
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-data text-muted-foreground">Saldo</span>
-                        <span className="font-mono text-data font-semibold">
-                          {(data.kpis.currentBalanceCents / 100).toLocaleString("pt-BR", {
+                  {hasKpis ? (
+                    <div className="space-y-2.5">
+                      {[
+                        {
+                          label: "Rentabilidade",
+                          value: `${data.kpis.totalReturnPct >= 0 ? "+" : ""}${data.kpis.totalReturnPct.toFixed(2)}%`,
+                          color: data.kpis.totalReturnPct >= 0 ? "text-profit" : "text-loss",
+                        },
+                        {
+                          label: "vs CDI",
+                          value: `${data.kpis.vsCdiMultiple.toFixed(2)}x`,
+                          color: undefined,
+                        },
+                        {
+                          label: "Saldo",
+                          value: (data.kpis.currentBalanceCents / 100).toLocaleString("pt-BR", {
                             style: "currency",
                             currency: "BRL",
-                          })}
-                        </span>
-                      </div>
+                          }),
+                          color: undefined,
+                        },
+                      ].map((row) => (
+                        <div
+                          key={row.label}
+                          className="flex items-center justify-between border-b border-border/30 pb-2.5 last:border-0 last:pb-0"
+                        >
+                          <span className="text-data text-muted-foreground/70">{row.label}</span>
+                          <span
+                            className={cn(
+                              "font-mono text-data font-semibold",
+                              row.color ?? "text-foreground",
+                            )}
+                          >
+                            {row.value}
+                          </span>
+                        </div>
+                      ))}
                     </div>
                   ) : (
-                    <p className="text-data text-muted-foreground">
+                    <p className="text-data text-muted-foreground/60">
                       Dados de performance serao exibidos quando disponiveis.
                     </p>
                   )}
@@ -243,9 +399,15 @@ export default function DashboardPage() {
           </aside>
         </div>
 
-        <div className="divider-gradient" />
+        {/* ═══ GRADIENT DIVIDER ═══ */}
+        <div className="relative py-2">
+          <div className="divider-gradient opacity-40" />
+          <div className="absolute inset-x-0 top-1/2 -translate-y-1/2">
+            <div className="mx-auto h-px w-1/2 bg-gradient-to-r from-transparent via-primary/20 to-transparent blur-sm" />
+          </div>
+        </div>
 
-        {/* Performance completo */}
+        {/* ═══ PERFORMANCE ═══ */}
         <PerformanceDashboard
           data={data}
           period={period}
@@ -256,9 +418,9 @@ export default function DashboardPage() {
           onRetry={reload}
         />
 
-        <div className="divider-dashed" />
+        <div className="divider-dashed opacity-50" />
 
-        {/* Historico de operacoes */}
+        {/* ═══ OPERATIONS HISTORY ═══ */}
         <OperationsHistoryTable
           data={history}
           filters={historyFilters}
@@ -269,10 +431,17 @@ export default function DashboardPage() {
           onRetry={reloadHistory}
         />
 
-        {/* HUD Footer */}
-        <footer className="flex items-center justify-between py-4 text-caption text-muted-foreground">
-          <span className="font-mono">OPENCAPITAL v0.1.0</span>
-          <span className="font-mono">LATENCY &lt;50ms &bull; UPTIME 99.9%</span>
+        {/* ═══ HUD FOOTER ═══ */}
+        <footer className="flex items-center justify-between border-t border-border/20 py-5">
+          <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground/40">
+            OpenCapital v0.1.0
+          </span>
+          <div className="flex items-center gap-3">
+            <span className="inline-block size-1.5 rounded-full bg-profit/40 animate-pulse-green" />
+            <span className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground/40">
+              Latency &lt;50ms &bull; Uptime 99.9%
+            </span>
+          </div>
         </footer>
       </div>
     </main>
