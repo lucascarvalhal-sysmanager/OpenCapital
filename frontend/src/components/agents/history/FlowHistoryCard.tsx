@@ -37,13 +37,25 @@ const DECISION_MAP: Record<string, DecisionInfo> = {
 function parseDecision(data: unknown): DecisionInfo | null {
   if (!data || typeof data !== "object") return null;
   const d = data as Record<string, unknown>;
-  if (typeof d.decision !== "string") return null;
-  return DECISION_MAP[d.decision.toLowerCase()] ?? null;
+  // New contract: nested signal.decision
+  if (d.signal && typeof d.signal === "object") {
+    const sig = d.signal as Record<string, unknown>;
+    if (typeof sig.decision === "string") return DECISION_MAP[sig.decision.toLowerCase()] ?? null;
+  }
+  // Legacy: flat decision
+  if (typeof d.decision === "string") return DECISION_MAP[d.decision.toLowerCase()] ?? null;
+  return null;
 }
 
 function parseProbability(data: unknown): number | null {
   if (!data || typeof data !== "object") return null;
   const d = data as Record<string, unknown>;
+  // New contract: signal.confidence
+  if (d.signal && typeof d.signal === "object") {
+    const sig = d.signal as Record<string, unknown>;
+    if (typeof sig.confidence === "number") return sig.confidence;
+  }
+  // Legacy: flat probability
   if (typeof d.probability === "number") return d.probability;
   return null;
 }
@@ -51,6 +63,12 @@ function parseProbability(data: unknown): number | null {
 function parseSymbol(data: unknown): string | null {
   if (!data || typeof data !== "object") return null;
   const d = data as Record<string, unknown>;
+  // New contract: market.symbol
+  if (d.market && typeof d.market === "object") {
+    const mkt = d.market as Record<string, unknown>;
+    if (typeof mkt.symbol === "string" && mkt.symbol) return mkt.symbol;
+  }
+  // Legacy: flat symbol
   if (typeof d.symbol === "string" && d.symbol) return d.symbol;
   return null;
 }
