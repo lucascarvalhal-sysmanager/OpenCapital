@@ -20,24 +20,34 @@ export type AgentVisualConfig = {
   Icon: LucideIcon;
   colorClasses: { text: string; bg: string; border: string };
   supportsImage: boolean;
+  imageOnly: boolean;
   inputPlaceholder: string;
 };
 
 export type AgentCatalogEntry = AgentFromAPI & AgentVisualConfig;
 
-const SLUG_CONFIG: Record<string, { supportsImage: boolean; inputPlaceholder: string }> = {
+type SlugConfig = {
+  supportsImage: boolean;
+  imageOnly: boolean;
+  inputPlaceholder: string;
+};
+
+const SLUG_CONFIG: Record<string, SlugConfig> = {
   "image-analysis": {
     supportsImage: true,
+    imageOnly: false,
     inputPlaceholder: "Descreva o que voce quer analisar na imagem...",
   },
   "print-and-trade": {
     supportsImage: true,
+    imageOnly: true,
     inputPlaceholder: "Envie o print do grafico para receber a recomendacao...",
   },
 };
 
-const DEFAULT_SLUG_CONFIG = {
+const DEFAULT_SLUG_CONFIG: SlugConfig = {
   supportsImage: false,
+  imageOnly: false,
   inputPlaceholder: "Digite sua mensagem...",
 };
 

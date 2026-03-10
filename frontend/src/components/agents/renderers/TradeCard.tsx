@@ -13,6 +13,7 @@ type TradeData = {
   probability: number;
   thesis: string;
   symbol?: string;
+  identified_patterns?: string[];
 };
 
 type DecisionConfig = {
@@ -77,6 +78,9 @@ export function TradeCard({ data: raw }: { data: Record<string, unknown> }) {
     probability: typeof raw.probability === "number" ? raw.probability : 0,
     thesis: typeof raw.thesis === "string" ? raw.thesis : "",
     symbol: typeof raw.symbol === "string" ? raw.symbol : undefined,
+    identified_patterns: Array.isArray(raw.identified_patterns)
+      ? (raw.identified_patterns as string[])
+      : undefined,
   };
 
   const decision = (data.decision || "neutro").toLowerCase() as TradeDecision;
@@ -115,6 +119,17 @@ export function TradeCard({ data: raw }: { data: Record<string, unknown> }) {
         <div className="mt-2.5">
           <ConfidenceBar value={data.probability} color={config.color} />
         </div>
+
+        {/* Patterns */}
+        {data.identified_patterns && data.identified_patterns.length > 0 && (
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {data.identified_patterns.map((pattern) => (
+              <Badge key={pattern} variant="outline" className="text-[10px] font-normal">
+                {pattern}
+              </Badge>
+            ))}
+          </div>
+        )}
 
         {/* Short thesis */}
         <p className="mt-2 text-caption leading-relaxed text-muted-foreground">{shortThesis}</p>
@@ -156,6 +171,20 @@ export function TradeCard({ data: raw }: { data: Record<string, unknown> }) {
                 <ConfidenceBar value={data.probability} color={config.color} />
               </div>
             </div>
+
+            {/* Patterns */}
+            {data.identified_patterns && data.identified_patterns.length > 0 && (
+              <div>
+                <p className="mb-1.5 text-caption font-medium text-muted-foreground">Padroes identificados</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {data.identified_patterns.map((pattern) => (
+                    <Badge key={pattern} variant="secondary" className="font-normal">
+                      {pattern}
+                    </Badge>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* Thesis */}
             <div>
