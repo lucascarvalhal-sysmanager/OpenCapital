@@ -307,23 +307,21 @@ export function AgentFlowLayout({ agent }: AgentFlowLayoutProps) {
 
       {/* Result */}
       {result && !isLoading && (
-        <div className="flex min-h-0 flex-1 flex-col gap-4">
-          <div className="min-h-0 flex-1 overflow-auto">
-            <FlowResultView
-              kind={result.result.kind}
-              data={result.result.data}
-              rendererKey={result.result.renderer_key}
-            />
-          </div>
-
+        <div className="space-y-4">
           <div className="flex items-center justify-between">
             <p className="text-caption text-muted-foreground">
               Processado em {result.duration_ms}ms
             </p>
             <Button variant="outline" onClick={handleNewAnalysis}>
-              Nova consulta
+              Nova analise
             </Button>
           </div>
+
+          <FlowResultView
+            kind={result.result.kind}
+            data={result.result.data}
+            rendererKey={result.result.renderer_key}
+          />
         </div>
       )}
     </div>
