@@ -16,7 +16,8 @@ describe("AdminEducationPage", () => {
   it("renderiza secoes principais", () => {
     const html = renderToStaticMarkup(<AdminEducationPage />);
 
-    expect(html).toContain("Admin de Educacao");
+    expect(html).toContain("Gestao de");
+    expect(html).toContain("Educacao");
     expect(html).toContain("Aulas ao vivo");
     expect(html).toContain("Videos");
     expect(html).toContain("Biblioteca");

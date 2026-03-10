@@ -1,0 +1,25 @@
+from __future__ import annotations
+
+from pydantic import BaseModel
+
+
+class TimeSeriesPoint(BaseModel):
+    date: str
+    value: float
+
+
+class MetricValue(BaseModel):
+    current: float
+    previous: float
+    change_pct: float | None = None
+    series: list[TimeSeriesPoint] = []
+
+
+class MetricsResponse(BaseModel):
+    mrr: MetricValue
+    churn: MetricValue
+    active_subscribers: MetricValue
+    dau: MetricValue
+    mau: MetricValue
+    engagement: MetricValue
+    period: str
