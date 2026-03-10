@@ -13,6 +13,19 @@ root_agent = Agent(
     model="gemini-2.5-pro",
     description=print_and_trade_agent.description,
     instruction=print_and_trade_agent.instruction,
+    generate_content_config = types.GenerateContentConfig(
+        temperature = 0.5,
+        top_p = 0.2,
+        top_k = 15,
+        http_options=types.HttpOptions(
+            retry_options=types.HttpRetryOptions(
+                initial_delay=20,
+                attempts=10,
+                exp_base=120,
+                max_delay=2
+            ),
+        ),
+    ),
     planner=BuiltInPlanner(
         thinking_config=types.ThinkingConfig(
             include_thoughts=True,
