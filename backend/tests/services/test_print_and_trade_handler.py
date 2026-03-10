@@ -113,3 +113,46 @@ def test_adk_event_array_with_markdown(monkeypatch) -> None:
 
     assert result.kind == "markdown"
     assert "padrao" in result.data.lower()
+
+
+def test_extracts_usage_metadata_from_adk_events(monkeypatch) -> None:
+    """Handler extracts model version and token counts from ADK events."""
+    import json
+
+    trade_data = {"decision": "compra", "probability": 75, "thesis": "Alta"}
+    adk_events = [
+        {
+            "modelVersion": "gemini-2.5-pro",
+            "content": {"role": "model", "parts": [{"text": "thinking", "thought": True}]},
+            "usageMetadata": {
+                "promptTokenCount": 3914,
+                "candidatesTokenCount": 20,
+                "thoughtsTokenCount": 1524,
+                "totalTokenCount": 5458,
+            },
+        },
+        {
+            "modelVersion": "gemini-2.5-pro",
+            "content": {"role": "model", "parts": [{"text": json.dumps(trade_data)}]},
+            "usageMetadata": {
+                "promptTokenCount": 8601,
+                "candidatesTokenCount": 63,
+                "thoughtsTokenCount": 631,
+                "totalTokenCount": 9295,
+            },
+        },
+    ]
+
+    async def _fake_invoke(**kwargs: Any) -> Any:
+        return adk_events
+
+    monkeypatch.setattr(print_and_trade._provider, "invoke", _fake_invoke)
+
+    ctx = _make_ctx()
+    result = _run(run(ctx))
+
+    assert result.extra["model"] == "gemini-2.5-pro"
+    assert result.extra["tokens"]["prompt"] == 3914 + 8601
+    assert result.extra["tokens"]["candidates"] == 20 + 63
+    assert result.extra["tokens"]["thoughts"] == 1524 + 631
+    assert result.extra["tokens"]["total"] == 5458 + 9295

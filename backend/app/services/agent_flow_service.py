@@ -135,6 +135,7 @@ class AgentFlowService:
             status="success",
             request_id=request_id,
             duration_ms=duration_ms,
+            extra=result.extra,
         )
 
         return {
@@ -162,6 +163,7 @@ class AgentFlowService:
         request_id: str | None,
         duration_ms: int,
         error_detail: str | None = None,
+        extra: dict[str, Any] | None = None,
     ) -> None:
         """Log flow execution to audit_logs. Never raises."""
         try:
@@ -174,6 +176,7 @@ class AgentFlowService:
                 request_id=request_id,
                 duration_ms=duration_ms,
                 error_detail=error_detail,
+                extra=extra,
             )
         except Exception as exc:
             logger.warning(

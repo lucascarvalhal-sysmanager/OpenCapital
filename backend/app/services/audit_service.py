@@ -47,10 +47,11 @@ class AuditService:
         request_id: str | None = None,
         duration_ms: int | None = None,
         error_detail: str | None = None,
+        extra: dict[str, Any] | None = None,
     ) -> str:
         """Log a flow execution to audit_logs (append-only)."""
         audit_ref = self.db.collection("audit_logs").document()
-        audit_ref.set({
+        doc: dict[str, Any] = {
             "id": audit_ref.id,
             "agentSlug": str(agent_slug or "").strip(),
             "userId": str(user_id or "").strip(),
@@ -62,7 +63,13 @@ class AuditService:
             "durationMs": duration_ms,
             "errorDetail": _truncate_str(str(error_detail)) if error_detail else None,
             "timestamp": firestore.SERVER_TIMESTAMP,
-        })
+        }
+        if extra:
+            if extra.get("model"):
+                doc["model"] = extra["model"]
+            if extra.get("tokens"):
+                doc["tokens"] = extra["tokens"]
+        audit_ref.set(doc)
 
         logger.info(
             "flow_execution_logged",
