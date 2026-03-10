@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { apiRequest } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 
+import type { FlowFeedback } from "../feedback/FlowFeedbackForm";
 import { StructuredResult } from "../renderers";
 
 import { FlowHistoryCard } from "./FlowHistoryCard";
@@ -54,6 +55,18 @@ export function FlowHistorySection({ slug, refreshKey, agentColor = "text-primar
 
   function handleLoadMore() {
     void loadHistory(page + 1, true);
+  }
+
+  function handleFeedbackSubmit(resultId: string, feedback: FlowFeedback) {
+    setItems((prev) =>
+      prev.map((item) =>
+        item.id === resultId ? { ...item, feedback } : item,
+      ),
+    );
+    // Also update selectedItem so the modal reflects the change
+    setSelectedItem((prev) =>
+      prev && prev.id === resultId ? { ...prev, feedback } : prev,
+    );
   }
 
   if (items.length === 0 && !isLoading) return null;
@@ -115,6 +128,10 @@ export function FlowHistorySection({ slug, refreshKey, agentColor = "text-primar
             imageUrl={selectedItem.imageUrl}
             defaultOpen
             onClose={() => setSelectedItem(null)}
+            resultId={selectedItem.id}
+            slug={slug}
+            existingFeedback={selectedItem.feedback}
+            onFeedbackSubmit={handleFeedbackSubmit}
           />
         </div>
       )}

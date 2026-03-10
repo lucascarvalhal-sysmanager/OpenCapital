@@ -58,6 +58,9 @@ class _FakeFlowResultService:
     def save_result(self, **kwargs) -> str:
         return "fake-result-id"
 
+    def submit_feedback(self, **kwargs) -> dict:
+        return {"feedback": {"outcome": "hit", "rating": 5}}
+
 
 def _make_service(docs: dict[str, dict] | None = None) -> AgentFlowService:
     db = _FakeDB({"agent-1": _NEWS_AGENT} if docs is None else docs)

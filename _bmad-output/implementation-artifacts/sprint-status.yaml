@@ -78,6 +78,7 @@ development_status:
   5-6-observabilidade-e-visualizacao-de-audit-logs: review
   5-7-catalogo-de-modulos-suportados-pelo-codigo: backlog  # desfeita — agentes gerenciados pelo admin, nao por catalogo hardcoded
   5-8-historico-de-resultados-e-imagem-do-flow: review
+  5-9-feedback-de-analise-dos-agentes: review
   epic-5-retrospective: optional
 
   # Epic 4: Gamificacao

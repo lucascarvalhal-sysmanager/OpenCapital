@@ -1,3 +1,10 @@
+export type FlowHistoryFeedback = {
+  outcome: "hit" | "miss";
+  rating: number;
+  comment: string;
+  submittedAt?: string | null;
+};
+
 export type FlowHistoryItem = {
   id: string;
   agentSlug: string;
@@ -9,6 +16,7 @@ export type FlowHistoryItem = {
   durationMs?: number | null;
   imageUrl?: string | null;
   createdAt?: string | null;
+  feedback?: FlowHistoryFeedback | null;
 };
 
 export type FlowHistoryResponse = {

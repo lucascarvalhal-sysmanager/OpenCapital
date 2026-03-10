@@ -119,6 +119,46 @@ class FlowResultService:
             "has_next": has_next,
         }
 
+    def submit_feedback(
+        self,
+        *,
+        result_id: str,
+        user_id: str,
+        outcome: str,
+        rating: int,
+        comment: str = "",
+    ) -> dict[str, Any]:
+        """Submit feedback on a flow result. Returns the saved feedback."""
+        ref = self.db.collection("flow_results").document(result_id)
+        doc = ref.get()
+
+        if not doc.exists:
+            return {"error": "not_found"}
+
+        data = doc.to_dict() or {}
+        if data.get("userId") != user_id:
+            return {"error": "not_found"}
+
+        if data.get("feedback"):
+            return {"error": "already_submitted"}
+
+        feedback = {
+            "outcome": outcome,
+            "rating": rating,
+            "comment": comment,
+            "submittedAt": firestore.SERVER_TIMESTAMP,
+        }
+        ref.update({"feedback": feedback})
+
+        logger.info(
+            "flow_result_feedback_saved",
+            result_id=result_id,
+            user_id=user_id,
+            outcome=outcome,
+            rating=rating,
+        )
+        return {"feedback": {**feedback, "submittedAt": None}}
+
     def _to_response(self, data: dict[str, Any]) -> dict[str, Any]:
         """Convert Firestore doc to API response, generating signed URL if needed."""
         item: dict[str, Any] = {
@@ -131,6 +171,7 @@ class FlowResultService:
             "rendererKey": data.get("rendererKey"),
             "durationMs": data.get("durationMs"),
             "createdAt": self._format_timestamp(data.get("createdAt")),
+            "feedback": self._format_feedback(data.get("feedback")),
         }
 
         image_path = data.get("imageStoragePath")
@@ -194,3 +235,18 @@ class FlowResultService:
         if hasattr(ts, "isoformat"):
             return ts.isoformat()
         return str(ts)
+
+    @staticmethod
+    def _format_feedback(feedback: Any) -> dict[str, Any] | None:
+        if not feedback or not isinstance(feedback, dict):
+            return None
+        return {
+            "outcome": feedback.get("outcome"),
+            "rating": feedback.get("rating"),
+            "comment": feedback.get("comment", ""),
+            "submittedAt": (
+                feedback["submittedAt"].isoformat()
+                if hasattr(feedback.get("submittedAt"), "isoformat")
+                else None
+            ),
+        }

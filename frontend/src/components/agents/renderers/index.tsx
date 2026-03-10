@@ -1,3 +1,4 @@
+import type { FlowFeedback } from "../feedback/FlowFeedbackForm";
 import { TradeCard } from "./TradeCard";
 
 function JsonFallback({ data }: { data: unknown }) {
@@ -21,6 +22,10 @@ export function StructuredResult({
   imageUrl,
   defaultOpen,
   onClose,
+  resultId,
+  slug,
+  existingFeedback,
+  onFeedbackSubmit,
 }: {
   kind: string;
   data: unknown;
@@ -28,6 +33,10 @@ export function StructuredResult({
   imageUrl?: string | null;
   defaultOpen?: boolean;
   onClose?: () => void;
+  resultId?: string | null;
+  slug?: string | null;
+  existingFeedback?: FlowFeedback | null;
+  onFeedbackSubmit?: (resultId: string, feedback: FlowFeedback) => void;
 }) {
   if (kind !== "structured_json" || !data || typeof data !== "object") {
     return <JsonFallback data={data} />;
@@ -40,6 +49,10 @@ export function StructuredResult({
         imageUrl={imageUrl}
         defaultOpen={defaultOpen}
         onClose={onClose}
+        resultId={resultId}
+        slug={slug}
+        existingFeedback={existingFeedback}
+        onFeedbackSubmit={onFeedbackSubmit}
       />
     );
   }

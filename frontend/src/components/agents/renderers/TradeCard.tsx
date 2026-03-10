@@ -6,6 +6,8 @@ import { ArrowDownCircle, ArrowUpCircle, MinusCircle, TrendingUp } from "lucide-
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
+import { type FlowFeedback, FlowFeedbackForm } from "../feedback/FlowFeedbackForm";
+
 type TradeDecision = "compra" | "venda" | "neutro" | "ficar_de_fora";
 
 type TradeData = {
@@ -75,11 +77,19 @@ export function TradeCard({
   imageUrl,
   defaultOpen = false,
   onClose,
+  resultId,
+  slug,
+  existingFeedback,
+  onFeedbackSubmit,
 }: {
   data: Record<string, unknown>;
   imageUrl?: string | null;
   defaultOpen?: boolean;
   onClose?: () => void;
+  resultId?: string | null;
+  slug?: string | null;
+  existingFeedback?: FlowFeedback | null;
+  onFeedbackSubmit?: (resultId: string, feedback: FlowFeedback) => void;
 }) {
   const [open, setOpen] = useState(defaultOpen);
 
@@ -231,6 +241,16 @@ export function TradeCard({
                 <p className="mb-1.5 text-caption font-medium text-muted-foreground">Tese</p>
                 <p className="text-data leading-relaxed text-foreground">{data.thesis}</p>
               </div>
+
+              {/* Feedback */}
+              {resultId && slug && (
+                <FlowFeedbackForm
+                  slug={slug}
+                  resultId={resultId}
+                  existingFeedback={existingFeedback}
+                  onFeedbackSubmit={onFeedbackSubmit}
+                />
+              )}
             </div>
           </div>
         </DialogContent>

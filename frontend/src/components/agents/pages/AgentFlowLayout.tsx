@@ -313,6 +313,8 @@ export function AgentFlowLayout({ agent }: AgentFlowLayoutProps) {
             data={result.result.data}
             rendererKey={result.result.renderer_key}
             imageUrl={imagePreview}
+            resultId={result.result_id}
+            slug={result.slug}
           />
         </div>
       )}
@@ -330,14 +332,18 @@ function FlowResultView({
   data,
   rendererKey,
   imageUrl,
+  resultId,
+  slug,
 }: {
   kind: string;
   data: unknown;
   rendererKey?: string | null;
   imageUrl?: string | null;
+  resultId?: string | null;
+  slug?: string | null;
 }) {
   if (kind === "structured_json" && data) {
-    return <StructuredResult kind={kind} data={data} rendererKey={rendererKey} imageUrl={imageUrl} />;
+    return <StructuredResult kind={kind} data={data} rendererKey={rendererKey} imageUrl={imageUrl} resultId={resultId} slug={slug} />;
   }
 
   if (kind === "markdown" && typeof data === "string") {

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDownCircle, ArrowUpCircle, Clock, MinusCircle } from "lucide-react";
+import { ArrowDownCircle, ArrowUpCircle, Clock, MinusCircle, Star } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
@@ -83,6 +83,18 @@ export function FlowHistoryCard({ item, isSelected, agentColor, onClick }: FlowH
       {/* Left accent bar */}
       <div className={cn("absolute left-0 top-2 h-[calc(100%-16px)] w-[3px] rounded-full", accentBar)} />
 
+      {/* Feedback indicator — top-right outline star */}
+      {item.feedback && (
+        <span className="absolute right-1.5 top-1.5" title={item.feedback.outcome === "hit" ? "Acertou" : "Errou"}>
+          <Star
+            className={cn(
+              "size-2.5",
+              item.feedback.outcome === "hit" ? "text-profit/35" : "text-loss/35",
+            )}
+          />
+        </span>
+      )}
+
       {/* Image thumbnail or icon placeholder */}
       <div className="ml-2 shrink-0">
         {hasImage ? (
@@ -135,6 +147,7 @@ export function FlowHistoryCard({ item, isSelected, agentColor, onClick }: FlowH
           {probability}%
         </div>
       )}
+
     </button>
   );
 }
