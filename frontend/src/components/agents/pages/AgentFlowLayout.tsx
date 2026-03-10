@@ -313,7 +313,7 @@ export function AgentFlowLayout({ agent }: AgentFlowLayoutProps) {
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <p className="text-caption text-muted-foreground">
-              Processado em {result.duration_ms}ms
+              Processado em {(result.duration_ms / 1000).toFixed(1)}s
             </p>
             <Button variant="outline" onClick={handleNewAnalysis}>
               Nova analise
