@@ -27,25 +27,10 @@ const PROCESSING_STAGES = [
   { label: "Preparando relatorio", durationMs: 2500 },
 ];
 
-function ProcessingDialog({
-  open,
-  agentName,
-}: {
-  open: boolean;
-  agentName: string;
-}) {
+function ProcessingDialog({ agentName }: { agentName: string }) {
   const [activeStage, setActiveStage] = useState(0);
 
-  // Reset on open transition (outside effect to avoid lint error)
-  const prevOpen = useRef(false);
-  if (open && !prevOpen.current) {
-    setActiveStage(0);
-  }
-  prevOpen.current = open;
-
   useEffect(() => {
-    if (!open) return;
-
     let cancelled = false;
     let timeout: ReturnType<typeof setTimeout>;
 
@@ -64,10 +49,10 @@ function ProcessingDialog({
       cancelled = true;
       clearTimeout(timeout);
     };
-  }, [open]);
+  }, []);
 
   return (
-    <Dialog open={open}>
+    <Dialog open>
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
           <DialogTitle className="text-center">{agentName}</DialogTitle>
@@ -306,7 +291,7 @@ export function AgentFlowLayout({ agent }: AgentFlowLayoutProps) {
       )}
 
       {/* Processing modal */}
-      <ProcessingDialog open={isLoading} agentName={agent.name} />
+      {isLoading && <ProcessingDialog agentName={agent.name} />}
 
       {/* Result */}
       {result && !isLoading && (

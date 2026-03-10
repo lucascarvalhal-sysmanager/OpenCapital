@@ -1,4 +1,4 @@
-import { FormEvent, useMemo, useRef, useState } from "react";
+import { createElement, FormEvent, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -59,11 +59,6 @@ function buildInitialForm(mode: "create" | "edit", agent?: AdminAgent | null): A
   return EMPTY_FORM;
 }
 
-function IconPreview({ iconKey }: { iconKey: string }) {
-  const Icon = resolveIcon(iconKey);
-  return <Icon className="size-5 text-primary" />;
-}
-
 export function AgentFormDialog({
   open,
   mode,
@@ -72,18 +67,33 @@ export function AgentFormDialog({
   onClose,
   onSubmit,
 }: AgentFormDialogProps) {
-  const [form, setForm] = useState<AgentFormData>(EMPTY_FORM);
+  if (!open) return null;
+
+  return (
+    <AgentFormDialogInner
+      key={initialAgent?.id ?? "create"}
+      mode={mode}
+      initialAgent={initialAgent}
+      isSaving={isSaving}
+      onClose={onClose}
+      onSubmit={onSubmit}
+    />
+  );
+}
+
+function AgentFormDialogInner({
+  mode,
+  initialAgent,
+  isSaving,
+  onClose,
+  onSubmit,
+}: Omit<AgentFormDialogProps, "open">) {
+  const [form, setForm] = useState<AgentFormData>(() => buildInitialForm(mode, initialAgent));
   const [error, setError] = useState<string | null>(null);
 
-  // Reset form when dialog opens (track previous open state via ref)
-  const prevOpen = useRef(false);
-  if (open && !prevOpen.current) {
-    setForm(buildInitialForm(mode, initialAgent));
-    setError(null);
-  }
-  prevOpen.current = open;
-
-  if (!open) return null;
+  const iconPreview = createElement(resolveIcon(form.icon), {
+    className: "size-5 text-primary",
+  });
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -216,7 +226,7 @@ export function AgentFormDialog({
                 ))}
               </select>
               <div className="flex size-9 items-center justify-center rounded-lg bg-muted">
-                <IconPreview iconKey={form.icon} />
+                {iconPreview}
               </div>
             </div>
           </label>
