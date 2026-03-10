@@ -443,7 +443,12 @@ class GamificationService:
 
             if weekly_xp > 0:
                 # Resolve display name: try Firestore fields, then Firebase Auth
-                display_name = user_data.get("user_name") or user_data.get("display_name") or user_data.get("name") or ""
+                display_name = (
+                    user_data.get("user_name")
+                    or user_data.get("display_name")
+                    or user_data.get("name")
+                    or ""
+                )
                 if not display_name:
                     try:
                         from firebase_admin import auth as fb_auth
