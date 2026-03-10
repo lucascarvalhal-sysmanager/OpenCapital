@@ -4,9 +4,8 @@ import unicodedata
 from typing import Any, Literal
 from google.adk.models.llm_response import LlmResponse
 from google.adk.agents.context import Context
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from google.genai import types
-
 
 PATTERN_TRANSLATIONS_PTBR = {
     "hammer": "martelo",
@@ -40,21 +39,71 @@ PATTERN_ALIASES = {
     "doji_gravestone": {"doji_gravestone", "gravestone_doji", "doji_lapide", "doji lapide", "doji lápide"},
 }
 
+class Target(BaseModel):
+    label: str = ""
+    price: float = 0.0
+    probability: int = Field(default=50, ge=0, le=100)
+    risk_reward: str = ""
 
-class TradeAnalysisContract(BaseModel):
-    decision: Literal["compra", "venda"]
-    probability: int = Field(ge=0, le=100)
-    symbol: str = Field(default="", max_length=32)
-    identified_patterns: list[str] = Field(default_factory=list)
-    thesis: str = Field(min_length=1, max_length=4000)
+class TradeSetup(BaseModel):
+    entry: float | None = None
+    stop_loss: float | None = None
+    targets: list[Target] = Field(default_factory=list)
 
+class Signal(BaseModel):
+    decision: Literal["COMPRA", "VENDA"] = "COMPRA"
+    confidence: int = Field(default=50, ge=0, le=100)
+    technical_score: int = Field(default=50, ge=0, le=100)
+    confluence: str = ""
+    
+    @field_validator('decision', mode='before')
+    def parse_decision(cls, v):
+        if not v:
+            return "COMPRA"
+        v = str(v).strip().upper()
+        return v if v in ["COMPRA", "VENDA"] else "COMPRA"
+
+def _normalize_symbol(value: Any) -> str:
+    text = str(value or "").strip().upper()
+    text = re.sub(r"\s+", "", text)
+    text = re.sub(r"[^A-Z0-9.$\_-]", "", text)
+    return text[:32]
+
+class Market(BaseModel):
+    symbol: str = ""
+    timeframe: str = ""
+    trend: str = ""
+    
+    @field_validator('symbol', mode='before')
+    def parse_symbol(cls, v):
+        return _normalize_symbol(v)
+
+class Analysis(BaseModel):
+    patterns: list[str] = Field(default_factory=list)
+    context: str = "Leitura conclusiva do gráfico."
+    main_reason: str = "Motivo não extraído."
+
+class Levels(BaseModel):
+    support: list[float] = Field(default_factory=list)
+    resistance: list[float] = Field(default_factory=list)
+
+class Risk(BaseModel):
+    invalidation: str = ""
+    warnings: list[str] = Field(default_factory=list)
+
+class FullTradeAnalysisContract(BaseModel):
+    signal: Signal = Field(default_factory=Signal)
+    market: Market = Field(default_factory=Market)
+    analysis: Analysis = Field(default_factory=Analysis)
+    levels: Levels = Field(default_factory=Levels)
+    trade_setup: TradeSetup = Field(default_factory=TradeSetup)
+    risk: Risk = Field(default_factory=Risk)
 
 def _get_response_attr(llm_response: LlmResponse, snake_name: str, camel_name: str) -> Any:
     value = getattr(llm_response, snake_name, None)
     if value is not None:
         return value
     return getattr(llm_response, camel_name, None)
-
 
 def _extract_text_response(llm_response: LlmResponse) -> str | None:
     content = getattr(llm_response, "content", None)
@@ -74,7 +123,6 @@ def _extract_text_response(llm_response: LlmResponse) -> str | None:
         return None
     return "\n".join(texts)
 
-
 def _extract_json_payload(text: str) -> dict[str, Any] | None:
     try:
         payload = json.loads(text)
@@ -92,54 +140,15 @@ def _extract_json_payload(text: str) -> dict[str, Any] | None:
     except json.JSONDecodeError:
         return None
 
-
-def _normalize_decision(value: Any) -> str:
-    normalized = str(value or "").strip().lower()
-    mapping = {
-        "buy": "compra",
-        "compra": "compra",
-        "comprar": "compra",
-        "call": "compra",
-        "sell": "venda",
-        "venda": "venda",
-        "vender": "venda",
-        "put": "venda",
-    }
-    return mapping.get(normalized, "compra")
-
-
-def _normalize_probability(value: Any) -> int:
-    if isinstance(value, (int, float)):
-        return max(0, min(100, int(round(float(value)))))
-
-    text = str(value or "").strip().replace(",", ".")
-    match = re.search(r"(\d+(?:\.\d+)?)", text)
-    if not match:
-        return 50
-    return max(0, min(100, int(round(float(match.group(1))))))
-
-
-def _extract_labeled_value(text: str, labels: list[str]) -> str | None:
-    for label in labels:
-        label_pattern = label.replace("_", r"[_\s]+")
-        pattern = rf"{label_pattern}\s*[:\-]\s*(.+)"
-        match = re.search(pattern, text, flags=re.IGNORECASE)
-        if match:
-            return match.group(1).strip()
-    return None
-
-
 def _strip_accents(text: str) -> str:
     return "".join(
         char for char in unicodedata.normalize("NFKD", text) if not unicodedata.combining(char)
     )
 
-
 def _normalize_pattern_token(value: Any) -> str:
     text = _strip_accents(str(value or "").strip().lower())
     text = re.sub(r"[^a-z0-9]+", "_", text)
     return text.strip("_")
-
 
 def _translate_pattern_to_ptbr(pattern_name: Any) -> str | None:
     normalized = _normalize_pattern_token(pattern_name)
@@ -151,7 +160,6 @@ def _translate_pattern_to_ptbr(pattern_name: Any) -> str | None:
         if normalized == canonical_name or normalized in normalized_aliases:
             return PATTERN_TRANSLATIONS_PTBR.get(canonical_name)
     return None
-
 
 def _extract_patterns_from_text(text: str) -> list[str]:
     matches: list[str] = []
@@ -176,7 +184,6 @@ def _extract_patterns_from_text(text: str) -> list[str]:
             seen.add(match)
             deduped_matches.append(match)
     return deduped_matches
-
 
 def _normalize_identified_patterns(value: Any) -> list[str]:
     raw_values: list[Any]
@@ -230,116 +237,65 @@ def _normalize_identified_patterns(value: Any) -> list[str]:
             deduped_patterns.append(pattern)
     return deduped_patterns
 
-
-def _normalize_symbol(value: Any) -> str:
-    text = str(value or "").strip().upper()
-    text = re.sub(r"\s+", "", text)
-    text = re.sub(r"[^A-Z0-9._-]", "", text)
-    return text[:32]
-
-
-def _normalize_thesis(value: Any) -> str:
-    text = str(value or "").strip()
-    if not text:
-        return "Leitura conclusiva do gráfico sem tese explícita."
-
-    text = re.sub(r"```[\s\S]*?```", " ", text)
-    text = re.sub(r"\s+", " ", text).strip()
-    text = re.sub(r"^(thesis|por que|porque|why)\s*[:\-]\s*", "", text, flags=re.IGNORECASE)
-    text = re.sub(
-        r"\bget_current_indicators\b",
-        "os indicadores",
-        text,
-        flags=re.IGNORECASE,
-    )
-    text = re.sub(
-        r"\bget_key_levels\b",
-        "os níveis de preço",
-        text,
-        flags=re.IGNORECASE,
-    )
-    text = re.sub(
-        r"\bget_pattern_winrate\b",
-        "o contexto estatístico",
-        text,
-        flags=re.IGNORECASE,
-    )
-    text = re.sub(
-        r"\b(tool|tools|ferramenta|ferramentas|bigquery|fallback visual|endpoint|json)\b",
-        "",
-        text,
-        flags=re.IGNORECASE,
-    )
-    text = re.sub(
-        r"\b(reasoning|chain-of-thought|chain of thought|thought process|passo a passo interno|racioc[ií]nio interno)\b[:\-]?",
-        "",
-        text,
-        flags=re.IGNORECASE,
-    )
-    text = re.sub(r"\s+", " ", text).strip()
-    return text or "Leitura conclusiva do gráfico sem tese explícita."
-
-
-def _coerce_trade_contract(text: str) -> TradeAnalysisContract:
+def _coerce_trade_contract(text: str) -> FullTradeAnalysisContract:
     payload = _extract_json_payload(text) or {}
+    
+    # Process translated patterns if they exist in the payload
+    analysis = payload.get("analysis") or {}
+    if isinstance(analysis, dict):
+        patterns = analysis.get("patterns")
+        if patterns:
+            analysis["patterns"] = _normalize_identified_patterns(patterns)
+        payload["analysis"] = analysis
 
-    decision = _normalize_decision(
-        payload.get("decision")
-        or payload.get("decisao")
-        or payload.get("decisão")
-        or _extract_labeled_value(text, ["decision", "decisao", "decisão"])
-    )
-    probability = _normalize_probability(
-        payload.get("probability")
-        or payload.get("probabilidade")
-        or _extract_labeled_value(text, ["probability", "probabilidade"])
-    )
-    symbol = _normalize_symbol(
-        payload.get("symbol")
-        or payload.get("ativo")
-        or payload.get("ticker")
-        or _extract_labeled_value(text, ["symbol", "ativo", "ticker"])
-    )
-    identified_patterns = _normalize_identified_patterns(
-        payload.get("identified_patterns")
-        or payload.get("patterns")
-        or payload.get("candlestick_patterns")
-        or payload.get("padroes_identificados")
-        or payload.get("padrões_identificados")
-        or payload.get("pattern")
-        or payload.get("padrao")
-        or payload.get("padrão")
-        or _extract_labeled_value(
-            text,
-            [
-                "identified_patterns",
-                "patterns",
-                "candlestick_patterns",
-                "padroes_identificados",
-                "padrões_identificados",
-                "pattern",
-                "padrao",
-                "padrão",
-            ],
-        )
-    )
-    raw_thesis = (
-        payload.get("thesis")
-        or payload.get("por_que")
-        or payload.get("porque")
-        or payload.get("why")
-        or _extract_labeled_value(text, ["thesis", "por que", "porque", "why"])
-        or ""
-    )
+    try:
+        return FullTradeAnalysisContract(**payload)
+    except Exception as e:
+        # On error, we try to create an empty contract and fill in whatever is valid from the payload 
+        # to salvage data instead of losing everything.
+        fallback = FullTradeAnalysisContract()
+        
+        signal_data = payload.get("signal")
+        if isinstance(signal_data, dict):
+            decision_raw = str(signal_data.get("decision", "")).strip().upper()
+            if decision_raw in ["COMPRA", "VENDA"]:
+                fallback.signal.decision = decision_raw # type: ignore
+            conf = signal_data.get("confidence")
+            if isinstance(conf, int): fallback.signal.confidence = conf
+            tech_score = signal_data.get("technical_score")
+            if isinstance(tech_score, int): fallback.signal.technical_score = tech_score
+            fallback.signal.confluence = str(signal_data.get("confluence", ""))
+            
+        market_data = payload.get("market")
+        if isinstance(market_data, dict):
+            fallback.market.symbol = _normalize_symbol(market_data.get("symbol", ""))
+            fallback.market.timeframe = str(market_data.get("timeframe", ""))
+            fallback.market.trend = str(market_data.get("trend", ""))
+            
+        analysis_data = payload.get("analysis")
+        if isinstance(analysis_data, dict):
+            fallback.analysis.patterns = analysis_data.get("patterns", [])
+            fallback.analysis.context = str(analysis_data.get("context", fallback.analysis.context))
+            fallback.analysis.main_reason = str(analysis_data.get("main_reason", fallback.analysis.main_reason))
+            
+        levels_data = payload.get("levels")
+        if isinstance(levels_data, dict):
+            fallback.levels.support = levels_data.get("support", [])
+            fallback.levels.resistance = levels_data.get("resistance", [])
+            
+        trade_setup_data = payload.get("trade_setup")
+        if isinstance(trade_setup_data, dict):
+            entry = trade_setup_data.get("entry")
+            if isinstance(entry, (int, float)): fallback.trade_setup.entry = float(entry)
+            sl = trade_setup_data.get("stop_loss")
+            if isinstance(sl, (int, float)): fallback.trade_setup.stop_loss = float(sl)
+            
+        risk_data = payload.get("risk")
+        if isinstance(risk_data, dict):
+            fallback.risk.invalidation = str(risk_data.get("invalidation", ""))
+            fallback.risk.warnings = risk_data.get("warnings", [])
 
-    return TradeAnalysisContract(
-        decision=decision,
-        probability=probability,
-        symbol=symbol,
-        identified_patterns=identified_patterns,
-        thesis=_normalize_thesis(raw_thesis),
-    )
-
+        return fallback
 
 def normalize_trade_contract_response(callback_context: Context, llm_response: LlmResponse) -> LlmResponse | None:
     if getattr(llm_response, "partial", False):
