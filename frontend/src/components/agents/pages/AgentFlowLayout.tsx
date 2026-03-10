@@ -35,12 +35,16 @@ function ProcessingDialog({
   agentName: string;
 }) {
   const [activeStage, setActiveStage] = useState(0);
+  const prevOpen = useRef(open);
 
   useEffect(() => {
-    if (!open) {
+    // Reset stage only on transition from closed → open
+    if (open && !prevOpen.current) {
       setActiveStage(0);
-      return;
     }
+    prevOpen.current = open;
+
+    if (!open) return;
 
     let cancelled = false;
     let timeout: ReturnType<typeof setTimeout>;
@@ -54,7 +58,6 @@ function ProcessingDialog({
       }, PROCESSING_STAGES[current].durationMs);
     }
 
-    setActiveStage(0);
     scheduleNext(0);
 
     return () => {

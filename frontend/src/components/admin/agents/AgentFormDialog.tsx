@@ -71,7 +71,6 @@ export function AgentFormDialog({
       setForm(EMPTY_FORM);
     }
     setError(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, mode, initialAgent]);
 
   if (!open) return null;
