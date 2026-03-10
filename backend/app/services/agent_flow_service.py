@@ -19,6 +19,7 @@ from app.services.agent_config_resolver import AgentConfigResolver
 from app.services.agent_flows.base import FlowContext
 from app.services.agent_flows.catalog import get_flow_handler, is_supported_slug
 from app.services.audit_service import AuditService
+from app.services.flow_result_service import FlowResultService
 
 logger = structlog.get_logger("agent_flows")
 
@@ -28,9 +29,11 @@ class AgentFlowService:
         self,
         resolver: AgentConfigResolver | None = None,
         audit_service: AuditService | None = None,
+        flow_result_service: FlowResultService | None = None,
     ) -> None:
         self.resolver = resolver or AgentConfigResolver()
         self.audit_service = audit_service or AuditService()
+        self.flow_result_service = flow_result_service or FlowResultService()
 
     async def run_flow(
         self,
@@ -138,6 +141,18 @@ class AgentFlowService:
             extra=result.extra,
         )
 
+        # 6. Persist result to user history (never raises)
+        result_id = self._save_result(
+            user_id=user_id,
+            agent_slug=normalized_slug,
+            agent_name=agent_config["name"],
+            user_input=effective_input,
+            result=result,
+            duration_ms=duration_ms,
+            request_id=request_id,
+            image_base64=image_base64,
+        )
+
         return {
             "agent_id": agent_config["id"],
             "slug": normalized_slug,
@@ -147,10 +162,45 @@ class AgentFlowService:
                 "data": result.data,
                 "renderer_key": result.renderer_key,
             },
+            "result_id": result_id,
             "session_id": result.session_id,
             "status": "success",
             "duration_ms": duration_ms,
         }
+
+    def _save_result(
+        self,
+        *,
+        user_id: str,
+        agent_slug: str,
+        agent_name: str,
+        user_input: str,
+        result: Any,
+        duration_ms: int,
+        request_id: str | None,
+        image_base64: str | None,
+    ) -> str | None:
+        """Persist flow result to user history. Never raises."""
+        try:
+            return self.flow_result_service.save_result(
+                user_id=user_id,
+                agent_slug=agent_slug,
+                agent_name=agent_name,
+                user_input=user_input,
+                result_kind=result.kind,
+                result_data=result.data,
+                renderer_key=result.renderer_key,
+                duration_ms=duration_ms,
+                request_id=request_id,
+                image_base64=image_base64,
+            )
+        except Exception as exc:
+            logger.warning(
+                "flow_result_save_failed",
+                slug=agent_slug,
+                error=str(exc),
+            )
+            return None
 
     def _log_execution(
         self,

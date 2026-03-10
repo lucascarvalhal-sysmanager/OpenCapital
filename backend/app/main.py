@@ -13,6 +13,7 @@ from app.api.v1.agents_ws_router import router as agents_ws_router
 from app.api.v1.auth_router import router as auth_router
 from app.api.v1.dashboard_router import router as dashboard_router
 from app.api.v1.education_router import router as education_router
+from app.api.v1.flow_results_router import router as flow_results_router
 from app.api.v1.health_router import router as health_router
 from app.api.v1.users_router import router as users_router
 from app.api.v1.webhooks_router import router as webhooks_router
@@ -129,6 +130,7 @@ app.include_router(users_router)
 app.include_router(agents_router)
 app.include_router(agent_runtime_router)
 app.include_router(agent_flow_router)
+app.include_router(flow_results_router)
 app.include_router(agents_ws_router)
 app.include_router(dashboard_router)
 app.include_router(education_router)

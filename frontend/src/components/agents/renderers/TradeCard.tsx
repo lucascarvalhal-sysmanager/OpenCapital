@@ -70,8 +70,23 @@ function ConfidenceBar({ value, color }: { value: number; color: string }) {
   );
 }
 
-export function TradeCard({ data: raw }: { data: Record<string, unknown> }) {
-  const [open, setOpen] = useState(false);
+export function TradeCard({
+  data: raw,
+  imageUrl,
+  defaultOpen = false,
+  onClose,
+}: {
+  data: Record<string, unknown>;
+  imageUrl?: string | null;
+  defaultOpen?: boolean;
+  onClose?: () => void;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
+
+  function handleOpenChange(value: boolean) {
+    setOpen(value);
+    if (!value && onClose) onClose();
+  }
 
   const data: TradeData = {
     decision: (typeof raw.decision === "string" ? raw.decision : "neutro") as TradeDecision,
@@ -96,52 +111,65 @@ export function TradeCard({ data: raw }: { data: Record<string, unknown> }) {
         className={`group w-full cursor-pointer rounded-xl border ${config.borderColor} ${config.bgColor} p-3 text-left transition-all hover:ring-2 hover:ring-ring/30`}
         onClick={() => setOpen(true)}
       >
-        {/* Header */}
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Icon className={`size-5 ${config.color}`} />
-            <span className={`text-data font-semibold ${config.color}`}>{config.label}</span>
-            {data.symbol && (
-              <Badge variant="outline" className="font-mono text-[10px]">
-                {data.symbol}
-              </Badge>
+        <div className={imageUrl ? "flex gap-3" : ""}>
+          {/* Image thumbnail */}
+          {imageUrl && (
+            <img
+              src={imageUrl}
+              alt="Grafico analisado"
+              className="size-24 shrink-0 rounded-lg border border-border object-cover"
+            />
+          )}
+
+          <div className="min-w-0 flex-1">
+            {/* Header */}
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Icon className={`size-5 ${config.color}`} />
+                <span className={`text-data font-semibold ${config.color}`}>{config.label}</span>
+                {data.symbol && (
+                  <Badge variant="outline" className="font-mono text-[10px]">
+                    {data.symbol}
+                  </Badge>
+                )}
+              </div>
+              <div className="flex items-center gap-1.5">
+                <TrendingUp className="size-3 text-muted-foreground" />
+                <span className={`font-mono text-caption font-semibold ${config.color}`}>
+                  {data.probability}%
+                </span>
+              </div>
+            </div>
+
+            {/* Confidence bar */}
+            <div className="mt-2.5">
+              <ConfidenceBar value={data.probability} color={config.color} />
+            </div>
+
+            {/* Patterns */}
+            {data.identified_patterns && data.identified_patterns.length > 0 && (
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {data.identified_patterns.map((pattern) => (
+                  <Badge key={pattern} variant="outline" className="text-[10px] font-normal">
+                    {pattern}
+                  </Badge>
+                ))}
+              </div>
             )}
-          </div>
-          <div className="flex items-center gap-1.5">
-            <TrendingUp className="size-3 text-muted-foreground" />
-            <span className={`font-mono text-caption font-semibold ${config.color}`}>
-              {data.probability}%
-            </span>
+
+            {/* Short thesis */}
+            <p className="mt-2 text-caption leading-relaxed text-muted-foreground">{shortThesis}</p>
+
+            <p className="mt-2 text-[10px] text-muted-foreground/50 opacity-0 transition-opacity group-hover:opacity-100">
+              Clique para ver detalhes
+            </p>
           </div>
         </div>
-
-        {/* Confidence bar */}
-        <div className="mt-2.5">
-          <ConfidenceBar value={data.probability} color={config.color} />
-        </div>
-
-        {/* Patterns */}
-        {data.identified_patterns && data.identified_patterns.length > 0 && (
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {data.identified_patterns.map((pattern) => (
-              <Badge key={pattern} variant="outline" className="text-[10px] font-normal">
-                {pattern}
-              </Badge>
-            ))}
-          </div>
-        )}
-
-        {/* Short thesis */}
-        <p className="mt-2 text-caption leading-relaxed text-muted-foreground">{shortThesis}</p>
-
-        <p className="mt-2 text-[10px] text-muted-foreground/50 opacity-0 transition-opacity group-hover:opacity-100">
-          Clique para ver detalhes
-        </p>
       </button>
 
       {/* Expanded detail dialog */}
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="sm:max-w-md">
+      <Dialog open={open} onOpenChange={handleOpenChange}>
+        <DialogContent className={imageUrl ? "sm:max-w-3xl" : "sm:max-w-md"}>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Icon className={`size-5 ${config.color}`} />
@@ -154,42 +182,55 @@ export function TradeCard({ data: raw }: { data: Record<string, unknown> }) {
             </DialogTitle>
           </DialogHeader>
 
-          <div className="space-y-4">
-            {/* Decision + Confidence */}
-            <div className={`rounded-lg border ${config.borderColor} ${config.bgColor} p-4`}>
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-caption text-muted-foreground">Decisao</p>
-                  <p className={`text-h3 font-semibold ${config.color}`}>{config.label}</p>
-                </div>
-                <div className="text-right">
-                  <p className="text-caption text-muted-foreground">Confianca</p>
-                  <p className={`font-mono text-h3 font-semibold ${config.color}`}>{data.probability}%</p>
-                </div>
-              </div>
-              <div className="mt-3">
-                <ConfidenceBar value={data.probability} color={config.color} />
-              </div>
-            </div>
-
-            {/* Patterns */}
-            {data.identified_patterns && data.identified_patterns.length > 0 && (
-              <div>
-                <p className="mb-1.5 text-caption font-medium text-muted-foreground">Padroes identificados</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {data.identified_patterns.map((pattern) => (
-                    <Badge key={pattern} variant="secondary" className="font-normal">
-                      {pattern}
-                    </Badge>
-                  ))}
-                </div>
+          <div className={imageUrl ? "flex gap-5" : ""}>
+            {/* Image panel */}
+            {imageUrl && (
+              <div className="shrink-0">
+                <img
+                  src={imageUrl}
+                  alt="Grafico analisado"
+                  className="max-h-80 w-64 rounded-lg border border-border object-contain"
+                />
               </div>
             )}
 
-            {/* Thesis */}
-            <div>
-              <p className="mb-1.5 text-caption font-medium text-muted-foreground">Tese</p>
-              <p className="text-data leading-relaxed text-foreground">{data.thesis}</p>
+            <div className="min-w-0 flex-1 space-y-4">
+              {/* Decision + Confidence */}
+              <div className={`rounded-lg border ${config.borderColor} ${config.bgColor} p-4`}>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-caption text-muted-foreground">Decisao</p>
+                    <p className={`text-h3 font-semibold ${config.color}`}>{config.label}</p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-caption text-muted-foreground">Confianca</p>
+                    <p className={`font-mono text-h3 font-semibold ${config.color}`}>{data.probability}%</p>
+                  </div>
+                </div>
+                <div className="mt-3">
+                  <ConfidenceBar value={data.probability} color={config.color} />
+                </div>
+              </div>
+
+              {/* Patterns */}
+              {data.identified_patterns && data.identified_patterns.length > 0 && (
+                <div>
+                  <p className="mb-1.5 text-caption font-medium text-muted-foreground">Padroes identificados</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {data.identified_patterns.map((pattern) => (
+                      <Badge key={pattern} variant="secondary" className="font-normal">
+                        {pattern}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Thesis */}
+              <div>
+                <p className="mb-1.5 text-caption font-medium text-muted-foreground">Tese</p>
+                <p className="text-data leading-relaxed text-foreground">{data.thesis}</p>
+              </div>
             </div>
           </div>
         </DialogContent>

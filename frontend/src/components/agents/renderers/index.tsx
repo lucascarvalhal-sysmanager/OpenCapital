@@ -18,17 +18,30 @@ export function StructuredResult({
   kind,
   data,
   rendererKey,
+  imageUrl,
+  defaultOpen,
+  onClose,
 }: {
   kind: string;
   data: unknown;
   rendererKey?: string | null;
+  imageUrl?: string | null;
+  defaultOpen?: boolean;
+  onClose?: () => void;
 }) {
   if (kind !== "structured_json" || !data || typeof data !== "object") {
     return <JsonFallback data={data} />;
   }
 
   if (rendererKey === "trade_card" || looksLikeTradeData(data)) {
-    return <TradeCard data={data as Record<string, unknown>} />;
+    return (
+      <TradeCard
+        data={data as Record<string, unknown>}
+        imageUrl={imageUrl}
+        defaultOpen={defaultOpen}
+        onClose={onClose}
+      />
+    );
   }
 
   return <JsonFallback data={data} />;
