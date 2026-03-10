@@ -53,10 +53,20 @@ class _FakeAuditService:
         return "audit-fake-id"
 
 
+class _FakeFlowResultService:
+    """FlowResultService stub that avoids Firebase initialization."""
+    def save_result(self, **kwargs) -> str:
+        return "fake-result-id"
+
+
 def _make_service(docs: dict[str, dict] | None = None) -> AgentFlowService:
     db = _FakeDB({"agent-1": _NEWS_AGENT} if docs is None else docs)
     resolver = AgentConfigResolver(db_client=db)
-    return AgentFlowService(resolver=resolver, audit_service=_FakeAuditService())
+    return AgentFlowService(
+        resolver=resolver,
+        audit_service=_FakeAuditService(),
+        flow_result_service=_FakeFlowResultService(),
+    )
 
 
 def _run(coro):
