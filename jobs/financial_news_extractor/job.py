@@ -1,7 +1,6 @@
 import os
 import logging
 from datetime import datetime, timezone, date
-import calendar
 import feedparser
 import requests
 import trafilatura
