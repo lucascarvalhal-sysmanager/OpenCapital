@@ -6,11 +6,12 @@ from pydantic import BaseModel
 from typing import List
 
 from prompts import classifier_prompts, redator_prompts
-from callbacks import save_markdown_callback
+from callbacks import save_markdown_callback, CLASSIFIER_FILE
 
 load_dotenv()
 
 # --- Schemas ---
+# Usado pelo workflow para montar o payload do Firestore após leitura do arquivo .md.
 
 class CuratedNewsSchema(BaseModel):
     title: str
@@ -59,5 +60,5 @@ redator_agent = Agent(
             )
         )
     ),
-    output_schema=CuratedNewsSchema,
 )
+

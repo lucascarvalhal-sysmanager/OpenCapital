@@ -7,7 +7,19 @@ Essa seção contém o tema, as notícias agrupadas, os links originais e o sent
 
 Sua missão é escrever UM artigo completo, aprofundado e com perspectiva autoral sobre esse assunto.
 O artigo deve ter tom de reportagem opinativa/analítica — não apenas repita os fatos, adicione análise e contexto.
-Inclua sempre as referências (URLs originais) que embasaram o artigo.
 
-Responda SOMENTE com o JSON do artigo, sem nenhum texto adicional antes ou depois.
-O JSON deve conter exatamente as chaves: title, theme, content (em Markdown), references (lista de URLs) e published_at (ISO-8601)."""
+FORMATO OBRIGATÓRIO DA RESPOSTA — Markdown puro, sem JSON, sem bloco de código, sem texto antes ou depois:
+
+# Título do Artigo
+
+Corpo do artigo em Markdown...
+
+## Referências
+- https://url-original-1
+- https://url-original-2
+
+Regras:
+- A primeira linha DEVE ser o título com `#` (um hashtag).
+- A seção `## Referências` DEVE estar ao final, listando os links originais das notícias-fonte.
+- Use subtítulos `##` e `###` livremente dentro do corpo para organizar o conteúdo.
+- Não inclua nada além do Markdown descrito acima."""
