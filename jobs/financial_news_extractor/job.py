@@ -1,6 +1,7 @@
 import os
 import logging
-from datetime import datetime, timezone
+from datetime import datetime, timezone, date
+import calendar
 import feedparser
 import requests
 import trafilatura
@@ -40,7 +41,8 @@ def fetch_and_store_news():
     }
     
     now = datetime.now(timezone.utc)
-    
+    today = now.date()
+
     for url in rss_urls:
         try:
             feed = feedparser.parse(url)
@@ -48,7 +50,14 @@ def fetch_and_store_news():
                 link = entry.get('link')
                 if not link:
                     continue
-                
+
+                # Filtra apenas notícias publicadas hoje (UTC)
+                published_parsed = entry.get('published_parsed')
+                if published_parsed:
+                    entry_date = date(published_parsed.tm_year, published_parsed.tm_mon, published_parsed.tm_mday)
+                    if entry_date != today:
+                        continue
+
                 if db:
                     docs = db.collection("news_collection/raw/items").where("link", "==", link).limit(1).get()
                     if len(docs) > 0:
