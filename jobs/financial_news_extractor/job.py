@@ -15,10 +15,9 @@ load_dotenv()
 
 def initialize_firebase():
     if not firebase_admin._apps:
-        try:
-            firebase_admin.initialize_app()
-        except ValueError:
-            pass
+        sa_path = os.environ.get("FIREBASE_SERVICE_ACCOUNT_PATH")
+        cred = credentials.Certificate(sa_path) if sa_path else credentials.ApplicationDefault()
+        firebase_admin.initialize_app(cred)
 
 def fetch_and_store_news():
     initialize_firebase()

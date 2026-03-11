@@ -6,8 +6,8 @@ from dotenv import load_dotenv
 from pydantic import BaseModel
 from typing import List
 
-from .prompts import classifier_prompts, redator_prompts
-from .callbacks import save_markdown_callback, load_markdown_callback
+from prompts import classifier_prompts, redator_prompts
+from callbacks import save_markdown_callback, load_markdown_callback
 
 load_dotenv()
 
