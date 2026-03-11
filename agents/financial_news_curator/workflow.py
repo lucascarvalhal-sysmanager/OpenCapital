@@ -58,7 +58,7 @@ async def run_workflow():
         return
 
     # 1. Busca notícias brutas não processadas
-    docs = db.collection("news_collection").where("status", "==", "raw").where("processed", "==", False).get()
+    docs = db.collection("news_raw").where("processed", "==", False).get()
 
     if not docs:
         logger.info("No new raw news to process.")
@@ -136,7 +136,7 @@ async def run_workflow():
         article["createdAt"] = now
 
         doc_id = f"curadoria_{now.strftime('%Y%m%d_%H%M%S')}_{i}"
-        new_doc_ref = db.collection("news_collection").document(doc_id)
+        new_doc_ref = db.collection("news_curated").document(doc_id)
         batch.set(new_doc_ref, article)
 
     batch.commit()

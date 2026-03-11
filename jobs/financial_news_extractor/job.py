@@ -50,7 +50,7 @@ def fetch_and_store_news():
                     continue
                 
                 if db:
-                    docs = db.collection("news_collection").where("link", "==", link).limit(1).get()
+                    docs = db.collection("news_raw").where("link", "==", link).limit(1).get()
                     if len(docs) > 0:
                         continue # Already extracted
                 
@@ -75,7 +75,7 @@ def fetch_and_store_news():
                             'createdAt': now
                         }
                         if db:
-                            db.collection("news_collection").add(payload)
+                            db.collection("news_raw").add(payload)
                             logger.info(f"Saved raw news: {link}")
                         else:
                             logger.info(f"Dry run extracted: {link}")
