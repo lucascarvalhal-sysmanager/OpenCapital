@@ -1,0 +1,31 @@
+# Use a imagem oficial do Python como base
+FROM python:3.11-slim
+
+# Evita que o Python gere arquivos .pyc e permite que logs apareçam em tempo real
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PYTHONPATH=/app
+
+# Define o diretório de trabalho no container
+WORKDIR /app
+
+# Instala dependências de sistema necessárias (lxml/trafilatura podem precisar de libs de C)
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    libxml2-dev \
+    libxslt-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+# Instala apenas dependências do próprio agente.
+COPY requirements.txt /app/requirements.txt
+RUN pip install --upgrade pip && \
+    pip install --no-cache-dir -r /app/requirements.txt
+
+# Copia o código fonte do agente para a pasta /app/agents/financial_news_curator
+# Isso respeita a regra do ADK de buscar agentes dentro de uma pasta base (ex: /app/agents)
+COPY . /app/agents/financial_news_curator
+
+# O Cloud Run Jobs espera que o processo termine após a execução
+# Executamos o workflow.py como o entrypoint do Job
+# Nota: Usamos o caminho absoluto dentro da estrutura de pacotes para garantir que o Python resolva os imports.
+ENTRYPOINT ["python", "-m", "agents.financial_news_curator.workflow"]
