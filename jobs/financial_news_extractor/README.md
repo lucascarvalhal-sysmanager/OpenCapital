@@ -3,7 +3,7 @@
 Este componente é um **Cron Job** autônomo e sem estado responsável por alimentar o pipeline de curadoria de notícias do KlariFeed. Ele é a **Etapa 1** no fluxo `News Workflow` — extraindo o conteúdo bruto das fontes RSS e persistindo-o no Firestore para posterior processamento pelos Agentes de IA.
 
 ```
-[RSS Feeds] → (CRON) → [financial_news_extractor] → [Firestore: news_collection / status=raw]
+[RSS Feeds] → (CRON) → [financial_news_extractor] → [Firestore: news_collection/raw/items]
 ```
 
 > Ver: `docs/News Workflow.png` para o diagrama completo de arquitetura.
@@ -12,10 +12,10 @@ Este componente é um **Cron Job** autônomo e sem estado responsável por alime
 
 ## Responsabilidade
 
-- Varrer todos os feeds RSS configurados sem limite de quantidade de itens.
+- Varrer os feeds RSS configurados filtrando **apenas notícias do dia atual** (UTC).
 - Garantir **idempotência**: nunca salvar uma notícia cujo link já existe no banco.
 - Extrair o **texto integral** da página (limpando menus, anúncios e rodapés) via `trafilatura`.
-- Persistir cada notícia no Firestore com status `raw` e `processed = False`.
+- Persistir cada notícia em `news_collection/raw/items` com `processed = False`.
 
 ## Arquitetura e Funcionamento
 
@@ -23,30 +23,33 @@ Este componente é um **Cron Job** autônomo e sem estado responsável por alime
 
 ```
 1. Lê a variável RSS_FEEDS (lista de URLs separadas por vírgula)
-2. Para cada feed:
+2. Calcula today = data atual em UTC
+3. Para cada feed:
    a. Parseia os itens via feedparser
-   b. Para cada item, consulta o Firestore: link já existe? → pula
-   c. Tenta extração full-text via trafilatura.fetch_url()
-   d. Se trafilatura falhar (site com bloqueio), faz fallback com requests + User-Agent
-   e. trafilatura.extract() limpa o HTML e retorna somente o corpo textual
-   f. Persiste no Firestore (news_collection) com status=raw, processed=False
+   b. Para cada item:
+      i.  published_parsed != today → pula  (filtro de data)
+      ii. link já existe em news_collection/raw/items → pula  (delta/idempotência)
+      iii. Tenta extração full-text via trafilatura.fetch_url()
+      iv. Se trafilatura falhar (site com bloqueio), faz fallback com requests + User-Agent
+      v.  trafilatura.extract() limpa o HTML e retorna somente o corpo textual
+      vi. Persiste em news_collection/raw/items com processed=False
 ```
 
 ### Decisões de Design
 
 | Decisão | Justificativa |
 |---|---|
+| Filtro por `published_parsed == today` | Impede que execuções do job varram histórico inteiro do feed — apenas notícias do dia são relevantes |
+| Idempotência por `link` no Firestore | Permite re-execuções no mesmo dia sem gerar duplicatas |
 | `trafilatura` em vez de BeautifulSoup | Superior na limpeza de boilerplates de portais complexos (CNBC, Valor Econômico, InfoMoney) |
 | Fallback `requests` + User-Agent | Contorna sites que bloqueiam o fetch nativo do trafilatura |
-| Idempotência por `link` no Firestore | Permite re-execuções sem gerar duplicatas, sem necessidade de estado local |
-| Sem limite top-N de itens | Todos os itens inéditos do feed são capturados a cada execução |
 | Truncamento em 15.000 caracteres | Protege contra artigos excepcionalmente longos que possam estourar a janela de contexto dos agentes downstream |
 
 ---
 
 ## Modelo de Dados (Firestore)
 
-**Coleção:** `news_collection`
+**Subcoleção:** `news_collection/raw/items`
 
 Cada documento salvo pelo extrator tem o seguinte formato:
 
@@ -79,7 +82,7 @@ cp .env.sample .env
 |---|---|---|
 | `RSS_FEEDS` | ✅ | Lista de URLs de feeds RSS, separadas por vírgula |
 | `GOOGLE_CLOUD_PROJECT` | ✅ | ID do projeto GCP onde o Firestore está instanciado |
-| `GOOGLE_APPLICATION_CREDENTIALS` | Opcional | Caminho para o JSON da Service Account (somente local, se não usar ADC) |
+| `FIREBASE_SERVICE_ACCOUNT_PATH` | Opcional | Caminho para o JSON da Service Account. Se vazio, usa ADC |
 
 **Exemplo de `RSS_FEEDS`:**
 ```env
@@ -88,8 +91,8 @@ RSS_FEEDS="https://www.infomoney.com.br/feed/,https://feeds.a.dj.com/rss/RSSMark
 
 ### Autenticação GCP
 
-- **Local (recomendado):** `gcloud auth application-default login`
-- **Service Account (alternativa):** Defina `GOOGLE_APPLICATION_CREDENTIALS=/path/to/sa.json`
+- **Local (recomendado):** `gcloud auth application-default login` — deixe `FIREBASE_SERVICE_ACCOUNT_PATH` vazio.
+- **Service Account explícita:** Defina `FIREBASE_SERVICE_ACCOUNT_PATH=/path/to/sa.json`.
 - **Cloud Run:** Nenhuma configuração necessária — herda permissões da Service Account vinculada ao Job.
 
 ---
@@ -124,16 +127,15 @@ RSS_FEEDS="https://www.infomoney.com.br/feed/,https://feeds.a.dj.com/rss/RSSMark
 ### Localmente
 
 ```bash
-# 1. Crie e ative o ambiente virtual (se ainda não existir)
-python -m venv .venv
-source .venv/bin/activate
-
-# 2. Instale as dependências
+# 1. Instale as dependências
 pip install -r requirements.txt
 
-# 3. Configure o .env
+# 2. Configure o .env
 cp .env.sample .env
 # edite .env com suas variáveis
+
+# 3. Autentique no GCP (se não usar Service Account)
+gcloud auth application-default login
 
 # 4. Execute
 python job.py
@@ -168,6 +170,7 @@ PYTHONPATH=$(pwd) agents/.venv/bin/pytest jobs/financial_news_extractor/tests/ -
 ```
 
 **Cobertura dos testes:**
+- Filtro de data: entradas com `published_parsed` de dias anteriores são ignoradas.
 - Idempotência: links já existentes no mock do Firestore são ignorados.
 - Fallback de extração: simula falha do `trafilatura.fetch_url` e valida ativação do `requests`.
 - Persistência: valida que o payload salvo contém todos os campos obrigatórios com os tipos corretos.
@@ -178,7 +181,7 @@ PYTHONPATH=$(pwd) agents/.venv/bin/pytest jobs/financial_news_extractor/tests/ -
 
 | Pacote | Versão | Uso |
 |---|---|---|
-| `feedparser` | ≥6.0 | Parse de feeds RSS/Atom |
+| `feedparser` | ≥6.0 | Parse de feeds RSS/Atom (inclui `published_parsed`) |
 | `trafilatura` | ≥1.6 | Extração full-text de páginas web |
 | `requests` | ≥2.31 | Fallback HTTP com User-Agent customizado |
 | `firebase-admin` | ≥6.0 | SDK do Firestore |
@@ -189,9 +192,9 @@ PYTHONPATH=$(pwd) agents/.venv/bin/pytest jobs/financial_news_extractor/tests/ -
 ## Troubleshooting
 
 **Job não salva nenhuma notícia:**
-- Verifique se `RSS_FEEDS` está preenchido no `.env`.
+- Verifique se os feeds têm notícias publicadas hoje — o filtro de data é estrito.
+- Confirme que `RSS_FEEDS` está preenchido no `.env`.
 - Confirme que as credenciais GCP têm permissão de escrita no Firestore (`roles/datastore.user`).
-- Verifique os logs — feeds inválidos geram `WARNING` mas não interrompem o Job.
 
 **Conteúdo de notícias vazio (`content = None`):**
 - O site pode ter proteção anti-bot. O fallback com `requests` e User-Agent tenta contornar isso.

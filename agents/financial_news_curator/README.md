@@ -1,17 +1,22 @@
 # KlariFeed News Creator Agent Workflow
 
-Este componente é o **cérebro intelectual** do pipeline de curadoria de notícias do KlariFeed. Ele é a **Etapa 2** no fluxo `News Workflow` — transformando notícias brutas (`raw`) em artigos jornalísticos completos, autorais e estruturados, prontos para consumo pelo front-end e pelo KlariFeed Agent.
+Este componente é o **cérebro intelectual** do pipeline de curadoria de notícias do KlariFeed. Ele é a **Etapa 2** no fluxo `News Workflow` — transformando notícias brutas em artigos jornalísticos completos, autorais e estruturados, prontos para consumo pelo front-end e pelo KlariFeed Agent.
 
 ```
-[Firestore: status=raw] → [klarifeed_workflow (SequentialAgent)] → [Firestore: status=published]
-                                        │
-                               ┌────────┴────────┐
-                               ▼                 ▼
-                       [classifier_agent]  [redator_agent]
-                       (gemini-2.5-flash)  (gemini-2.5-pro)
-                               │                 ▲
-                               └── news_classifier.md ──┘
-                                   (handoff físico em disco)
+[Firestore: news_collection/raw/items] → [workflow.py] → [Firestore: news_collection/curated/items]
+                                               │
+                                    ┌──────────┴──────────┐
+                                    ▼                     ▼
+                            [classifier_agent]     loop por tópico:
+                            (gemini-2.5-flash)     [redator_agent]
+                                    │              (gemini-2.5-pro)
+                                    ▼                     │
+                            news_classifier.md      news_1.md ... news_n.md
+                            (split por ## )               │
+                                    └──────────┬──────────┘
+                                               ▼
+                                       batch.commit()
+                                       cleanup news_*.md
 ```
 
 > Ver: `docs/News Workflow.png` para o diagrama completo de arquitetura.
@@ -20,10 +25,12 @@ Este componente é o **cérebro intelectual** do pipeline de curadoria de notíc
 
 ## Responsabilidade
 
-- Ler do Firestore todas as notícias com `status = raw` e `processed = False`.
-- Classificar e agrupar por assunto via `classifier_agent`.
-- Redigir um artigo curado por assunto via `redator_agent`.
-- Persistir atomicamente os artigos finais e marcar as notícias originais como processadas.
+- Ler de `news_collection/raw/items` todas as notícias com `processed = False`.
+- Classificar e agrupar por assunto via `classifier_agent`, salvando `news_classifier.md`.
+- Parsear o arquivo por seções `##` e chamar o `redator_agent` **uma vez por tópico**.
+- Cada artigo gerado é salvo em `news_{n}.md` antes de ser persistido.
+- Persistir atomicamente os artigos em `news_collection/curated/items` e marcar as notícias originais como processadas.
+- Deletar todos os `news_*.md` após o commit.
 
 ---
 
@@ -32,45 +39,51 @@ Este componente é o **cérebro intelectual** do pipeline de curadoria de notíc
 ### Fluxo de Execução
 
 ```
-1. workflow.py consulta o Firestore: news_collection WHERE status=raw AND processed=False
-2. Monta o prompt inicial com os dados brutos em JSON
-3. Dispara klarifeed_workflow.run(prompt)
-   ├── Passo 1 — classifier_agent (gemini-2.5-flash):
-   │     ├── Analisa todas as notícias brutas
-   │     ├── Agrupa por assunto/tema correlacionado
-   │     ├── Extrai polaridade/sentimento de cada grupo
-   │     └── [after_model_callback] salva a saída em news_classifier.md (disco)
-   │
-   └── Passo 2 — redator_agent (gemini-2.5-pro):
-         ├── [before_agent_callback] lê news_classifier.md e injeta no contexto
-         ├── Para cada assunto identificado, redige um artigo analítico completo
-         └── Retorna resposta em JSON estrito (CuratedNewsListSchema)
-4. workflow.py parseia o JSON retornado
-5. db.batch() — transação atômica:
-   ├── Salva cada artigo curado em news_collection (status=published)
-   └── Marca cada notícia raw original como processed=True
-6. batch.commit() — persiste tudo ou nada
+1. workflow.py consulta news_collection/raw/items WHERE processed=False
+2. Classifier Agent (gemini-2.5-flash):
+   - Analisa todas as notícias brutas
+   - Agrupa por assunto/tema correlacionado com sentimento, resumo,
+     setores e empresas atingidas
+   - [after_model_callback] salva a saída em news_classifier.md (disco)
+3. workflow.py faz split de news_classifier.md por seções `## `
+4. Para cada seção (tópico):
+   a. Redator Agent (gemini-2.5-pro) recebe a seção isolada
+   b. Gera um artigo em Markdown puro com # título e ## Referências
+   c. workflow.py salva em news_{n}.md
+5. workflow.py lê cada news_{n}.md:
+   - título  ← primeira linha `# `
+   - content ← Markdown completo
+   - references ← regex na seção `## Referências`
+   - theme ← header `## ` da seção do classifier
+6. db.batch() — transação atômica:
+   - Salva cada artigo em news_collection/curated/items (status=published)
+   - Marca cada notícia raw como processed=True
+7. batch.commit() — persiste tudo ou nada
+8. Deleta todos os news_{n}.md gerados
 ```
 
-### Por que o Handoff é Físico (arquivo em disco)?
+### Por que um artigo por tópico?
 
-Contextos muito longos passados em memória de sessão tendem a causar **alucinações** — o LLM pode "esquecer" itens ou inventar informações não presentes no input. A solução:
+Pedir ao redator N artigos de uma vez em um único JSON aumenta a chance de o modelo "sair do schema" com respostas longas. Quebrando em chamadas individuais:
 
-1. O `classifier_agent` produz um Markdown bem estruturado.
-2. Um `after_model_callback` intercepta a resposta e a salva em `news_classifier.md` (na pasta do agente).
-3. Um `before_agent_callback` lê fisicamente o arquivo e o injeta como parte do prompt do `redator_agent`.
-4. O `redator_agent` recebe explicitamente o conteúdo completo do arquivo, garantindo fidelidade total.
+- Contexto reduzido por chamada → JSON de artigo único, fácil de validar
+- Falha em um tópico não cancela os demais (erro é isolado com `warning`)
+- Markdown puro elimina completamente o risco de JSON malformado
+
+### Por que o Handoff do Classifier é Físico?
+
+O `classifier_agent` produz um Markdown estruturado e um `after_model_callback` o salva em `news_classifier.md`. O workflow lê o arquivo e faz o `split` por `##` — cada seção vira o prompt isolado do redator. Isso evita passar o contexto completo de todas as notícias para o redator e elimina o risco de perda de contexto em sessões longas.
 
 ### Modelo Híbrido
 
 | Agente | Modelo | Motivo |
 |---|---|---|
-| `classifier_agent` | `gemini-2.5-flash` | Tarefa analítica/categórica. Rápido e econômico; não requer criatividade profunda. |
-| `redator_agent` | `gemini-2.5-pro` + Thinking | Tarefa criativa e de síntese jornalística complexa. Requer raciocínio de alta qualidade. |
+| `classifier_agent` | `gemini-2.5-flash` | Tarefa analítica/categórica. Rápido e econômico. |
+| `redator_agent` | `gemini-2.5-pro` | Tarefa criativa com impacto de mercado. Requer raciocínio de alta qualidade. |
 
 ### Resiliência — Retentativas Nativas
 
-Ambos os agentes têm `HttpRetryOptions` configurados diretamente no `GenerateContentConfig`:
+Ambos os agentes têm `HttpRetryOptions` no `GenerateContentConfig`:
 
 ```python
 retry_options=types.HttpRetryOptions(
@@ -80,19 +93,14 @@ retry_options=types.HttpRetryOptions(
 )
 ```
 
-Isso protege contra erros transitórios de quota e instabilidade de rede da API do Google sem nenhuma lógica manual de retry.
-
 ---
 
 ## Modelo de Dados (Firestore)
 
-**Coleção:** `news_collection`
-
-### Input (lido pelo workflow)
+### Input — `news_collection/raw/items`
 
 ```json
 {
-  "status": "raw",
   "processed": false,
   "title": "string",
   "content": "string",
@@ -100,35 +108,33 @@ Isso protege contra erros transitórios de quota e instabilidade de rede da API 
 }
 ```
 
-### Output (salvo pelo workflow após curadoria)
+### Output — `news_collection/curated/items`
 
 ```json
 {
   "type": "curated_article",
   "status": "published",
-  "title": "string — título do artigo curado",
-  "theme": "string — tema/assunto do agrupamento",
+  "title": "string — extraído do primeiro # do Markdown",
+  "theme": "string — header ## da seção do classifier",
   "content": "string — artigo completo em Markdown",
-  "references": ["url1", "url2", "..."],
+  "references": ["url1", "url2"],
   "published_at": "string — ISO-8601",
   "createdAt": "timestamp (UTC)"
 }
 ```
 
-**ID do documento:** `curadoria_YYYYMMDD_HHMMSS_<índice>` (gerado automaticamente).
+**ID do documento:** `curadoria_YYYYMMDD_HHMMSS_<índice>`
 
-### Schema Pydantic (`CuratedNewsListSchema`)
+### Formato do Artigo Gerado (Markdown)
 
-```python
-class CuratedNewsSchema(BaseModel):
-    title: str
-    theme: str
-    content: str           # Markdown completo
-    references: List[str]  # URLs originais das notícias-fonte
-    published_at: str      # ISO-8601
+```markdown
+# Título do Artigo
 
-class CuratedNewsListSchema(BaseModel):
-    articles: List[CuratedNewsSchema]
+Corpo com subtítulos ## e ###, citações inline [texto](url)...
+
+## Referências
+- https://url-original-1
+- https://url-original-2
 ```
 
 ---
@@ -136,8 +142,6 @@ class CuratedNewsListSchema(BaseModel):
 ## Configuração
 
 ### Variáveis de Ambiente
-
-Crie o arquivo `.env` a partir do modelo:
 
 ```bash
 cp .env.sample .env
@@ -147,12 +151,12 @@ cp .env.sample .env
 |---|---|---|
 | `GOOGLE_API_KEY` | ✅ | Chave de acesso ao Google AI Studio (Gemini) |
 | `GOOGLE_CLOUD_PROJECT` | ✅ | ID do projeto GCP onde o Firestore está instanciado |
-| `GOOGLE_APPLICATION_CREDENTIALS` | Opcional | Caminho para o JSON da Service Account (somente local, se não usar ADC) |
+| `FIREBASE_SERVICE_ACCOUNT_PATH` | Opcional | Caminho para o JSON da Service Account. Se vazio, usa ADC |
 
 ### Autenticação GCP
 
-- **Local (recomendado):** `gcloud auth application-default login`
-- **Service Account (alternativa):** Defina `GOOGLE_APPLICATION_CREDENTIALS=/path/to/sa.json`
+- **Local (recomendado):** `gcloud auth application-default login` — deixe `FIREBASE_SERVICE_ACCOUNT_PATH` vazio.
+- **Service Account explícita:** Defina `FIREBASE_SERVICE_ACCOUNT_PATH=/path/to/sa.json`.
 - **Cloud Run:** Nenhuma configuração necessária — herda permissões da Service Account vinculada ao serviço.
 
 ---
@@ -162,24 +166,19 @@ cp .env.sample .env
 ### Localmente
 
 ```bash
-# 1. Crie e ative o ambiente virtual (se ainda não existir)
-python -m venv .venv
-source .venv/bin/activate
+cd agents/financial_news_curator
 
-# 2. Instale as dependências
+# Com uv (recomendado — instala deps automaticamente)
+uv run python workflow.py
+
+# Ou com pip
 pip install -r requirements.txt
-
-# 3. Configure o .env
-cp .env.sample .env
-# edite .env com suas variáveis
-
-# 4. Execute
 python workflow.py
 ```
 
 ### Ordem de Execução no Pipeline
 
-Este agente **deve ser executado após** o `financial_news_extractor`. O agendamento recomendado via Cloud Scheduler:
+Este agente **deve ser executado após** o `financial_news_extractor`:
 
 ```
 financial_news_extractor  → roda em: 6h, 8h, 10h, 14h, 16h, 18h
@@ -189,10 +188,8 @@ klarifeed_news_curator    → roda ~15 minutos depois de cada execução do extr
 ### Como Google Cloud Run (Produção)
 
 ```bash
-# Build e push da imagem
 gcloud builds submit --tag gcr.io/PROJECT_ID/klarifeed-news-curator
 
-# Deploy
 gcloud run deploy klarifeed-news-curator \
   --image gcr.io/PROJECT_ID/klarifeed-news-curator \
   --region us-central1 \
@@ -203,17 +200,16 @@ gcloud run deploy klarifeed-news-curator \
 
 ## Testes
 
-Os testes utilizam `pytest` e Mocks para validar o fluxo sequencial, o handoff físico via Markdown e a persistência atômica no Firestore. Execute a partir da **raiz do projeto**:
-
 ```bash
 PYTHONPATH=$(pwd) agents/.venv/bin/pytest agents/financial_news_curator/tests/ -v
 ```
 
 **Cobertura dos testes:**
-- `after_model_callback`: valida que o arquivo `news_classifier.md` é criado com o conteúdo correto.
-- `before_agent_callback`: valida que o conteúdo do arquivo é injetado no contexto antes do `redator_agent`.
-- Workflow end-to-end: valida que o `batch.commit()` é chamado com os documentos corretos quando o `redator_agent` retorna uma `CuratedNewsListSchema` válida.
-- Caso sem notícias: valida que o workflow encerra silenciosamente sem chamar os agentes.
+- `save_markdown_callback`: valida que `news_classifier.md` é criado com o conteúdo correto.
+- Parser de seções: valida split por `##` com casos edge (seção vazia, sem header).
+- Parser de artigo: valida extração de título (`#`), referências e theme.
+- Workflow end-to-end: valida `batch.commit()` com documentos corretos e limpeza dos `news_*.md`.
+- Caso sem notícias: valida encerramento silencioso sem chamar os agentes.
 
 ---
 
@@ -221,10 +217,10 @@ PYTHONPATH=$(pwd) agents/.venv/bin/pytest agents/financial_news_curator/tests/ -
 
 | Pacote | Versão | Uso |
 |---|---|---|
-| `google-adk` | ≥0.5 | Framework de agentes sequenciais (SequentialAgent, Callbacks) |
-| `google-genai` | ≥0.5 | Tipos e configurações do Gemini (HttpRetryOptions, ThinkingConfig) |
+| `google-adk` | ≥1.26 | Framework de agentes (Agent, InMemoryRunner, Callbacks) |
+| `google-genai` | ≥0.2 | Tipos Gemini (HttpRetryOptions, Content, Part) |
 | `firebase-admin` | ≥6.0 | SDK do Firestore (leitura e batch writes) |
-| `pydantic` | ≥2.0 | Schema de validação do output JSON (`CuratedNewsListSchema`) |
+| `pydantic` | ≥2.0 | Schema `CuratedNewsSchema` para tipagem interna |
 | `python-dotenv` | ≥1.0 | Carregamento das variáveis de ambiente |
 
 ---
@@ -232,16 +228,21 @@ PYTHONPATH=$(pwd) agents/.venv/bin/pytest agents/financial_news_curator/tests/ -
 ## Troubleshooting
 
 **"No new raw news to process."**
-- Normal se o `financial_news_extractor` ainda não rodou ou não encontrou notícias novas.
-- Execute o extrator primeiro e verifique o Firestore.
+- Normal se o `financial_news_extractor` ainda não rodou ou não encontrou notícias hoje.
+- Execute o extrator primeiro e verifique `news_collection/raw/items` no Firestore.
 
-**`Sequential workflow failed`**
-- Erro de quota da API do Google: os retries nativos tentarão até 5 vezes com backoff. Verifique os limites da sua chave `GOOGLE_API_KEY`.
-- Erro de autenticação GCP: confirme que as credenciais têm o papel `roles/aiplatform.user` e `roles/datastore.user`.
+**"No sections found in news_classifier.md"**
+- O classifier não produziu seções `##`. Verifique o conteúdo do arquivo gerado.
+- Pode indicar que as notícias brutas não tinham conteúdo suficiente para classificação.
 
-**`Failed to parse Redator response as JSON`**
-- O `redator_agent` retornou uma resposta malformada. O `output_schema=CuratedNewsListSchema` força o Pydantic a validar, mas falhas de rede podem corromper a resposta. Os logs exibem o texto bruto para diagnóstico.
+**Artigo sem título (`No title found`)**
+- O redator não começou a resposta com `# Título`. O artigo é ignorado com `warning`.
+- Verifique os logs para ver o conteúdo bruto retornado pelo modelo.
 
-**`news_classifier.md` não é criado**
-- Verifique se o processo tem permissão de escrita na pasta `agents/financial_news_curator/`.
-- Em ambientes containerizados, certifique-se de que o volume/diretório de trabalho é gravável.
+**Erro de quota da API do Google**
+- Os retries nativos tentarão até 5 vezes com backoff de até 60s.
+- Se persistir, verifique os limites da `GOOGLE_API_KEY` no AI Studio.
+
+**`news_classifier.md` ou `news_*.md` não são criados**
+- Verifique permissão de escrita na pasta `agents/financial_news_curator/`.
+- Em ambientes containerizados, certifique-se de que o diretório de trabalho é gravável.
