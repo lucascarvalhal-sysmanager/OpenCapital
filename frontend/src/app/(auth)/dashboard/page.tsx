@@ -274,13 +274,12 @@ export default function DashboardPage() {
           </div>
         )}
 
-        {/* ═══ KLARIFEED ═══ */}
-        <KlarifeedSection />
-
-        {/* ═══ MAIN GRID: Agents + Sidebar ═══ */}
+        {/* ═══ MAIN GRID: Klarifeed + Agents + Sidebar ═══ */}
         <div className="grid gap-8 lg:grid-cols-3">
-          {/* ─── Left: Agent Ecosystem ─── */}
-          <section className="space-y-5 lg:col-span-2">
+          {/* ─── Left: Klarifeed + Agent Ecosystem ─── */}
+          <section className="space-y-8 lg:col-span-2">
+            {/* ═══ KLARIFEED ═══ */}
+            <KlarifeedSection />
             <div className="flex items-center gap-3">
               <div className="flex size-7 items-center justify-center rounded-lg bg-primary/10">
                 <Activity className="size-3.5 text-primary" />
