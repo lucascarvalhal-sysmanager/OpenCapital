@@ -7,7 +7,10 @@ from firebase_admin import firestore
 
 from app.core.firebase import get_firebase_app
 
-LIST_FIELDS = ("title", "slug", "macrotheme", "theme", "thumbnail", "published_at", "year", "month", "day", "title_references")
+LIST_FIELDS = (
+    "title", "slug", "macrotheme", "theme", "thumbnail",
+    "published_at", "year", "month", "day", "title_references",
+)
 
 
 class NewsService:
