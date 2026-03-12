@@ -1,4 +1,4 @@
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { type NextRequest, NextResponse } from "next/server";
 
 export async function GET(request: NextRequest) {
@@ -9,8 +9,11 @@ export async function GET(request: NextRequest) {
   cookieStore.delete("terms_accepted");
   cookieStore.delete("assessment_completed");
 
-  const url = request.nextUrl.clone();
-  url.pathname = "/login";
-  url.search = "";
-  return NextResponse.redirect(url);
+  // Use forwarded host/proto to build the correct redirect URL in production
+  // (request.nextUrl may resolve to the internal server address)
+  const hdrs = await headers();
+  const forwardedHost = hdrs.get("x-forwarded-host") ?? hdrs.get("host") ?? request.nextUrl.host;
+  const forwardedProto = hdrs.get("x-forwarded-proto") ?? request.nextUrl.protocol.replace(":", "");
+  const redirectUrl = `${forwardedProto}://${forwardedHost}/login`;
+  return NextResponse.redirect(redirectUrl);
 }
