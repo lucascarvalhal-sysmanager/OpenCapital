@@ -32,7 +32,6 @@ function formatRelativeDate(iso: string): string {
   return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "short" });
 }
 
-/** Deduplicated source names from title_references */
 function getSources(item: NewsItem): string[] {
   if (!item.title_references?.length) return [];
   const seen = new Set<string>();
@@ -64,14 +63,14 @@ function LikeButton({
         onToggleLike(item.id);
       }}
       className={cn(
-        "flex items-center gap-1 text-[11px] transition-all duration-200",
+        "flex items-center gap-1 text-[10px] transition-all duration-200",
         item.liked
-          ? "text-red-500"
-          : "text-muted-foreground/30 hover:text-red-400",
+          ? "text-red-500/70"
+          : "text-muted-foreground/20 hover:text-red-400/60",
         className,
       )}
     >
-      <Heart className={cn("size-3", item.liked && "fill-red-500")} />
+      <Heart className={cn("size-2.5", item.liked && "fill-red-500/70")} />
       {item.like_count > 0 && <span>{item.like_count}</span>}
     </button>
   );
@@ -103,21 +102,20 @@ function Thumbnail({
     );
   }
   return (
-    <div className="flex h-full items-center justify-center bg-gradient-to-br from-primary/10 to-muted/10">
-      <div className="text-[20px] text-muted-foreground/10">📰</div>
+    <div className="flex h-full items-center justify-center bg-gradient-to-br from-primary/8 to-muted/5">
+      <div className="text-[18px] text-muted-foreground/8">📰</div>
     </div>
   );
 }
 
-/** Compact source pills */
-function SourceLine({ sources }: { sources: string[] }) {
+function SourcePills({ sources }: { sources: string[] }) {
   if (!sources.length) return null;
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       {sources.map((name) => (
         <span
           key={name}
-          className="rounded bg-muted/40 px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-wider text-muted-foreground/50"
+          className="rounded bg-muted/25 px-1.5 py-[2px] text-[8px] font-semibold uppercase tracking-[0.1em] text-muted-foreground/30"
         >
           {name}
         </span>
@@ -129,7 +127,7 @@ function SourceLine({ sources }: { sources: string[] }) {
 interface NewsCardProps {
   item: NewsItem;
   onToggleLike: (id: string) => void;
-  variant?: "featured" | "horizontal" | "vertical";
+  variant?: "featured" | "horizontal" | "vertical" | "compact";
   className?: string;
   style?: React.CSSProperties;
   serifClass?: string;
@@ -146,6 +144,7 @@ export function NewsCard({
   const href = `/news/${item.macrotheme}/${item.year}/${item.month}/${item.day}/${item.slug}`;
   const themeLabel = MACROTHEME_LABELS[item.macrotheme] ?? item.macrotheme;
   const sources = getSources(item);
+  const isRecent = formatRelativeDate(item.published_at) === "Agora";
 
   // ─── Hero / Featured ───
   if (variant === "featured") {
@@ -153,7 +152,7 @@ export function NewsCard({
       <Link
         href={href}
         className={cn(
-          "group relative flex min-h-[280px] overflow-hidden rounded-2xl md:min-h-[360px]",
+          "group relative flex min-h-[280px] overflow-hidden rounded-xl md:min-h-[360px]",
           className,
         )}
         style={style}
@@ -169,21 +168,19 @@ export function NewsCard({
         </div>
 
         <div className="absolute inset-0 bg-gradient-to-t from-black via-black/50 to-black/5" />
-        <div className="absolute inset-0 rounded-2xl border border-white/[0.06] transition-colors duration-300 group-hover:border-white/[0.12]" />
+        <div className="absolute inset-0 rounded-xl border border-white/[0.06] transition-colors duration-300 group-hover:border-white/[0.12]" />
 
         <div className="relative flex flex-1 flex-col justify-end p-5 md:p-8">
           <div className="mb-2 flex items-center gap-2.5">
-            <span className="rounded-full bg-primary px-2.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.15em] text-primary-foreground">
+            <span className="inline-block size-[5px] rounded-full bg-primary" />
+            <span className="text-[9px] font-bold uppercase tracking-[0.15em] text-primary-foreground/80">
               {themeLabel}
             </span>
-            {item.theme && item.theme !== item.macrotheme && (
-              <span className="text-[11px] text-white/40">{item.theme}</span>
-            )}
           </div>
 
           <h2
             className={cn(
-              "text-[20px] leading-[1.2] text-white sm:text-[24px] md:text-[30px] md:max-w-[75%]",
+              "text-[20px] leading-[1.2] text-white sm:text-[24px] md:max-w-[75%] md:text-[30px]",
               serifClass,
             )}
           >
@@ -197,7 +194,7 @@ export function NewsCard({
                   {sources.map((name) => (
                     <span
                       key={name}
-                      className="rounded bg-white/10 px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-wider text-white/40 backdrop-blur-sm"
+                      className="rounded bg-white/10 px-1.5 py-0.5 text-[8px] font-semibold uppercase tracking-[0.1em] text-white/35 backdrop-blur-sm"
                     >
                       {name}
                     </span>
@@ -207,7 +204,7 @@ export function NewsCard({
               </>
             )}
             <time
-              className="text-[11px] text-white/35"
+              className="font-mono text-[10px] text-white/30"
               dateTime={item.published_at}
             >
               {formatRelativeDate(item.published_at)}
@@ -217,10 +214,74 @@ export function NewsCard({
               onToggleLike={onToggleLike}
               className={cn(
                 item.liked
-                  ? "text-red-400"
-                  : "text-white/25 hover:text-red-300",
+                  ? "text-red-400/70"
+                  : "text-white/20 hover:text-red-300/60",
               )}
             />
+          </div>
+        </div>
+      </Link>
+    );
+  }
+
+  // ─── Compact Card (small thumbnail left, text right) ───
+  if (variant === "compact") {
+    return (
+      <Link
+        href={href}
+        className={cn(
+          "group flex gap-3 overflow-hidden rounded-xl border border-border/8 p-2.5 transition-all duration-300 hover:border-primary/10 hover:bg-card/20",
+          className,
+        )}
+        style={style}
+      >
+        {/* Small thumbnail */}
+        <div className="relative size-[72px] shrink-0 overflow-hidden rounded-lg sm:size-[80px]">
+          <Thumbnail
+            src={item.thumbnail}
+            alt={item.title}
+            className="transition-transform duration-500 group-hover:scale-[1.05]"
+            sizes="80px"
+          />
+        </div>
+
+        {/* Content */}
+        <div className="flex min-w-0 flex-1 flex-col justify-between py-0.5">
+          <div>
+            {/* Category with dot */}
+            <div className="mb-1 flex items-center gap-1.5">
+              <span
+                className={cn(
+                  "inline-block size-[4px] rounded-full",
+                  isRecent ? "bg-profit animate-pulse-green" : "bg-primary/50",
+                )}
+              />
+              <span className="text-[9px] font-bold uppercase tracking-[0.12em] text-primary/55">
+                {themeLabel}
+              </span>
+            </div>
+
+            {/* Title */}
+            <h3
+              className={cn(
+                "line-clamp-2 text-[13px] leading-[1.3] text-foreground/75 transition-colors duration-300 group-hover:text-foreground/95",
+                serifClass,
+              )}
+            >
+              {item.title}
+            </h3>
+          </div>
+
+          {/* Meta row */}
+          <div className="flex items-center gap-1.5">
+            <SourcePills sources={sources} />
+            <span className="text-border/12">·</span>
+            <time
+              className="shrink-0 font-mono text-[10px] text-muted-foreground/20"
+              dateTime={item.published_at}
+            >
+              {formatRelativeDate(item.published_at)}
+            </time>
           </div>
         </div>
       </Link>
@@ -233,7 +294,7 @@ export function NewsCard({
       <Link
         href={href}
         className={cn(
-          "group flex flex-col overflow-hidden rounded-lg border border-border/15 bg-card/20 transition-all duration-300 hover:border-primary/15 hover:bg-card/50 md:flex-row",
+          "group flex flex-col overflow-hidden rounded-xl border border-border/10 bg-card/10 transition-all duration-400 hover:border-primary/12 hover:bg-card/25 md:flex-row",
           className,
         )}
         style={style}
@@ -246,15 +307,26 @@ export function NewsCard({
           />
         </div>
 
-        <div className="flex flex-1 flex-col justify-between gap-2 p-3 md:p-4">
-          <div className="space-y-1.5">
-            <span className="text-[9px] font-bold uppercase tracking-[0.12em] text-primary/70">
-              {themeLabel}
-            </span>
+        <div className="flex flex-1 flex-col justify-between gap-2 p-3.5 md:p-4">
+          <div className="space-y-2">
+            {/* Category with dot */}
+            <div className="flex items-center gap-2">
+              <span
+                className={cn(
+                  "inline-block size-[4px] rounded-full",
+                  isRecent
+                    ? "bg-profit animate-pulse-green"
+                    : "bg-primary/50",
+                )}
+              />
+              <span className="text-[9px] font-bold uppercase tracking-[0.12em] text-primary/60">
+                {themeLabel}
+              </span>
+            </div>
 
             <h3
               className={cn(
-                "line-clamp-2 text-[14px] leading-[1.3] text-foreground/90 transition-colors group-hover:text-foreground md:text-[15px]",
+                "line-clamp-2 text-[14px] leading-[1.3] text-foreground/80 transition-colors duration-300 group-hover:text-foreground md:text-[15px]",
                 serifClass,
               )}
             >
@@ -262,16 +334,19 @@ export function NewsCard({
             </h3>
 
             {item.theme && item.theme !== item.macrotheme && (
-              <p className="line-clamp-1 text-[10px] text-muted-foreground/35">
+              <p className="line-clamp-1 text-[10px] text-muted-foreground/25">
                 {item.theme}
               </p>
             )}
 
-            <SourceLine sources={sources} />
+            <SourcePills sources={sources} />
           </div>
 
-          <div className="flex items-center justify-between text-muted-foreground/35">
-            <time className="text-[10px]" dateTime={item.published_at}>
+          <div className="flex items-center justify-between text-muted-foreground/25">
+            <time
+              className="font-mono text-[10px] tracking-wider"
+              dateTime={item.published_at}
+            >
               {formatRelativeDate(item.published_at)}
             </time>
             <LikeButton item={item} onToggleLike={onToggleLike} />
@@ -286,7 +361,7 @@ export function NewsCard({
     <Link
       href={href}
       className={cn(
-        "group flex flex-col overflow-hidden rounded-lg border border-border/15 bg-card/20 transition-all duration-300 hover:border-primary/15 hover:bg-card/50",
+        "group flex flex-col overflow-hidden rounded-xl border border-border/10 bg-card/10 transition-all duration-400 hover:border-primary/12 hover:bg-card/25",
         className,
       )}
       style={style}
@@ -299,15 +374,24 @@ export function NewsCard({
         />
       </div>
 
-      <div className="flex flex-1 flex-col gap-1.5 p-3">
+      <div className="flex flex-1 flex-col gap-2 p-3.5">
+        {/* Category with dot */}
         <div className="flex items-center gap-2">
-          <span className="text-[9px] font-bold uppercase tracking-[0.12em] text-primary/70">
+          <span
+            className={cn(
+              "inline-block size-[4px] rounded-full",
+              isRecent
+                ? "bg-profit animate-pulse-green"
+                : "bg-primary/50",
+            )}
+          />
+          <span className="text-[9px] font-bold uppercase tracking-[0.12em] text-primary/60">
             {themeLabel}
           </span>
           {item.theme && item.theme !== item.macrotheme && (
             <>
-              <span className="text-muted-foreground/15">/</span>
-              <span className="truncate text-[9px] text-muted-foreground/40">
+              <span className="text-border/20">·</span>
+              <span className="truncate text-[9px] text-muted-foreground/25">
                 {item.theme}
               </span>
             </>
@@ -316,17 +400,20 @@ export function NewsCard({
 
         <h3
           className={cn(
-            "line-clamp-2 text-[14px] leading-[1.3] text-foreground/90 transition-colors group-hover:text-foreground",
+            "line-clamp-2 text-[14px] leading-[1.3] text-foreground/80 transition-colors duration-300 group-hover:text-foreground",
             serifClass,
           )}
         >
           {item.title}
         </h3>
 
-        <SourceLine sources={sources} />
+        <SourcePills sources={sources} />
 
-        <div className="mt-auto flex items-center justify-between pt-2 text-muted-foreground/35">
-          <time className="text-[10px]" dateTime={item.published_at}>
+        <div className="mt-auto flex items-center justify-between pt-1 text-muted-foreground/25">
+          <time
+            className="font-mono text-[10px] tracking-wider"
+            dateTime={item.published_at}
+          >
             {formatRelativeDate(item.published_at)}
           </time>
           <LikeButton item={item} onToggleLike={onToggleLike} />
