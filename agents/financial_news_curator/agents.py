@@ -3,7 +3,7 @@ from google.adk.agents import Agent
 from google.genai import types
 from dotenv import load_dotenv
 from pydantic import BaseModel
-from typing import List
+from typing import List, Optional
 
 from prompts import classifier_prompts, redator_prompts
 from callbacks import save_markdown_callback, CLASSIFIER_FILE
@@ -13,12 +13,36 @@ load_dotenv()
 # --- Schemas ---
 # Usado pelo workflow para montar o payload do Firestore após leitura do arquivo .md.
 
+class Thumbnail(BaseModel):
+    url: str
+    source_name: str
+    source_news_url: str
+
+
+class SourceReference(BaseModel):
+    source_name: str
+    source_logo: Optional[str]
+    source_news_title: str
+    source_news_url: str
+
+
+class Paragraph(BaseModel):
+    text: str
+    references: List[SourceReference]
+
+
 class CuratedNewsSchema(BaseModel):
     title: str
     theme: str
-    content: str
-    references: List[str]
+    macrotheme: str
+    title_references: List[SourceReference]
+    paragraphs: List[Paragraph]
     published_at: str
+    year: int
+    month: int
+    day: int
+    slug: str
+    thumbnail: Optional[Thumbnail]
 
 # --- Classifier Agent ---
 # Recebe todas as notícias brutas, agrupa por assunto e salva news_classifier.md via callback.

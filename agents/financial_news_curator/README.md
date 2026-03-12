@@ -3,7 +3,7 @@
 Este componente é o **cérebro intelectual** do pipeline de curadoria de notícias do KlariFeed. Ele é a **Etapa 2** no fluxo `News Workflow` — transformando notícias brutas em artigos jornalísticos completos, autorais e estruturados, prontos para consumo pelo front-end e pelo KlariFeed Agent.
 
 ```
-[Firestore: news_collection/raw/items] → [workflow.py] → [Firestore: news_collection/curated/items]
+[Firestore: news_raw] → [workflow.py] → [Firestore: news]
                                                │
                                     ┌──────────┴──────────┐
                                     ▼                     ▼
@@ -25,11 +25,12 @@ Este componente é o **cérebro intelectual** do pipeline de curadoria de notíc
 
 ## Responsabilidade
 
-- Ler de `news_collection/raw/items` todas as notícias com `processed = False`.
+- Ler de `news_raw` todas as notícias com `processed = False`.
 - Classificar e agrupar por assunto via `classifier_agent`, salvando `news_classifier.md`.
 - Parsear o arquivo por seções `##` e chamar o `redator_agent` **uma vez por tópico**.
 - Cada artigo gerado é salvo em `news_{n}.md` antes de ser persistido.
-- Persistir atomicamente os artigos em `news_collection/curated/items` e marcar as notícias originais como processadas.
+- Parsear o Markdown gerado em estrutura de **parágrafos com referências inline** por artigo.
+- Persistir atomicamente os artigos em `news` e marcar as notícias originais como processadas.
 - Deletar todos os `news_*.md` após o commit.
 
 ---
@@ -39,34 +40,41 @@ Este componente é o **cérebro intelectual** do pipeline de curadoria de notíc
 ### Fluxo de Execução
 
 ```
-1. workflow.py consulta news_collection/raw/items WHERE processed=False
+1. workflow.py consulta news_raw WHERE processed=False
+   → monta raw_news_index {link → {source_name, source_logo, source_news_title, source_news_url}}
 2. Classifier Agent (gemini-2.5-flash):
    - Analisa todas as notícias brutas
-   - Agrupa por assunto/tema correlacionado com sentimento, resumo,
-     setores e empresas atingidas
+   - Agrupa por assunto/tema com sentimento, resumo, setores e empresas atingidas
+   - Declara **Macrotema:** (economy | education | lifestyle | sports | entertainment | health)
    - [after_model_callback] salva a saída em news_classifier.md (disco)
 3. workflow.py faz split de news_classifier.md por seções `## `
 4. Para cada seção (tópico):
-   a. Redator Agent (gemini-2.5-pro) recebe a seção isolada
-   b. Gera um artigo em Markdown puro com # título e ## Referências
-   c. workflow.py salva em news_{n}.md
-5. workflow.py lê cada news_{n}.md:
-   - título  ← primeira linha `# `
-   - content ← Markdown completo
-   - references ← regex na seção `## Referências`
-   - theme ← header `## ` da seção do classifier
+   a. Extrai theme (header ##) e macrotheme (**Macrotema:**)
+   b. Busca thumbnail da primeira notícia raw da seção que possua og:image
+   c. Redator Agent (gemini-2.5-pro) recebe a seção isolada
+   d. Gera artigo em Markdown com # título, parágrafos com citações inline e ## Referências
+   e. workflow.py salva em news_{n}.md
+5. workflow.py lê cada news_{n}.md e parseia em estrutura JSON:
+   - title       ← primeira linha `# `
+   - paragraphs  ← blocos separados por linha em branco, com referências inline resolvidas
+   - title_references ← união deduplicada de todas as referências do artigo
+   - theme / macrotheme / thumbnail ← da seção do classifier
 6. db.batch() — transação atômica:
-   - Salva cada artigo em news_collection/curated/items (status=published)
+   - Salva cada artigo em news (status=published)
    - Marca cada notícia raw como processed=True
 7. batch.commit() — persiste tudo ou nada
 8. Deleta todos os news_{n}.md gerados
 ```
 
+### Parse de Parágrafos com Referências
+
+O Markdown produzido pelo redator usa citações inline obrigatórias no padrão `[texto âncora](url)`. O workflow resolve cada URL citada contra o `raw_news_index` para enriquecer o parágrafo com `source_name`, `source_logo`, `source_news_title` e `source_news_url`. O resultado é um array de parágrafos estruturados prontos para renderização direta pelo frontend.
+
 ### Por que um artigo por tópico?
 
 Pedir ao redator N artigos de uma vez em um único JSON aumenta a chance de o modelo "sair do schema" com respostas longas. Quebrando em chamadas individuais:
 
-- Contexto reduzido por chamada → JSON de artigo único, fácil de validar
+- Contexto reduzido por chamada → artigo único, fácil de validar
 - Falha em um tópico não cancela os demais (erro é isolado com `warning`)
 - Markdown puro elimina completamente o risco de JSON malformado
 
@@ -97,44 +105,80 @@ retry_options=types.HttpRetryOptions(
 
 ## Modelo de Dados (Firestore)
 
-### Input — `news_collection/raw/items`
+### Input — `news_raw`
 
 ```json
 {
   "processed": false,
   "title": "string",
   "content": "string",
-  "link": "string"
+  "link": "string",
+  "thumbnail": "string | null",
+  "source_name": "string",
+  "source_logo": "string | null"
 }
 ```
 
-### Output — `news_collection/curated/items`
+### Output — `news`
 
 ```json
 {
   "type": "curated_article",
   "status": "published",
   "title": "string — extraído do primeiro # do Markdown",
+  "slug": "string — título em lowercase separado por hífens",
   "theme": "string — header ## da seção do classifier",
-  "content": "string — artigo completo em Markdown",
-  "references": ["url1", "url2"],
+  "macrotheme": "economy | education | lifestyle | sports | entertainment | health",
+  "thumbnail": {
+    "url": "string — URL da og:image",
+    "source_name": "string — nome do jornal de origem",
+    "source_news_url": "string — URL do artigo de origem"
+  },
+  "title_references": [
+    {
+      "source_name": "string",
+      "source_logo": "string | null",
+      "source_news_title": "string",
+      "source_news_url": "string"
+    }
+  ],
+  "paragraphs": [
+    {
+      "text": "string — texto limpo do parágrafo",
+      "references": [
+        {
+          "source_name": "string",
+          "source_logo": "string | null",
+          "source_news_title": "string",
+          "source_news_url": "string"
+        }
+      ]
+    }
+  ],
   "published_at": "string — ISO-8601",
+  "year": "number",
+  "month": "number",
+  "day": "number",
   "createdAt": "timestamp (UTC)"
 }
 ```
 
 **ID do documento:** `curadoria_YYYYMMDD_HHMMSS_<índice>`
 
-### Formato do Artigo Gerado (Markdown)
+### Formato do Artigo Gerado pelo Redator (Markdown)
 
 ```markdown
 # Título do Artigo
 
-Corpo com subtítulos ## e ###, citações inline [texto](url)...
+Parágrafo de abertura com [citação inline](https://url-fonte-1) referenciando a notícia.
+
+## Subtítulo opcional
+
+Parágrafo de desenvolvimento com [outra citação](https://url-fonte-2) embasando a afirmação.
 
 ## Referências
-- https://url-original-1
-- https://url-original-2
+- https://url-fonte-1
+- https://url-fonte-2
 ```
 
 ---
@@ -207,8 +251,9 @@ PYTHONPATH=$(pwd) agents/.venv/bin/pytest agents/financial_news_curator/tests/ -
 **Cobertura dos testes:**
 - `save_markdown_callback`: valida que `news_classifier.md` é criado com o conteúdo correto.
 - Parser de seções: valida split por `##` com casos edge (seção vazia, sem header).
-- Parser de artigo: valida extração de título (`#`), referências e theme.
-- Workflow end-to-end: valida `batch.commit()` com documentos corretos e limpeza dos `news_*.md`.
+- `parse_article_to_structured`: valida extração de título (`#`), parágrafos, referências inline e limpeza de texto.
+- `build_raw_news_index`: valida construção correta do índice a partir de raw_news_data.
+- Workflow end-to-end: valida `batch.commit()` com documentos no novo contrato e limpeza dos `news_*.md`.
 - Caso sem notícias: valida encerramento silencioso sem chamar os agentes.
 
 ---
@@ -220,7 +265,7 @@ PYTHONPATH=$(pwd) agents/.venv/bin/pytest agents/financial_news_curator/tests/ -
 | `google-adk` | ≥1.26 | Framework de agentes (Agent, InMemoryRunner, Callbacks) |
 | `google-genai` | ≥0.2 | Tipos Gemini (HttpRetryOptions, Content, Part) |
 | `firebase-admin` | ≥6.0 | SDK do Firestore (leitura e batch writes) |
-| `pydantic` | ≥2.0 | Schema `CuratedNewsSchema` para tipagem interna |
+| `pydantic` | ≥2.0 | Schemas `CuratedNewsSchema`, `Paragraph`, `SourceReference`, `Thumbnail` |
 | `python-dotenv` | ≥1.0 | Carregamento das variáveis de ambiente |
 
 ---
@@ -229,7 +274,7 @@ PYTHONPATH=$(pwd) agents/.venv/bin/pytest agents/financial_news_curator/tests/ -
 
 **"No new raw news to process."**
 - Normal se o `financial_news_extractor` ainda não rodou ou não encontrou notícias hoje.
-- Execute o extrator primeiro e verifique `news_collection/raw/items` no Firestore.
+- Execute o extrator primeiro e verifique `news_raw` no Firestore.
 
 **"No sections found in news_classifier.md"**
 - O classifier não produziu seções `##`. Verifique o conteúdo do arquivo gerado.
@@ -238,6 +283,17 @@ PYTHONPATH=$(pwd) agents/.venv/bin/pytest agents/financial_news_curator/tests/ -
 **Artigo sem título (`No title found`)**
 - O redator não começou a resposta com `# Título`. O artigo é ignorado com `warning`.
 - Verifique os logs para ver o conteúdo bruto retornado pelo modelo.
+
+**Parágrafos sem referências (`references: []`)**
+- O redator não inseriu citações inline `[texto](url)` no parágrafo.
+- Verifique se o prompt do redator foi aplicado corretamente e se as URLs das fontes estavam presentes na seção do classifier.
+
+**`macrotheme` sempre `"economy"`**
+- O classifier não incluiu o campo `**Macrotema:**` na seção. Verifique o `news_classifier.md` gerado.
+- O valor `"economy"` é o fallback padrão para macrotemas ausentes ou inválidos.
+
+**`thumbnail` sempre `null` nos artigos**
+- Nenhuma das notícias raw referenciadas na seção possui `thumbnail`. Verifique se o extrator está salvando `og:image` corretamente em `news_raw`.
 
 **Erro de quota da API do Google**
 - Os retries nativos tentarão até 5 vezes com backoff de até 60s.

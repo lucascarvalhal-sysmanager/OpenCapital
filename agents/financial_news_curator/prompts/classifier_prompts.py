@@ -9,10 +9,12 @@ Dentro de cada seção, liste:
 - As notícias do grupo (título + link original)
 - O sentimento geral do grupo (positivo, negativo ou neutro)
 - Um breve resumo executivo do que está acontecendo
+- O macrotema da seção, que deve ser EXATAMENTE um dos seguintes valores em inglês e lowercase: economy, education, lifestyle, sports, entertainment, health
 
 Exemplo de formato esperado:
 
 ## Queda do Petróleo
+**Macrotema:** economy
 **Sentimento:** Negativo
 **Resumo:** ...
 - [Título da notícia A](https://link-a)
@@ -22,6 +24,7 @@ Exemplo de formato esperado:
 
 
 ## Decisão do Copom
+**Macrotema:** economy
 **Sentimento:** Neutro
 **Resumo:** ...
 - [Título da notícia A](https://link-a)

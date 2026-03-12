@@ -24,5 +24,5 @@ def test_fetch_and_store_news(mock_init, mock_firestore, mock_parse, mock_extrac
     
     fetch_and_store_news()
     
-    mock_db.collection.assert_called_with("news_collection")
+    mock_db.collection.assert_called_with("news_raw")
     mock_db.collection().add.assert_called()

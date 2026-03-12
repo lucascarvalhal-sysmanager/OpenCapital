@@ -3,7 +3,7 @@
 Este componente é um **Cron Job** autônomo e sem estado responsável por alimentar o pipeline de curadoria de notícias do KlariFeed. Ele é a **Etapa 1** no fluxo `News Workflow` — extraindo o conteúdo bruto das fontes RSS e persistindo-o no Firestore para posterior processamento pelos Agentes de IA.
 
 ```
-[RSS Feeds] → (CRON) → [financial_news_extractor] → [Firestore: news_collection/raw/items]
+[RSS Feeds] → (CRON) → [financial_news_extractor] → [Firestore: news_raw]
 ```
 
 > Ver: `docs/News Workflow.png` para o diagrama completo de arquitetura.
@@ -15,7 +15,9 @@ Este componente é um **Cron Job** autônomo e sem estado responsável por alime
 - Varrer os feeds RSS configurados filtrando **apenas notícias do dia atual** (UTC).
 - Garantir **idempotência**: nunca salvar uma notícia cujo link já existe no banco.
 - Extrair o **texto integral** da página (limpando menus, anúncios e rodapés) via `trafilatura`.
-- Persistir cada notícia em `news_collection/raw/items` com `processed = False`.
+- Extrair a **foto de capa** (`og:image`) do HTML já baixado de cada artigo.
+- Extrair o **nome** e o **logo** do jornal a partir dos metadados de canal do feed RSS.
+- Persistir cada notícia em `news_raw` com `processed = False`.
 
 ## Arquitetura e Funcionamento
 
@@ -25,14 +27,15 @@ Este componente é um **Cron Job** autônomo e sem estado responsável por alime
 1. Lê a variável RSS_FEEDS (lista de URLs separadas por vírgula)
 2. Calcula today = data atual em UTC
 3. Para cada feed:
-   a. Parseia os itens via feedparser
+   a. Parseia os metadados do canal via feedparser (source_name, source_logo)
    b. Para cada item:
       i.  published_parsed != today → pula  (filtro de data)
-      ii. link já existe em news_collection/raw/items → pula  (delta/idempotência)
+      ii. link já existe em news_raw → pula  (delta/idempotência)
       iii. Tenta extração full-text via trafilatura.fetch_url()
       iv. Se trafilatura falhar (site com bloqueio), faz fallback com requests + User-Agent
       v.  trafilatura.extract() limpa o HTML e retorna somente o corpo textual
-      vi. Persiste em news_collection/raw/items com processed=False
+      vi. extract_thumbnail() extrai og:image do HTML baixado via regex
+      vii. Persiste em news_raw com processed=False
 ```
 
 ### Decisões de Design
@@ -44,12 +47,14 @@ Este componente é um **Cron Job** autônomo e sem estado responsável por alime
 | `trafilatura` em vez de BeautifulSoup | Superior na limpeza de boilerplates de portais complexos (CNBC, Valor Econômico, InfoMoney) |
 | Fallback `requests` + User-Agent | Contorna sites que bloqueiam o fetch nativo do trafilatura |
 | Truncamento em 15.000 caracteres | Protege contra artigos excepcionalmente longos que possam estourar a janela de contexto dos agentes downstream |
+| `og:image` via regex no HTML | Extrai a foto de capa sem dependência adicional — o HTML já está baixado para extração de texto |
+| `source_name`/`source_logo` do canal RSS | Os metadados do canal (`<title>`, `<image>`) identificam o jornal de origem sem necessidade de mapeamento manual |
 
 ---
 
 ## Modelo de Dados (Firestore)
 
-**Subcoleção:** `news_collection/raw/items`
+**Coleção:** `news_raw`
 
 Cada documento salvo pelo extrator tem o seguinte formato:
 
@@ -59,7 +64,10 @@ Cada documento salvo pelo extrator tem o seguinte formato:
   "link": "string — URL canônica (chave de idempotência)",
   "published": "string — data de publicação conforme o feed RSS",
   "content": "string — texto integral extraído (máx. 15.000 chars)",
+  "thumbnail": "string | null — URL da og:image da página do artigo",
   "source": "string — URL do feed RSS de origem",
+  "source_name": "string — nome do jornal extraído do canal RSS",
+  "source_logo": "string | null — URL do logo do jornal extraído do canal RSS",
   "status": "raw",
   "processed": false,
   "createdAt": "timestamp (UTC)"
@@ -181,7 +189,7 @@ PYTHONPATH=$(pwd) agents/.venv/bin/pytest jobs/financial_news_extractor/tests/ -
 
 | Pacote | Versão | Uso |
 |---|---|---|
-| `feedparser` | ≥6.0 | Parse de feeds RSS/Atom (inclui `published_parsed`) |
+| `feedparser` | ≥6.0 | Parse de feeds RSS/Atom (inclui `published_parsed`, metadados do canal) |
 | `trafilatura` | ≥1.6 | Extração full-text de páginas web |
 | `requests` | ≥2.31 | Fallback HTTP com User-Agent customizado |
 | `firebase-admin` | ≥6.0 | SDK do Firestore |
@@ -199,6 +207,13 @@ PYTHONPATH=$(pwd) agents/.venv/bin/pytest jobs/financial_news_extractor/tests/ -
 **Conteúdo de notícias vazio (`content = None`):**
 - O site pode ter proteção anti-bot. O fallback com `requests` e User-Agent tenta contornar isso.
 - Notícias sem conteúdo extraível são silenciosamente ignoradas (não persistidas).
+
+**`thumbnail` sempre `null`:**
+- O site pode não ter meta tag `og:image`, ou pode usar atributos em ordem não convencional.
+- O campo é opcional — a ausência não impede a persistência da notícia.
+
+**`source_name` ou `source_logo` vazios:**
+- O feed RSS não inclui os metadados de canal `<title>` ou `<image>`. Comportamento normal para alguns feeds menores.
 
 **Notícias duplicadas no banco:**
 - A consulta de idempotência verifica `link`. Certifique-se de que o campo `link` está indexado no Firestore para performance em produção.

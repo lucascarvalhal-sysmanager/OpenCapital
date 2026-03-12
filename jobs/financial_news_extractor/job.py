@@ -1,4 +1,5 @@
 import os
+import re
 import logging
 from datetime import datetime, timezone, date
 import feedparser
@@ -12,6 +13,24 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 load_dotenv()
+
+def extract_thumbnail(html_content) -> str | None:
+    """Extrai a URL da imagem og:image do HTML da página."""
+    if not html_content:
+        return None
+    if isinstance(html_content, bytes):
+        html_content = html_content.decode('utf-8', errors='ignore')
+    # Cobre as duas ordens possíveis dos atributos property/content
+    patterns = [
+        r'<meta[^>]+property=["\']og:image["\'][^>]+content=["\']([^"\']+)["\']',
+        r'<meta[^>]+content=["\']([^"\']+)["\'][^>]+property=["\']og:image["\']',
+    ]
+    for pattern in patterns:
+        match = re.search(pattern, html_content, re.IGNORECASE)
+        if match:
+            return match.group(1).strip()
+    return None
+
 
 def initialize_firebase():
     if not firebase_admin._apps:
@@ -45,6 +64,9 @@ def fetch_and_store_news():
     for url in rss_urls:
         try:
             feed = feedparser.parse(url)
+            source_name = feed.feed.get('title', '') or ''
+            source_logo = getattr(feed.feed.get('image', None), 'href', None) or feed.feed.get('image', {}).get('href')
+
             for entry in feed.entries:
                 link = entry.get('link')
                 if not link:
@@ -58,7 +80,7 @@ def fetch_and_store_news():
                         continue
 
                 if db:
-                    docs = db.collection("news_collection/raw/items").where("link", "==", link).limit(1).get()
+                    docs = db.collection("news_raw").where("link", "==", link).limit(1).get()
                     if len(docs) > 0:
                         continue # Already extracted
                 
@@ -70,20 +92,23 @@ def fetch_and_store_news():
                         downloaded = response.content
 
                     content = trafilatura.extract(downloaded, include_comments=False, include_tables=True)
-                    
+
                     if content:
                         payload = {
                             'title': entry.get('title', ''),
                             'link': link,
                             'published': entry.get('published', ''),
                             'content': content[:15000],
+                            'thumbnail': extract_thumbnail(downloaded),
                             'source': url,
+                            'source_name': source_name,
+                            'source_logo': source_logo,
                             'status': 'raw',
                             'processed': False,
                             'createdAt': now
                         }
                         if db:
-                            db.collection("news_collection/raw/items").add(payload)
+                            db.collection("news_raw").add(payload)
                             logger.info(f"Saved raw news: {link}")
                         else:
                             logger.info(f"Dry run extracted: {link}")
