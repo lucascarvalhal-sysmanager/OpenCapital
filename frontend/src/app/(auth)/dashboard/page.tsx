@@ -43,7 +43,7 @@ function AgentCardComponent({
 
   return (
     <Link
-      href={`/agents/${agent.slug}`}
+      href={agent.redirectTo ?? `/agents/${agent.slug}`}
       className="group"
       style={{ animationDelay: `${index * 80}ms` }}
     >

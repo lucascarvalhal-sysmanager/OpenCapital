@@ -121,6 +121,7 @@ class CloudRunAgentProvider:
         "experienceYears",
         "riskToleranceLevel",
         "marketKnowledge",
+        "news",
     })
 
     @classmethod
@@ -205,8 +206,19 @@ class CloudRunAgentProvider:
                 status=check_resp.status_code,
             )
 
-            if check_resp.status_code == 404:
-                session_state = self._extract_session_state(metadata)
+            session_state = self._extract_session_state(metadata)
+            need_create = check_resp.status_code == 404
+
+            # If session exists but has stale state (e.g. different article),
+            # delete and recreate so the agent sees fresh context variables.
+            if not need_create and check_resp.status_code < 400 and session_state:
+                try:
+                    await client.delete(session_url)
+                except (httpx.TimeoutException, httpx.ConnectError):
+                    pass  # best-effort delete; create will overwrite
+                need_create = True
+
+            if need_create:
                 session_body = self._build_session_body(session_state)
                 logger.info(
                     "adk_session_create",

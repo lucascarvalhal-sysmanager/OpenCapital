@@ -44,6 +44,7 @@ class AgentEnvelope(BaseModel):
 class AgentInvokePayload(BaseModel):
     input: str = Field(default="ping", min_length=1)
     session_id: str | None = None
+    metadata: dict[str, Any] | None = None
 
 
 class AgentFeedbackPayload(BaseModel):

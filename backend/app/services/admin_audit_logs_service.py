@@ -117,6 +117,8 @@ class AdminAuditLogsService:
         name = ""
         try:
             snapshot = self.db.collection("agent_configs").document(normalized).get()
+            if not getattr(snapshot, "exists", False):
+                snapshot = self.db.collection("agent_registry").document(normalized).get()
             if getattr(snapshot, "exists", False):
                 payload = snapshot.to_dict() if hasattr(snapshot, "to_dict") else {}
                 if isinstance(payload, dict):

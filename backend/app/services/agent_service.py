@@ -55,6 +55,9 @@ class AgentService:
 
         snapshot = self.db.collection("agent_configs").document(normalized_id).get()
         if not getattr(snapshot, "exists", False):
+            # Fallback: check agent_registry (admin-managed collection)
+            snapshot = self.db.collection("agent_registry").document(normalized_id).get()
+        if not getattr(snapshot, "exists", False):
             raise AppException(code="AGENT_NOT_FOUND", detail="Agente nao encontrado", status_code=404)
 
         payload = snapshot.to_dict() if hasattr(snapshot, "to_dict") else {}
@@ -397,6 +400,7 @@ class AgentService:
         request_id: str | None = None,
         caller_uid: str | None = None,
         image_base64: str | None = None,
+        extra_metadata: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         agent = self._get_agent_config(agent_id)
         normalized_agent_id = str(agent.get("id") or agent_id).strip()
@@ -442,6 +446,10 @@ class AgentService:
         # Always pass user_id so provider can build deterministic session IDs
         metadata = metadata or {}
         metadata["user_id"] = effective_user_id
+
+        # Merge caller-supplied metadata (e.g. news context for Klarifeed)
+        if extra_metadata:
+            metadata.update(extra_metadata)
 
         if image_base64:
             metadata["image_base64"] = image_base64

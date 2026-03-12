@@ -73,7 +73,7 @@ export default function AgentsCatalogPage() {
             const Icon = agent.Icon;
             const colors = agent.colorClasses;
             return (
-              <Link key={agent.slug} href={`/agents/${agent.slug}`} className="group">
+              <Link key={agent.slug} href={agent.redirectTo ?? `/agents/${agent.slug}`} className="group">
                 <Card className={`h-full border border-border transition-colors group-hover:${colors.border} group-hover:bg-primary/5`}>
                   <CardHeader className="space-y-3 pb-3">
                     <div className="flex items-center gap-3">

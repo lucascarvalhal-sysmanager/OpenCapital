@@ -77,6 +77,8 @@ class _FakeDB:
             return _FakeCollection(mapping={})
         if name in ("recommendations", "audit_logs"):
             return _FakeCollection(mapping={})
+        if name == "agent_registry":
+            return _FakeCollection([])
         raise AssertionError(f"unexpected collection {name}")
 
 
