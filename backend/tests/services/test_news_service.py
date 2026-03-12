@@ -168,7 +168,7 @@ class TestListNews:
 
         item = result["items"][0]
         assert "paragraphs" not in item
-        assert "title_references" not in item
+        assert "title_references" in item  # included for source attribution
 
     def test_list_includes_required_fields(self) -> None:
         docs = [_make_news_doc()]

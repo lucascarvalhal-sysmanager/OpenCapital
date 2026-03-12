@@ -15,40 +15,61 @@ const spectral = Spectral({
   weight: ["400", "500", "600"],
 });
 
-const MACROTHEMES = [
-  { value: "equities", label: "Ações" },
-  { value: "crypto", label: "Crypto" },
-  { value: "macro", label: "Macro" },
-  { value: "economy", label: "Economia" },
-  { value: "fixed-income", label: "Renda Fixa" },
-  { value: "forex", label: "Forex" },
-];
-
 function FeedSkeleton() {
   return (
     <div className="space-y-10">
       {/* Hero skeleton */}
       <Skeleton className="aspect-[21/9] w-full rounded-2xl" />
 
-      {/* Grid skeleton */}
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-        {Array.from({ length: 6 }).map((_, i) => (
-          <div
-            key={i}
-            className="overflow-hidden rounded-xl border border-border/20"
-          >
-            <Skeleton className="aspect-[16/9] w-full rounded-none" />
+      {/* Editorial grid skeleton — alternating rows */}
+      <div className="space-y-6">
+        {/* Row: horizontal + vertical */}
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+          <div className="overflow-hidden rounded-xl border border-border/20">
+            <div className="flex flex-col md:flex-row">
+              <Skeleton className="aspect-[16/9] w-full md:aspect-auto md:h-[220px] md:w-[45%]" />
+              <div className="flex-1 space-y-3 p-4">
+                <Skeleton className="h-3 w-16" />
+                <Skeleton className="h-5 w-full" />
+                <Skeleton className="h-5 w-2/3" />
+                <Skeleton className="mt-4 h-3 w-20" />
+              </div>
+            </div>
+          </div>
+          <div className="overflow-hidden rounded-xl border border-border/20">
+            <Skeleton className="aspect-[16/9] w-full" />
             <div className="space-y-3 p-4">
               <Skeleton className="h-3 w-16" />
               <Skeleton className="h-5 w-full" />
               <Skeleton className="h-5 w-2/3" />
-              <div className="flex justify-between pt-3">
+              <Skeleton className="mt-4 h-3 w-20" />
+            </div>
+          </div>
+        </div>
+
+        {/* Row: vertical + horizontal */}
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+          <div className="overflow-hidden rounded-xl border border-border/20">
+            <Skeleton className="aspect-[16/9] w-full" />
+            <div className="space-y-3 p-4">
+              <Skeleton className="h-3 w-16" />
+              <Skeleton className="h-5 w-full" />
+              <Skeleton className="h-5 w-2/3" />
+              <Skeleton className="mt-4 h-3 w-20" />
+            </div>
+          </div>
+          <div className="overflow-hidden rounded-xl border border-border/20">
+            <div className="flex flex-col md:flex-row">
+              <Skeleton className="aspect-[16/9] w-full md:aspect-auto md:h-[220px] md:w-[45%]" />
+              <div className="flex-1 space-y-3 p-4">
                 <Skeleton className="h-3 w-16" />
-                <Skeleton className="h-3 w-8" />
+                <Skeleton className="h-5 w-full" />
+                <Skeleton className="h-5 w-2/3" />
+                <Skeleton className="mt-4 h-3 w-20" />
               </div>
             </div>
           </div>
-        ))}
+        </div>
       </div>
     </div>
   );
@@ -61,8 +82,6 @@ export default function NewsPage() {
     isLoading,
     isLoadingMore,
     error,
-    macrotheme,
-    setMacrotheme,
     loadMore,
     toggleLike,
     reload,
@@ -71,11 +90,16 @@ export default function NewsPage() {
   const heroItem = items[0];
   const gridItems = items.slice(1);
 
+  // Group items into pairs for the alternating layout
+  const pairs: [typeof gridItems[0], (typeof gridItems)[0] | undefined][] = [];
+  for (let i = 0; i < gridItems.length; i += 2) {
+    pairs.push([gridItems[i], gridItems[i + 1]]);
+  }
+
   return (
     <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:py-12">
       {/* ─── Editorial Header ─── */}
-      <div className="mb-8 animate-capital-reveal">
-        {/* Decorative accent line */}
+      <div className="mb-10 animate-capital-reveal">
         <div className="mb-6 h-px w-16 bg-primary/60" />
 
         <div className="flex items-end justify-between">
@@ -93,7 +117,6 @@ export default function NewsPage() {
             </p>
           </div>
 
-          {/* Date — editorial style */}
           <time className="hidden text-right text-[11px] uppercase tracking-[0.15em] text-muted-foreground/30 sm:block">
             {new Date().toLocaleDateString("pt-BR", {
               weekday: "long",
@@ -104,44 +127,7 @@ export default function NewsPage() {
           </time>
         </div>
 
-        {/* Divider */}
         <div className="mt-5 h-px bg-border/30" />
-      </div>
-
-      {/* ─── Macrotheme Filter ─── */}
-      <div
-        className="mb-8 flex flex-wrap items-center gap-1.5 animate-capital-reveal"
-        style={{ animationDelay: "80ms" }}
-      >
-        <button
-          type="button"
-          onClick={() => setMacrotheme(null)}
-          className={cn(
-            "rounded-full px-3.5 py-1.5 text-[11px] font-medium tracking-wide transition-all duration-200",
-            macrotheme === null
-              ? "bg-foreground text-background"
-              : "text-muted-foreground/50 hover:text-foreground",
-          )}
-        >
-          Todas
-        </button>
-        {MACROTHEMES.map((mt) => (
-          <button
-            key={mt.value}
-            type="button"
-            onClick={() =>
-              setMacrotheme(mt.value === macrotheme ? null : mt.value)
-            }
-            className={cn(
-              "rounded-full px-3.5 py-1.5 text-[11px] font-medium tracking-wide transition-all duration-200",
-              macrotheme === mt.value
-                ? "bg-foreground text-background"
-                : "text-muted-foreground/50 hover:text-foreground",
-            )}
-          >
-            {mt.label}
-          </button>
-        ))}
       </div>
 
       {/* ─── Loading ─── */}
@@ -152,7 +138,12 @@ export default function NewsPage() {
         <div className="flex flex-col items-center gap-4 py-20 text-center animate-fade-in">
           <div className="h-px w-12 bg-loss/40" />
           <p className="text-[14px] text-muted-foreground/60">{error}</p>
-          <Button variant="outline" size="sm" onClick={reload} className="mt-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={reload}
+            className="mt-2"
+          >
             <RefreshCw className="mr-2 size-3.5" />
             Tentar novamente
           </Button>
@@ -184,7 +175,7 @@ export default function NewsPage() {
           {heroItem && (
             <div
               className="mb-10 animate-capital-reveal"
-              style={{ animationDelay: "120ms" }}
+              style={{ animationDelay: "100ms" }}
             >
               <NewsCard
                 item={heroItem}
@@ -199,7 +190,7 @@ export default function NewsPage() {
           {gridItems.length > 0 && (
             <div
               className="mb-8 flex items-center gap-4 animate-capital-reveal"
-              style={{ animationDelay: "200ms" }}
+              style={{ animationDelay: "180ms" }}
             >
               <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground/30">
                 Mais noticias
@@ -208,16 +199,42 @@ export default function NewsPage() {
             </div>
           )}
 
-          {/* Grid */}
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3 stagger-children">
-            {gridItems.map((item) => (
-              <NewsCard
-                key={item.id}
-                item={item}
-                onToggleLike={toggleLike}
-                serifClass={spectral.className}
-              />
-            ))}
+          {/* Editorial grid — alternating rows */}
+          <div className="space-y-6">
+            {pairs.map((pair, pairIndex) => {
+              const [first, second] = pair;
+              const isEven = pairIndex % 2 === 0;
+
+              // Alternate: even rows = [horizontal, vertical]
+              //            odd rows  = [vertical, horizontal]
+              const firstVariant = isEven ? "horizontal" : "vertical";
+              const secondVariant = isEven ? "vertical" : "horizontal";
+
+              return (
+                <div
+                  key={first.id}
+                  className="grid grid-cols-1 gap-6 md:grid-cols-2 animate-capital-reveal"
+                  style={{
+                    animationDelay: `${240 + pairIndex * 80}ms`,
+                  }}
+                >
+                  <NewsCard
+                    item={first}
+                    onToggleLike={toggleLike}
+                    variant={firstVariant}
+                    serifClass={spectral.className}
+                  />
+                  {second && (
+                    <NewsCard
+                      item={second}
+                      onToggleLike={toggleLike}
+                      variant={secondVariant}
+                      serifClass={spectral.className}
+                    />
+                  )}
+                </div>
+              );
+            })}
           </div>
 
           {/* Load more */}

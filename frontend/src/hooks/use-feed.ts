@@ -4,6 +4,13 @@ import { useCallback, useEffect, useState } from "react";
 
 import { apiRequest } from "@/lib/api-client";
 
+export interface NewsSource {
+  source_name: string;
+  source_logo: string | null;
+  source_news_title: string;
+  source_news_url: string;
+}
+
 export interface NewsItem {
   id: string;
   title: string;
@@ -17,6 +24,7 @@ export interface NewsItem {
   day: number;
   liked: boolean;
   like_count: number;
+  title_references?: NewsSource[];
 }
 
 interface NewsListPayload {
