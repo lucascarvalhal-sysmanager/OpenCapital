@@ -109,7 +109,7 @@ development_status:
   # Epic 9: Klarifeed — Noticias Financeiras por IA
   # PRIORIDADE: Implementar APOS Epic 7 e ANTES do Epic 8 (decisao do PO em 2026-03-11)
   epic-9: in-progress
-  9-1-backend-api-de-noticias-e-paginacao: review
+  9-1-backend-api-de-noticias-e-paginacao: done
   9-2-backend-like-em-noticias: backlog
   9-3-backend-noticias-correlacionadas-a-carteira: backlog
   9-4-frontend-pagina-dedicada-klarifeed: backlog

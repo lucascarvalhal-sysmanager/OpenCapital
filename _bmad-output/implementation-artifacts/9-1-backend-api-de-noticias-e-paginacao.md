@@ -1,6 +1,6 @@
 # Story 9.1: Backend — API de Noticias e Paginacao
 
-Status: review
+Status: done
 
 ## Story
 
