@@ -57,6 +57,8 @@ class NewsService:
                     value = value.isoformat()
                 elif field == "published_at" and value is not None and hasattr(value, "timestamp"):
                     value = datetime.fromtimestamp(value.timestamp(), tz=UTC).isoformat()
+                elif field == "thumbnail" and isinstance(value, dict):
+                    value = value.get("url") or None
                 item[field] = value
             item["like_count"] = data.get("like_count", 0) or 0
             item["liked"] = self._check_user_liked(doc.id, user_id) if user_id else False

@@ -226,6 +226,38 @@ class TestListNews:
 
         assert result["items"][0]["liked"] is False
 
+    def test_thumbnail_map_extracts_url(self) -> None:
+        doc = _make_news_doc()
+        # Override thumbnail with a map (real Firestore structure)
+        doc.to_dict.return_value["thumbnail"] = {
+            "url": "https://img.test/real-thumb.png",
+            "source_name": "Reuters",
+            "source_news_url": "https://reuters.com/article",
+        }
+        db = _create_mock_db(docs=[doc])
+        service = NewsService(db_client=db)
+        result = service.list_news()
+
+        assert result["items"][0]["thumbnail"] == "https://img.test/real-thumb.png"
+
+    def test_thumbnail_string_passes_through(self) -> None:
+        doc = _make_news_doc()
+        doc.to_dict.return_value["thumbnail"] = "https://img.test/simple.jpg"
+        db = _create_mock_db(docs=[doc])
+        service = NewsService(db_client=db)
+        result = service.list_news()
+
+        assert result["items"][0]["thumbnail"] == "https://img.test/simple.jpg"
+
+    def test_thumbnail_none_stays_none(self) -> None:
+        doc = _make_news_doc()
+        doc.to_dict.return_value["thumbnail"] = None
+        db = _create_mock_db(docs=[doc])
+        service = NewsService(db_client=db)
+        result = service.list_news()
+
+        assert result["items"][0]["thumbnail"] is None
+
     def test_list_includes_liked_status_for_user(self) -> None:
         doc = _make_news_doc()
         db = _create_like_mock_db(
