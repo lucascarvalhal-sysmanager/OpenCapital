@@ -127,7 +127,7 @@ function SourcePills({ sources }: { sources: string[] }) {
 interface NewsCardProps {
   item: NewsItem;
   onToggleLike: (id: string) => void;
-  variant?: "featured" | "horizontal" | "vertical" | "compact";
+  variant?: "featured" | "horizontal" | "vertical" | "compact" | "wire";
   className?: string;
   style?: React.CSSProperties;
   serifClass?: string;
@@ -351,6 +351,62 @@ export function NewsCard({
             </time>
             <LikeButton item={item} onToggleLike={onToggleLike} />
           </div>
+        </div>
+      </Link>
+    );
+  }
+
+  // ─── Wire Card (thumbnail left accent, financial wire style) ───
+  if (variant === "wire") {
+    return (
+      <Link
+        href={href}
+        className={cn(
+          "group relative flex gap-3 p-3 transition-all duration-300 hover:bg-card/15",
+          className,
+        )}
+        style={style}
+      >
+        {/* Small square thumbnail */}
+        <div className="relative size-[56px] shrink-0 overflow-hidden rounded-lg">
+          <Thumbnail
+            src={item.thumbnail}
+            alt={item.title}
+            className="transition-transform duration-500 group-hover:scale-[1.08]"
+            sizes="56px"
+          />
+        </div>
+
+        <div className="flex min-w-0 flex-1 flex-col justify-between">
+          {/* Category + time inline */}
+          <div className="flex items-center gap-2">
+            <span
+              className={cn(
+                "inline-block size-[4px] rounded-full",
+                isRecent ? "bg-profit animate-pulse-green" : "bg-primary/40",
+              )}
+            />
+            <span className="text-[9px] font-bold uppercase tracking-[0.12em] text-primary/50">
+              {themeLabel}
+            </span>
+            <span className="text-border/15">·</span>
+            <time
+              className="font-mono text-[9px] uppercase tracking-wider text-muted-foreground/20"
+              dateTime={item.published_at}
+            >
+              {formatRelativeDate(item.published_at)}
+            </time>
+          </div>
+
+          {/* Title */}
+          <h3
+            className={cn(
+              "line-clamp-2 text-[13px] leading-[1.3] text-foreground/70 transition-colors duration-300 group-hover:text-foreground/95",
+              serifClass,
+            )}
+          >
+            {item.title}
+          </h3>
         </div>
       </Link>
     );

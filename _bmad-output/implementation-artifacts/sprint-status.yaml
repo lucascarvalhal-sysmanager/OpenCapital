@@ -118,8 +118,8 @@ development_status:
   epic-9-retrospective: optional
 
   # Epic 8: Suporte, LGPD & Compliance
-  epic-8: backlog
-  8-1-chat-de-suporte-embeddado: backlog
-  8-2-acesso-ao-historico-do-trader-suporte: backlog
-  8-3-lgpd-consentimento-exclusao-e-portabilidade: backlog
+  epic-8: in-progress
+  8-1-chat-de-suporte-embeddado: blocked
+  8-2-acesso-ao-historico-do-trader-suporte: blocked
+  8-3-lgpd-consentimento-exclusao-e-portabilidade: review
   epic-8-retrospective: optional

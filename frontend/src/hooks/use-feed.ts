@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { apiRequest } from "@/lib/api-client";
 
@@ -45,10 +45,16 @@ export function useFeed() {
   const [error, setError] = useState<string | null>(null);
   const [macrotheme, setMacrothemeState] = useState<string | null>(null);
 
+  // Refs to avoid stale closures in IntersectionObserver callbacks
+  const cursorNextRef = useRef(cursorNext);
+  cursorNextRef.current = cursorNext;
+  const isLoadingMoreRef = useRef(isLoadingMore);
+  isLoadingMoreRef.current = isLoadingMore;
+
   const buildUrl = useCallback(
     (cursor?: string | null) => {
       const params = new URLSearchParams();
-      params.set("limit", "20");
+      params.set("limit", "10");
       if (macrotheme) params.set("macrotheme", macrotheme);
       if (cursor) params.set("cursor", cursor);
       return `/api/v1/news?${params.toString()}`;
@@ -71,10 +77,11 @@ export function useFeed() {
   }, [buildUrl]);
 
   const loadMore = useCallback(async () => {
-    if (!cursorNext || isLoadingMore) return;
+    const cursor = cursorNextRef.current;
+    if (!cursor || isLoadingMoreRef.current) return;
     setIsLoadingMore(true);
     try {
-      const data = await apiRequest<NewsListPayload>(buildUrl(cursorNext));
+      const data = await apiRequest<NewsListPayload>(buildUrl(cursor));
       setItems((prev) => [...prev, ...(data.items ?? [])]);
       setCursorNext(data.cursor_next);
     } catch (err) {
@@ -82,7 +89,7 @@ export function useFeed() {
     } finally {
       setIsLoadingMore(false);
     }
-  }, [cursorNext, isLoadingMore, buildUrl]);
+  }, [buildUrl]);
 
   const setMacrotheme = useCallback((value: string | null) => {
     setMacrothemeState(value);

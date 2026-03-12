@@ -44,8 +44,10 @@ class NewsService:
             query = query.where("day", "==", day)
 
         if cursor:
-            cursor_dt = datetime.fromisoformat(cursor)
-            query = query.where("published_at", "<", cursor_dt)
+            # cursor is a document ID — fetch the snapshot to use start_after
+            cursor_doc = self.db.collection("news").document(cursor).get()
+            if cursor_doc.exists:
+                query = query.start_after(cursor_doc)
 
         query = query.limit(limit)
 
@@ -69,7 +71,7 @@ class NewsService:
 
         cursor_next = None
         if len(items) == limit and items:
-            cursor_next = items[-1].get("published_at")
+            cursor_next = items[-1]["id"]
 
         return {"items": items, "cursor_next": cursor_next}
 
