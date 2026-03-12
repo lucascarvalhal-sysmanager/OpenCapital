@@ -114,7 +114,7 @@ development_status:
   9-3-backend-noticias-correlacionadas-a-carteira: blocked  # aguardando definicao da fonte de dados de carteira
   9-4-frontend-pagina-dedicada-klarifeed: review
   9-5-frontend-pagina-de-artigo-individual: review
-  9-6-frontend-secao-klarifeed-no-dashboard: backlog
+  9-6-frontend-secao-klarifeed-no-dashboard: review
   epic-9-retrospective: optional
 
   # Epic 8: Suporte, LGPD & Compliance
