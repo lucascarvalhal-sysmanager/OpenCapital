@@ -88,6 +88,14 @@ class _DummyMetricsService:
         return result
 
 
+class _DummyAlertsService:
+    def evaluate_alerts(self, data: dict) -> list:
+        return []
+
+    def save_triggered_alerts(self, alerts: list) -> None:
+        pass
+
+
 def test_metrics_requires_authentication(client: TestClient) -> None:
     response = client.get("/api/v1/admin/metrics")
     assert response.status_code == 401
@@ -113,6 +121,7 @@ def test_get_metrics_default_period(
 
     _patch_auth(monkeypatch, role="admin")
     monkeypatch.setattr(module, "get_metrics_service", lambda: _DummyMetricsService())
+    monkeypatch.setattr(module, "get_alerts_service", lambda: _DummyAlertsService())
 
     resp = client.get("/api/v1/admin/metrics", headers=auth_headers)
     assert resp.status_code == 200
@@ -137,6 +146,7 @@ def test_get_metrics_with_period(
 
     _patch_auth(monkeypatch, role="admin")
     monkeypatch.setattr(module, "get_metrics_service", lambda: _DummyMetricsService())
+    monkeypatch.setattr(module, "get_alerts_service", lambda: _DummyAlertsService())
 
     resp = client.get("/api/v1/admin/metrics?period=7d", headers=auth_headers)
     assert resp.status_code == 200
@@ -153,6 +163,7 @@ def test_get_metrics_invalid_period_defaults(
 
     _patch_auth(monkeypatch, role="admin")
     monkeypatch.setattr(module, "get_metrics_service", lambda: _DummyMetricsService())
+    monkeypatch.setattr(module, "get_alerts_service", lambda: _DummyAlertsService())
 
     resp = client.get("/api/v1/admin/metrics?period=invalid", headers=auth_headers)
     assert resp.status_code == 200
@@ -169,6 +180,7 @@ def test_metrics_response_structure(
 
     _patch_auth(monkeypatch, role="admin")
     monkeypatch.setattr(module, "get_metrics_service", lambda: _DummyMetricsService())
+    monkeypatch.setattr(module, "get_alerts_service", lambda: _DummyAlertsService())
 
     resp = client.get("/api/v1/admin/metrics", headers=auth_headers)
     assert resp.status_code == 200

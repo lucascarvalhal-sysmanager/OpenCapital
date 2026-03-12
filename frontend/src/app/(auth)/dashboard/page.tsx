@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 
 import { AgentAccuracyCard } from "@/components/dashboard/AgentAccuracyCard";
+import { KlarifeedSection } from "@/components/dashboard/KlarifeedSection";
 import { DataUpdateStatus } from "@/components/dashboard/DataUpdateStatus";
 import { OperationsHistoryTable } from "@/components/dashboard/OperationsHistoryTable";
 import { PerformanceDashboard } from "@/components/dashboard/PerformanceDashboard";
@@ -273,10 +274,12 @@ export default function DashboardPage() {
           </div>
         )}
 
-        {/* ═══ MAIN GRID: Agents + Sidebar ═══ */}
+        {/* ═══ MAIN GRID: Klarifeed + Agents + Sidebar ═══ */}
         <div className="grid gap-8 lg:grid-cols-3">
-          {/* ─── Left: Agent Ecosystem ─── */}
-          <section className="space-y-5 lg:col-span-2">
+          {/* ─── Left: Klarifeed + Agent Ecosystem ─── */}
+          <section className="space-y-8 lg:col-span-2">
+            {/* ═══ KLARIFEED ═══ */}
+            <KlarifeedSection />
             <div className="flex items-center gap-3">
               <div className="flex size-7 items-center justify-center rounded-lg bg-primary/10">
                 <Activity className="size-3.5 text-primary" />

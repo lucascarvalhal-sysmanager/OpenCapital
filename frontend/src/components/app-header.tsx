@@ -8,6 +8,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  Newspaper,
   ScrollText,
   Shield,
   User,
@@ -47,6 +48,7 @@ const DEFAULT_NAV: readonly NavItem[] = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/agents", label: "Agentes", icon: Brain },
   { href: "/education/live", label: "Capital School", icon: GraduationCap },
+  { href: "/news", label: "Klarifeed", icon: Newspaper },
 ];
 
 export function AppHeader() {

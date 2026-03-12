@@ -101,10 +101,21 @@ development_status:
 
   # Epic 7: Painel Administrativo & Metricas
   epic-7: in-progress
-  7-1-dashboard-de-metricas-de-negocio: ready-for-dev
+  7-1-dashboard-de-metricas-de-negocio: done
   7-2-gestao-de-usuarios-e-catalogo: review
-  7-3-alertas-de-metricas-criticas: backlog
+  7-3-alertas-de-metricas-criticas: review
   epic-7-retrospective: optional
+
+  # Epic 9: Klarifeed — Noticias Financeiras por IA
+  # PRIORIDADE: Implementar APOS Epic 7 e ANTES do Epic 8 (decisao do PO em 2026-03-11)
+  epic-9: in-progress
+  9-1-backend-api-de-noticias-e-paginacao: done
+  9-2-backend-like-em-noticias: review
+  9-3-backend-noticias-correlacionadas-a-carteira: blocked  # aguardando definicao da fonte de dados de carteira
+  9-4-frontend-pagina-dedicada-klarifeed: review
+  9-5-frontend-pagina-de-artigo-individual: review
+  9-6-frontend-secao-klarifeed-no-dashboard: review
+  epic-9-retrospective: optional
 
   # Epic 8: Suporte, LGPD & Compliance
   epic-8: backlog

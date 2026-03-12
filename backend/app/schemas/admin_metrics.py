@@ -15,6 +15,15 @@ class MetricValue(BaseModel):
     series: list[TimeSeriesPoint] = []
 
 
+class AlertItem(BaseModel):
+    metric_key: str
+    severity: str
+    current_value: float
+    threshold_value: float
+    operator: str
+    message: str
+
+
 class MetricsResponse(BaseModel):
     mrr: MetricValue
     churn: MetricValue
@@ -23,3 +32,4 @@ class MetricsResponse(BaseModel):
     mau: MetricValue
     engagement: MetricValue
     period: str
+    alerts: list[AlertItem] = []
