@@ -65,7 +65,7 @@ function FeedSkeleton() {
       </div>
 
       {/* 3 compact skeletons side by side */}
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
         {[0, 1, 2].map((i) => (
           <div key={i} className="flex gap-2.5 rounded-lg border border-border/10 p-2">
             <Skeleton className="size-14 shrink-0 rounded-md sm:size-16" />
@@ -302,7 +302,7 @@ export function KlarifeedSection() {
 
           {/* 3 compact cards side by side */}
           {items.length > 1 && (
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               {items.slice(1, 4).map((item) => (
                 <CompactRow key={item.id} item={item} />
               ))}
