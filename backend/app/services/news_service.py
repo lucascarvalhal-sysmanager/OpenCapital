@@ -108,6 +108,15 @@ class NewsService:
                 value = datetime.fromtimestamp(value.timestamp(), tz=UTC).isoformat()
             result[key] = value
 
+        # Extract thumbnail URL from map and preserve source metadata
+        if isinstance(result.get("thumbnail"), dict):
+            thumb = result["thumbnail"]
+            result["thumbnail_meta"] = {
+                "source_name": thumb.get("source_name"),
+                "source_news_url": thumb.get("source_news_url"),
+            }
+            result["thumbnail"] = thumb.get("url") or None
+
         result["like_count"] = data.get("like_count", 0) or 0
         result["liked"] = self._check_user_liked(doc.id, user_id) if user_id else False
 

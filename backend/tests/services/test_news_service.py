@@ -320,6 +320,33 @@ class TestGetNewsByRoute:
         )
         assert result["like_count"] == 3
 
+    def test_detail_extracts_thumbnail_url_from_map(self) -> None:
+        doc = _make_news_doc()
+        doc.to_dict.return_value["thumbnail"] = {
+            "url": "https://img.test/detail-thumb.png",
+            "source_name": "Reuters",
+            "source_news_url": "https://reuters.com/article",
+        }
+        db = _create_mock_db(docs=[doc])
+        service = NewsService(db_client=db)
+        result = service.get_news_by_route(
+            macrotheme="macro", year=2026, month=3, day=11, slug="titulo-teste"
+        )
+        assert result["thumbnail"] == "https://img.test/detail-thumb.png"
+        assert result["thumbnail_meta"]["source_name"] == "Reuters"
+        assert result["thumbnail_meta"]["source_news_url"] == "https://reuters.com/article"
+
+    def test_detail_thumbnail_string_no_meta(self) -> None:
+        doc = _make_news_doc()
+        doc.to_dict.return_value["thumbnail"] = "https://img.test/simple.jpg"
+        db = _create_mock_db(docs=[doc])
+        service = NewsService(db_client=db)
+        result = service.get_news_by_route(
+            macrotheme="macro", year=2026, month=3, day=11, slug="titulo-teste"
+        )
+        assert result["thumbnail"] == "https://img.test/simple.jpg"
+        assert "thumbnail_meta" not in result
+
     def test_detail_includes_liked_false_without_user(self) -> None:
         docs = [_make_news_doc()]
         db = _create_mock_db(docs=docs)
