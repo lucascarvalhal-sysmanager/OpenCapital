@@ -2,7 +2,7 @@ import pytest
 import json
 import os
 from unittest.mock import patch, MagicMock
-from agents.financial_news_curator.workflow import run_workflow
+from agents.klarifeed_curator.workflow import run_workflow
 
 @patch('agents.financial_news_curator.workflow.klarifeed_workflow')
 @patch('agents.financial_news_curator.workflow.firestore.client')
