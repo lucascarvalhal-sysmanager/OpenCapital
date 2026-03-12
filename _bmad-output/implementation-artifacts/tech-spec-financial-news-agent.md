@@ -1,20 +1,20 @@
 ---
-title: 'Financial News Agent & Extractor Workflow'
+title: 'Financial News Ecosystem: Extractor, Curator & Analyst'
 slug: 'financial-news-agent'
 created: '2026-03-10'
-updated: '2026-03-11'
+updated: '2026-03-12'
 status: 'done'
-stepsCompleted: [1, 2, 3, 4, 5, 6]
+stepsCompleted: [1, 2, 3, 4, 5, 6, 7]
 tech_stack: ['Python', 'google-adk', 'Firebase/Firestore', 'Google Cloud Run Jobs', 'Google Cloud Scheduler', 'Trafilatura']
-files_to_modify: ['jobs/financial_news_extractor/job.py', 'agents/financial_news_curator/workflow.py', 'agents/financial_news_curator/agents.py', 'agents/financial_news_curator/callbacks.py', 'agents/financial_news_curator/prompts/classifier_prompts.py', 'agents/financial_news_curator/prompts/redator_prompts.py']
-code_patterns: ['ADK SequentialAgent Pattern', 'ADK Callbacks (Handoff State)', 'Cloud Run Job execution', 'Firestore Batch Repository Pattern']
+files_to_modify: ['jobs/financial_news_extractor/job.py', 'agents/financial_news_curator/workflow.py', 'agents/financial_news_curator/agents.py', 'agents/financial_news_curator/callbacks.py', 'agents/financial_news_curator/prompts/classifier_prompts.py', 'agents/financial_news_curator/prompts/redator_prompts.py', 'agents/klarifeed_analyst/agent.py', 'agents/klarifeed_analyst/tools.py', 'agents/klarifeed_analyst/prompts/klarifeed_analyst.py']
+code_patterns: ['ADK SequentialAgent Pattern', 'ADK Callbacks (Handoff State)', 'Cloud Run Job execution', 'Firestore Batch Repository Pattern', 'ADK Tool Use Pattern', 'ADK Session State Pattern']
 test_patterns: ['pytest for sequential agents', 'unit tests for data extraction']
 ---
 
-# Tech-Spec: Financial News Agent & Extractor Workflow
+# Tech-Spec: Financial News Ecosystem — Extractor, Curator & Analyst
 
 **Created:** 2026-03-10
-**Updated:** 2026-03-11 (Structured article contract, new fields, collection rename)
+**Updated:** 2026-03-12 (KlariFeed Analyst Agent — Etapa 3 do News Workflow)
 
 ## Overview
 
@@ -24,10 +24,11 @@ Usuários precisam sair do app para buscar informações e notícias financeiras
 
 ### Solution
 
-Uma arquitetura de agentes autônoma baseada no diagrama `News Workflow`, totalmente isolada do backend principal. A solução foi separada em duas etapas independentes:
+Uma arquitetura de agentes autônoma baseada no diagrama `News Workflow`, totalmente isolada do backend principal. A solução é composta por três etapas:
 
 1. **Financial News Extractor (Job):** Busca todos os Feeds RSS, extrai o conteúdo integral via `trafilatura` (lidando com proteções de site), captura a foto de capa (`og:image`) e os metadados do jornal (`source_name`, `source_logo`) e salva as notícias no Firestore como `raw` na coleção `news_raw`.
 2. **KlariFeed News Creator Agent Workflow (Agent):** Uma orquestração sequencial nativa do `google-adk`. Um **Classifier Agent** lê as notícias `raw`, categoriza por assunto (declarando `macrotheme`) e exporta o resultado estruturado em disco (`news_classifier.md`). Um **Redator Agent** redige artigos com citações inline para cada assunto. O workflow parseia o Markdown em estrutura de parágrafos com referências resolvidas e persiste via transação atômica (`db.batch()`) na coleção `news`.
+3. **KlariFeed Analyst Agent (Agent):** Agente conversacional que recebe um artigo curado no state da sessão e permite que o usuário converse sobre ele — similar à interface do Perplexity. Usa a tool `read_article` para navegar pelas fontes referenciadas sob demanda, mantendo a janela de contexto enxuta via lazy loading.
 
 ### Scope
 
@@ -39,9 +40,32 @@ Uma arquitetura de agentes autônoma baseada no diagrama `News Workflow`, totalm
 - `agents/financial_news_curator/prompts/`: Prompts especializados para classifier (com `Macrotema`) e redator (com instrução de citações inline por parágrafo).
 - Persistência atômica no Firestore — coleções `news_raw` (input) e `news` (output).
 
+- `agents/klarifeed_analyst/agent.py`: Definição do `root_agent` com `BuiltInPlanner` e tool `read_article`.
+- `agents/klarifeed_analyst/tools.py`: Tool `read_article(url)` — trafilatura + fallback requests, truncagem em 4.000 chars.
+- `agents/klarifeed_analyst/prompts/klarifeed_analyst.py`: Instrução com perfil do usuário, regras de uso da tool e padrão de citação de fontes.
+
 **Out of Scope:**
 - Alterações profundas no backend da aplicação (FastAPI).
-- Interface de chat em tempo real para notícias (o consumo será feito pelos clientes lendo os documentos de `news` com status `published`).
+- Persistência do histórico de conversas (responsabilidade do backend/ADK session service).
+
+---
+
+## Visão Geral do Ecossistema
+
+```
+[RSS Feeds]
+     │
+     ▼
+[financial_news_extractor]  ──→  Firestore: news_raw
+     │                                  │
+     │ (Cloud Scheduler)                │ (processed=False)
+                                        ▼
+                           [financial_news_curator]  ──→  Firestore: news
+                                                                 │
+                                                    (backend injeta no state)
+                                                                 ▼
+                                                    [klarifeed_analyst]  ◄──► usuário
+```
 
 ---
 
@@ -50,7 +74,7 @@ Uma arquitetura de agentes autônoma baseada no diagrama `News Workflow`, totalm
 | Coleção | Responsável | Papel |
 |---|---|---|
 | `news_raw` | `financial_news_extractor` | Notícias brutas extraídas dos RSS feeds |
-| `news` | `financial_news_curator` | Artigos curados prontos para consumo |
+| `news` | `financial_news_curator` | Artigos curados prontos para consumo e conversação |
 
 ---
 
@@ -126,25 +150,30 @@ Uma arquitetura de agentes autônoma baseada no diagrama `News Workflow`, totalm
 
 ### Codebase Patterns
 
-- **Agentes Sequenciais:** Uso nativo do `google-adk` integrando `gemini-2.5-flash` (classificação) e `gemini-2.5-pro` (redação profunda).
-- **Handoff State:** Uso de Callbacks para transitar os dados em formato puramente Markdown via arquivo de disco, prevenindo alucinações geradas por JSON em contexto contínuo longo.
-- **raw_news_index:** Índice em memória `{url → reference_object}` construído no workflow para resolver citações inline do redator em referências estruturadas sem chamadas adicionais ao banco.
-- **Transações Atômicas:** Uso de `db.batch()` do Firestore para garantir que as notícias sejam marcadas como `processed = True` apenas se o artigo curado correspondente for gerado e salvo com sucesso.
+- **Agentes Sequenciais (Curator):** Uso nativo do `google-adk` integrando `gemini-2.5-flash` (classificação) e `gemini-2.5-pro` (redação profunda).
+- **Handoff State (Curator):** Uso de Callbacks para transitar os dados em formato puramente Markdown via arquivo de disco, prevenindo alucinações geradas por JSON em contexto contínuo longo.
+- **raw_news_index (Curator):** Índice em memória `{url → reference_object}` construído no workflow para resolver citações inline do redator em referências estruturadas sem chamadas adicionais ao banco.
+- **Transações Atômicas (Curator):** Uso de `db.batch()` do Firestore para garantir que as notícias sejam marcadas como `processed = True` apenas se o artigo curado correspondente for gerado e salvo com sucesso.
+- **Lazy Loading via Tool (Analyst):** O artigo curado é injetado no state da sessão. Fontes referenciadas só são buscadas quando o modelo decide chamar `read_article(url)`, mantendo o contexto enxuto ao longo de toda a conversa.
+- **ADK Session State (Analyst):** Perfil do usuário e artigo em contexto são injetados no state pelo backend antes do primeiro turno, permitindo personalização sem re-envio a cada mensagem.
 
 ### Technical Decisions
 
-| Decisão | Justificativa |
-|---|---|
-| Coleções planas `news_raw` e `news` | Eliminam hierarquia de subcoleções, simplificando queries do backend e do frontend |
-| Parse de Markdown → estrutura `paragraphs` | Frontend e backend consomem um contrato JSON limpo sem precisar renderizar Markdown |
-| Citações inline obrigatórias por parágrafo | Permite vincular cada afirmação à(s) fonte(s) que a embasam, habilitando rastreabilidade no nível de parágrafo |
-| `raw_news_index` para resolução de referências | Lookup O(1) por URL sem queries adicionais ao Firestore durante o parse |
-| `macrotheme` declarado pelo classifier | Categorização controlada (6 valores) feita pelo agente mais próximo do conteúdo, sem heurística manual |
-| `thumbnail` como objeto `{url, source_name, source_news_url}` | Frontend pode exibir a foto de capa com atribuição correta à fonte de origem |
-| `og:image` extraído via regex no HTML já baixado | Sem dependência adicional — aproveita o HTML que já está em memória para extração de texto |
-| `source_name`/`source_logo` do canal RSS | Metadados estáveis do feed, sem necessidade de mapeamento manual por URL |
-| `slug` gerado no workflow | Permite URLs amigáveis no frontend sem lógica adicional no backend |
-| `year`/`month`/`day` como campos indexáveis | Facilita queries de listagem por data sem necessidade de range queries em timestamp |
+| Decisão | Componente | Justificativa |
+|---|---|---|
+| Coleções planas `news_raw` e `news` | Extractor/Curator | Eliminam hierarquia de subcoleções, simplificando queries do backend e do frontend |
+| Parse de Markdown → estrutura `paragraphs` | Curator | Frontend e backend consomem um contrato JSON limpo sem precisar renderizar Markdown |
+| Citações inline obrigatórias por parágrafo | Curator | Permite vincular cada afirmação à(s) fonte(s) que a embasam |
+| `raw_news_index` para resolução de referências | Curator | Lookup O(1) por URL sem queries adicionais ao Firestore durante o parse |
+| `macrotheme` declarado pelo classifier | Curator | Categorização controlada (6 valores) feita pelo agente mais próximo do conteúdo |
+| `thumbnail` como objeto `{url, source_name, source_news_url}` | Curator | Frontend exibe a foto de capa com atribuição correta à fonte de origem |
+| `og:image` via regex no HTML já baixado | Extractor | Sem dependência adicional — aproveita o HTML já em memória |
+| `source_name`/`source_logo` do canal RSS | Extractor | Metadados estáveis do feed, sem mapeamento manual por URL |
+| `slug`, `year`, `month`, `day` | Curator | URLs amigáveis e queries de listagem por data sem range queries em timestamp |
+| Lazy loading via `read_article` tool | Analyst | Fontes só entram no contexto quando o modelo decide buscá-las — janela de contexto enxuta em conversas longas |
+| Truncagem em 4.000 chars por `read_article` | Analyst | Suficiente para responder com precisão; evita que um único artigo domine o contexto |
+| `gemini-2.5-flash` + `BuiltInPlanner` | Analyst | Flash para latência conversacional; planner para raciocínio explícito antes de decidir usar a tool |
+| State da sessão para perfil + artigo | Analyst | Injetado uma vez pelo backend — não re-enviado a cada turno, reduzindo tokens por mensagem |
 
 ---
 
@@ -168,6 +197,10 @@ Uma arquitetura de agentes autônoma baseada no diagrama `News Workflow`, totalm
   - Renomear coleções para `news_raw` e `news`.
   - Extrator: adicionar `thumbnail` (og:image), `source_name`, `source_logo`.
   - Curator: substituir `content`/`references` por `paragraphs`/`title_references` com referências resolvidas. Adicionar `macrotheme`, `slug`, `year`, `month`, `day`, `thumbnail` (objeto com source).
+- [x] Task 7: KlariFeed Analyst Agent
+  - Criar `agents/klarifeed_analyst/tools.py` com `read_article(url)` usando trafilatura + fallback requests, truncagem em 4.000 chars.
+  - Atualizar `agents/klarifeed_analyst/prompts/klarifeed_analyst.py` com instruções de uso da tool e padrão de citação de fontes.
+  - Atualizar `agents/klarifeed_analyst/agent.py` registrando a tool e mantendo `BuiltInPlanner`.
 
 ### Acceptance Criteria
 
@@ -177,3 +210,4 @@ Uma arquitetura de agentes autônoma baseada no diagrama `News Workflow`, totalm
 - [x] AC 4: A atualização do estado da notícia no banco deve ocorrer atrelada à inserção dos artigos curados em um único `commit` atômico.
 - [x] AC 5: Caso ocorram falhas de requisição à API do Google, o agente deve re-tentar nativamente com backoff configurado.
 - [x] AC 6: Cada artigo curado deve seguir o contrato estruturado com `paragraphs`, `title_references`, `thumbnail`, `macrotheme`, `slug`, `year`, `month` e `day`.
+- [x] AC 7: O Analyst deve receber o artigo curado via state da sessão e ser capaz de navegar pelas fontes referenciadas via tool, mantendo a janela de contexto enxuta por lazy loading.
