@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import {
   Activity,
+  AlertTriangle,
   BarChart3,
   BookOpen,
   Bot,
@@ -28,6 +29,15 @@ type MetricValue = {
   series: { date: string; value: number }[];
 };
 
+type AlertItem = {
+  metric_key: string;
+  severity: "warning" | "critical";
+  current_value: number;
+  threshold_value: number;
+  operator: string;
+  message: string;
+};
+
 type MetricsData = {
   mrr: MetricValue;
   churn: MetricValue;
@@ -36,6 +46,7 @@ type MetricsData = {
   mau: MetricValue;
   engagement: MetricValue;
   period: string;
+  alerts: AlertItem[];
 };
 
 /* ---------- Formatters ---------- */
@@ -102,6 +113,15 @@ const MODULES = [
     accent: "from-cyan-500/20 to-cyan-600/5",
     iconBg: "bg-cyan-500/10 text-cyan-400",
     tag: "Analytics",
+  },
+  {
+    href: "/admin/alerts",
+    label: "Alertas Criticos",
+    description: "Monitore metricas fora dos limites e configure thresholds de alerta",
+    icon: AlertTriangle,
+    accent: "from-red-500/20 to-red-600/5",
+    iconBg: "bg-red-500/10 text-red-400",
+    tag: "Alertas",
   },
 ] as const;
 
@@ -190,13 +210,24 @@ export default function AdminPage() {
                 Metricas · 30 dias
               </h2>
             </div>
-            <Link
-              href="/admin/metrics"
-              className="group flex items-center gap-1 text-caption text-primary/70 transition-colors hover:text-primary"
-            >
-              Ver detalhes
-              <ChevronRight className="size-3 transition-transform group-hover:translate-x-0.5" />
-            </Link>
+            <div className="flex items-center gap-3">
+              {(metrics?.alerts?.length ?? 0) > 0 && (
+                <Link
+                  href="/admin/alerts"
+                  className="flex items-center gap-1 rounded-full bg-red-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-red-400 transition-colors hover:bg-red-500/20"
+                >
+                  <AlertTriangle className="size-3" />
+                  {metrics!.alerts.length} alerta{metrics!.alerts.length > 1 ? "s" : ""}
+                </Link>
+              )}
+              <Link
+                href="/admin/metrics"
+                className="group flex items-center gap-1 text-caption text-primary/70 transition-colors hover:text-primary"
+              >
+                Ver detalhes
+                <ChevronRight className="size-3 transition-transform group-hover:translate-x-0.5" />
+              </Link>
+            </div>
           </div>
 
           <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">

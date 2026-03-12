@@ -1,6 +1,6 @@
 # Story 7.1: Dashboard de Metricas de Negocio
 
-Status: ready-for-dev
+Status: done
 
 ## Story
 
@@ -16,38 +16,38 @@ so that eu acompanhe a saude da plataforma e tome decisoes baseadas em dados.
 
 ## Tasks / Subtasks
 
-- [ ] Task 1: Backend - Criar admin_metrics_service.py (AC: #1, #2)
-  - [ ] 1.1 Criar service com metodos para calcular metricas a partir do Firestore
-  - [ ] 1.2 Metrica MRR: contar usuarios com subscription status=active, multiplicar por valor da assinatura (R$299)
-  - [ ] 1.3 Metrica Churn: usuarios que cancelaram no periodo / total ativos no inicio do periodo
-  - [ ] 1.4 Metrica Assinantes Ativos: count de users com subscription status=active
-  - [ ] 1.5 Metrica DAU: usuarios unicos com xp_events no dia (proxy de atividade)
-  - [ ] 1.6 Metrica MAU: usuarios unicos com xp_events nos ultimos 30 dias
-  - [ ] 1.7 Metrica Engajamento: DAU/MAU ratio
-  - [ ] 1.8 Suportar filtro por periodo (7d, 30d, 90d, ytd) com comparativo periodo anterior
-  - [ ] 1.9 Retornar series temporais para graficos (dados agrupados por dia/semana conforme periodo)
+- [x] Task 1: Backend - Criar admin_metrics_service.py (AC: #1, #2)
+  - [x] 1.1 Criar service com metodos para calcular metricas a partir do Firestore
+  - [x] 1.2 Metrica MRR: contar usuarios com subscription status=active, multiplicar por valor da assinatura (R$299)
+  - [x] 1.3 Metrica Churn: usuarios que cancelaram no periodo / total ativos no inicio do periodo
+  - [x] 1.4 Metrica Assinantes Ativos: count de users com subscription status=active
+  - [x] 1.5 Metrica DAU: usuarios unicos com xp_events no dia (proxy de atividade)
+  - [x] 1.6 Metrica MAU: usuarios unicos com xp_events nos ultimos 30 dias
+  - [x] 1.7 Metrica Engajamento: DAU/MAU ratio
+  - [x] 1.8 Suportar filtro por periodo (7d, 30d, 90d, ytd) com comparativo periodo anterior
+  - [x] 1.9 Retornar series temporais para graficos (dados agrupados por dia/semana conforme periodo)
 
-- [ ] Task 2: Backend - Criar admin_metrics_router.py (AC: #1, #2)
-  - [ ] 2.1 Endpoint GET /api/v1/admin/metrics com query param period (7d, 30d, 90d, ytd)
-  - [ ] 2.2 Proteger com require_role("admin")
-  - [ ] 2.3 Criar schemas Pydantic para response (MetricsResponse, MetricValue, TimeSeriesPoint)
-  - [ ] 2.4 Registrar router em main.py
+- [x] Task 2: Backend - Criar admin_metrics_router.py (AC: #1, #2)
+  - [x] 2.1 Endpoint GET /api/v1/admin/metrics com query param period (7d, 30d, 90d, ytd)
+  - [x] 2.2 Proteger com require_role("admin")
+  - [x] 2.3 Criar schemas Pydantic para response (MetricsResponse, MetricValue, TimeSeriesPoint)
+  - [x] 2.4 Registrar router em main.py
 
-- [ ] Task 3: Frontend - Criar pagina /admin/metrics (AC: #1, #2)
-  - [ ] 3.1 Criar page.tsx em frontend/src/app/(admin)/admin/metrics/
-  - [ ] 3.2 Cards de metricas no topo: MRR, Churn, Assinantes, DAU/MAU, Engajamento
-  - [ ] 3.3 Cada card mostra valor atual + variacao vs periodo anterior (seta verde/vermelha + %)
-  - [ ] 3.4 Seletor de periodo (7d, 30d, 90d, ytd)
-  - [ ] 3.5 Graficos de evolucao temporal (usar recharts - ja existe como dependencia do shadcn/ui charts)
-  - [ ] 3.6 Skeleton loading durante carregamento
-  - [ ] 3.7 Estado vazio se nao ha dados suficientes
+- [x] Task 3: Frontend - Criar pagina /admin/metrics (AC: #1, #2)
+  - [x] 3.1 Criar page.tsx em frontend/src/app/(admin)/admin/metrics/
+  - [x] 3.2 Cards de metricas no topo: MRR, Churn, Assinantes, DAU/MAU, Engajamento
+  - [x] 3.3 Cada card mostra valor atual + variacao vs periodo anterior (seta verde/vermelha + %)
+  - [x] 3.4 Seletor de periodo (7d, 30d, 90d, ytd)
+  - [x] 3.5 Graficos de evolucao temporal (usar recharts - ja existe como dependencia do shadcn/ui charts)
+  - [x] 3.6 Skeleton loading durante carregamento
+  - [x] 3.7 Estado vazio se nao ha dados suficientes
 
-- [ ] Task 4: Atualizar pagina admin principal (AC: #1)
-  - [ ] 4.1 Adicionar card "Metricas" em /admin/page.tsx com link para /admin/metrics
+- [x] Task 4: Atualizar pagina admin principal (AC: #1)
+  - [x] 4.1 Adicionar card "Metricas" em /admin/page.tsx com link para /admin/metrics
 
-- [ ] Task 5: Testes (AC: #1, #2)
-  - [ ] 5.1 Testes unitarios do admin_metrics_service (mock Firestore)
-  - [ ] 5.2 Testes do router (autorizacao admin, response format)
+- [x] Task 5: Testes (AC: #1, #2)
+  - [x] 5.1 Testes unitarios do admin_metrics_service (mock Firestore)
+  - [x] 5.2 Testes do router (autorizacao admin, response format)
 
 ## Dev Notes
 
@@ -115,8 +115,28 @@ As metricas sao derivadas das colecoes existentes:
 
 ### Agent Model Used
 
+Claude Opus 4.6
+
 ### Debug Log References
 
 ### Completion Notes List
 
+- Story 7.1 was already fully implemented in a previous session
+- Backend: AdminMetricsService with get_metrics() — calculates MRR, churn, active subscribers, DAU, MAU, engagement from Firestore
+- Backend: AdminMetricsRouter with GET /api/v1/admin/metrics?period= protected by require_role("admin")
+- Backend: Pydantic schemas in admin_metrics.py
+- Frontend: /admin/metrics page with AdminPageShell, 6 metric cards (MRR, Churn, Assinantes, DAU, MAU, Engajamento), period selector (7d/30d/90d/ytd), recharts line charts, skeleton loading
+- Frontend: "Metricas" card added to admin landing page
+- 8 service tests + 6 router tests = 14 tests, all passing
+- All tasks verified complete, all ACs satisfied
+
 ### File List
+
+- backend/app/services/admin_metrics_service.py (existing)
+- backend/app/api/v1/admin_metrics_router.py (existing)
+- backend/app/schemas/admin_metrics.py (existing)
+- backend/app/main.py (existing - admin_metrics_router registered)
+- backend/tests/services/test_admin_metrics_service.py (existing)
+- backend/tests/api/test_admin_metrics_router.py (existing)
+- frontend/src/app/(admin)/admin/metrics/page.tsx (existing)
+- frontend/src/app/(admin)/admin/page.tsx (existing - metrics card added)

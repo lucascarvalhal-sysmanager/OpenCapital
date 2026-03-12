@@ -16,8 +16,10 @@ classification:
   billing: Hotmart (external) - webhooks for purchase/cancellation/expiration
   database: Firebase (Firestore)
   auth: Firebase Auth
-lastEdited: '2026-03-05'
+lastEdited: '2026-03-11'
 editHistory:
+  - date: '2026-03-11'
+    changes: 'Adição do Klarifeed: feed de notícias financeiras por IA. FR55-FR61, MVP capability 16, atualização de jornadas Lucas/Carla, Integration Requirements (coleção news), NFRs de performance. Correlação carteira-notícia via macrotheme/theme. Referência UX: Perplexity Discover'
   - date: '2026-03-05'
     changes: 'Educação redefinida: Panda Video (API) para vídeos gravados + Zoom para aulas ao vivo. Atualização de FR25-FR31, Integration Requirements, MVP Capabilities, journeys e Web App Architecture'
   - date: '2026-03-03'
@@ -33,7 +35,7 @@ editHistory:
 
 O ai-finance-app é uma plataforma web B2C de inteligência artificial para o mercado financeiro brasileiro que transforma traders em investidores. O produto resolve uma falha estrutural do mercado: plataformas de trading oferecem ferramentas sem orientação, cursos ensinam teoria sem suporte na execução, e bots automatizam entradas sem otimizar saídas. O resultado é um ciclo de perda e desistência que afeta massivamente quem entra na bolsa.
 
-A plataforma consome agentes de IA especializados expostos por APIs dedicadas em Cloud Run e operados por um time externo. No MVP, a plataforma entrega a infraestrutura completa de consumo: registry de agentes com metadata de runtime, interface de interação para modos conversacional e action, logs de auditoria e feedback — pronta para operar conforme os agentes forem disponibilizados. Educação integrada via vídeos gravados (Panda Video), aulas ao vivo (Zoom) e biblioteca de materiais (PDFs, planilhas). Gamificação com XP, ranks, streaks, missões e leaderboard impulsiona engajamento. Mercados suportados: B3 (ações), índice e cripto.
+A plataforma consome agentes de IA especializados expostos por APIs dedicadas em Cloud Run e operados por um time externo. No MVP, a plataforma entrega a infraestrutura completa de consumo: registry de agentes com metadata de runtime, interface de interação para modos conversacional e action, logs de auditoria e feedback — pronta para operar conforme os agentes forem disponibilizados. Educação integrada via vídeos gravados (Panda Video), aulas ao vivo (Zoom) e biblioteca de materiais (PDFs, planilhas). Klarifeed — feed de notícias financeiras geradas por IA a partir de fontes oficiais, curadas e condensadas para consumo na plataforma, com correlação à carteira do usuário. Gamificação com XP, ranks, streaks, missões e leaderboard impulsiona engajamento. Mercados suportados: B3 (ações), índice e cripto.
 
 Modelo B2C com assinatura de R$ 299/mês via Hotmart. Metas: 10.000 usuários no 2º trimestre, R$ 5M MRR, churn 3-5%, performance da carteira recomendada 1.5x CDI.
 
@@ -131,6 +133,7 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 13. **Auditoria** — infraestrutura de logs imutáveis pronta para recomendações dos agentes
 14. **LGPD** — consentimento, retenção, exclusão, portabilidade
 15. **Termos de uso** — disclaimer de risco, aceite obrigatório
+16. **Klarifeed** — feed de notícias financeiras geradas por IA a partir de fontes oficiais, curadas e regeradas para a plataforma. Dashboard exibe 1 notícia de capa + 3 chamadas correlacionadas à carteira do usuário. Área dedicada com editorial completo do dia e paginação. Referências das fontes sempre visíveis. Like para validação de qualidade. Dados na coleção `news` do Firestore. Rota: `/news/:macrotheme/:year/:month/:day/:slugname`. Referência UX: Perplexity Discover. Fase futura: exposição pública e interação via agente de IA
 
 ### Growth (Phase 2)
 
@@ -157,13 +160,13 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 
 **Cena de Abertura:** Lucas, 28 anos, CLT, vê um anúncio no Instagram sobre multiplicar dinheiro com IA. Nunca operou na bolsa. Paga R$ 299 no Hotmart.
 
-**Ação Crescente:** Recebe email com credenciais. Acessa a plataforma, faz o assessment — classificado como iniciante. Dashboard limpo com comparativo vs CDI, ecossistema de IAs (registry com agentes cadastrados), e sua jornada (rank Trader, 0 XP). Acessa aulas ao vivo via Zoom e vídeos gravados na biblioteca Panda Video. Explora materiais de apoio (PDFs, planilhas). Completa missões do dia e ganha XP.
+**Ação Crescente:** Recebe email com credenciais. Acessa a plataforma, faz o assessment — classificado como iniciante. Dashboard limpo com comparativo vs CDI, ecossistema de IAs (registry com agentes cadastrados), e sua jornada (rank Trader, 0 XP). No dashboard, a seção Klarifeed exibe uma notícia de capa e 3 chamadas correlacionadas aos ativos da sua carteira — Lucas descobre que a IA não só opera, mas também o mantém informado sobre o que impacta seus investimentos. Acessa aulas ao vivo via Zoom e vídeos gravados na biblioteca Panda Video. Explora materiais de apoio (PDFs, planilhas). Completa missões do dia e ganha XP.
 
-**Clímax:** Dia 15. Dashboard mostra resultados das operações registradas pelo operador: carteira +2.3% enquanto CDI está em +0.8%. "Isso é real."
+**Clímax:** Dia 15. Dashboard mostra resultados das operações registradas pelo operador: carteira +2.3% enquanto CDI está em +0.8%. Uma notícia no Klarifeed explica o cenário macro por trás do resultado. "Isso é real — e eu entendo o porquê."
 
-**Resolução:** Após 30 dias, 1.5x CDI. Começa a aportar mais capital. De operador estressado, virou investidor tranquilo. Quando agentes de IA estiverem operacionais (Phase 2), a experiência será ainda mais autônoma.
+**Resolução:** Após 30 dias, 1.5x CDI. Começa a aportar mais capital. De operador estressado, virou investidor tranquilo e informado. Quando agentes de IA estiverem operacionais (Phase 2), a experiência será ainda mais autônoma.
 
-**Requisitos revelados:** Integração Hotmart → provisionamento automático, assessment de nível, dashboard vs CDI, educação (aulas ao vivo, gravações, biblioteca), gamificação (XP, missões, rank), registry de agentes.
+**Requisitos revelados:** Integração Hotmart → provisionamento automático, assessment de nível, dashboard vs CDI, Klarifeed (notícias correlacionadas à carteira), educação (aulas ao vivo, gravações, biblioteca), gamificação (XP, missões, rank), registry de agentes.
 
 ---
 
@@ -171,13 +174,13 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 
 **Cena de Abertura:** Carla, 35 anos, já perdeu R$ 15.000 em cursos e operações. Usa TradingView, conhece candlestick, mas o emocional sabota. A um passo de desistir.
 
-**Ação Crescente:** Paga no Hotmart, assessment — intermediária. Acessa a plataforma, explora o ecossistema de agentes e os materiais educacionais. Acompanha o dashboard com os resultados do operador. Engaja com gamificação e aulas ao vivo.
+**Ação Crescente:** Paga no Hotmart, assessment — intermediária. Acessa a plataforma, explora o ecossistema de agentes e os materiais educacionais. Acompanha o dashboard com os resultados do operador. Navega até o Klarifeed e encontra um editorial sobre demissões em uma fintech — algo que impacta diretamente um ativo que ela acompanhava. Dá like na notícia. Engaja com gamificação e aulas ao vivo.
 
-**Clímax:** Com a educação integrada e o acompanhamento via dashboard, Carla começa a entender seus erros. Quando os agentes estiverem operacionais (Phase 2), o modo guiado e a gestão de risco adaptativa potencializarão sua recuperação.
+**Clímax:** Com a educação integrada, o Klarifeed trazendo contexto macro sobre seus ativos e o acompanhamento via dashboard, Carla começa a entender seus erros e o mercado de forma mais ampla. Quando os agentes estiverem operacionais (Phase 2), o modo guiado e a gestão de risco adaptativa potencializarão sua recuperação.
 
-**Resolução:** A plataforma oferece educação e visibilidade desde o dia 1. Com os agentes (Phase 2), a experiência completa — modo guiado, identificação de padrões de erro, ajuste de risco — transformará sua operação.
+**Resolução:** A plataforma oferece educação, informação contextualizada e visibilidade desde o dia 1. Com os agentes (Phase 2), a experiência completa — modo guiado, identificação de padrões de erro, ajuste de risco — transformará sua operação.
 
-**Requisitos revelados:** Dashboard de performance, educação integrada, gamificação. Phase 2: modo guiado com recomendações e probabilidade, gestão de risco adaptativa, identificação de padrões de erro.
+**Requisitos revelados:** Dashboard de performance, Klarifeed (notícias contextualizadas, like), educação integrada, gamificação. Phase 2: modo guiado com recomendações e probabilidade, gestão de risco adaptativa, identificação de padrões de erro.
 
 ---
 
@@ -227,8 +230,8 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 
 | Jornada | Capabilities Reveladas |
 |---------|----------------------|
-| Lucas (Iniciante) | Integração Hotmart, assessment, dashboard vs CDI, educação (aulas ao vivo, biblioteca), gamificação (XP, missões, rank), registry de agentes |
-| Carla (Frustrada) | Dashboard de performance, educação integrada, gamificação. Phase 2: modo guiado, gestão de risco adaptativa, padrões de erro |
+| Lucas (Iniciante) | Integração Hotmart, assessment, dashboard vs CDI, Klarifeed (notícias correlacionadas à carteira), educação (aulas ao vivo, biblioteca), gamificação (XP, missões, rank), registry de agentes |
+| Carla (Frustrada) | Dashboard de performance, Klarifeed (notícias contextualizadas, like), educação integrada, gamificação. Phase 2: modo guiado, gestão de risco adaptativa, padrões de erro |
 | Ricardo (Operador) | Painel de input, validação, processamento batch, integração dashboards |
 | Admin (Sócios) | Painel admin, CRUD registry agentes IA, CRUD aulas/biblioteca, CRUD conteúdo, dashboard métricas, alertas |
 | Rafael (Edge Case) | Chat suporte embeddado, histórico do usuário, transparência de atualização |
@@ -263,6 +266,7 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 | Panda Video | API para vídeos gravados — listagem, organização por categorias, embed do player |
 | Zoom | Aulas ao vivo — link/embed de sala, sem streaming próprio |
 | Biblioteca de materiais | Upload/download de PDFs e planilhas — storage próprio |
+| Klarifeed (coleção `news`) | Notícias financeiras geradas por IA já armazenadas no Firestore. Campos: title, slug, macrotheme, theme, paragraphs (com referências por parágrafo), thumbnail, status, published_at, year, month, day. Leitura pela plataforma |
 | Chat de suporte | Widget de terceiro embeddado |
 
 ## Functional Requirements
@@ -340,6 +344,16 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 - FR45: Alertas quando métricas atingem limites críticos
 - FR46: Visualização e gestão de usuários
 
+### Klarifeed — Notícias Financeiras por IA
+
+- FR55: Klarifeed exibe artigos financeiros gerados por IA a partir de fontes oficiais, curados e condensados, com referências (fonte, logo, link original) sempre visíveis em todos os contextos
+- FR56: Página de artigo individual acessível via `/news/:macrotheme/:year/:month/:day/:slugname` com título, parágrafos, referências por parágrafo, thumbnail e fontes originais
+- FR57: Dashboard exibe seção Klarifeed com 1 notícia de capa (destaque) + 3 chamadas em colunas, correlacionadas com os ativos da carteira do usuário via macrotheme/theme
+- FR58: Página dedicada Klarifeed exibe todas as notícias do dia em formato editorial, com paginação para navegação do histórico
+- FR59: Trader pode dar like em notícias como validação de qualidade do conteúdo gerado
+- FR60: Lógica de correlação carteira-notícia cruza macrotheme/theme das notícias com os setores/ativos da carteira do usuário para priorizar exibição no dashboard
+- FR61: Klarifeed disponível apenas para usuários autenticados (fase 1). Exposição pública e interação via agente de IA planejadas para fases futuras
+
 ### Suporte & Acesso
 
 - FR47: Chat de suporte embeddado
@@ -364,6 +378,8 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 | API responses (CRUD, auth) | < 1s |
 | Lighthouse score | > 70 |
 | Páginas de agentes | Latência variável — indicador de progresso obrigatório |
+| Klarifeed — listagem | < 2s para carregamento inicial, paginação com cursor para volume alto |
+| Klarifeed — artigo individual | < 1.5s para renderização completa |
 
 ### Security
 
