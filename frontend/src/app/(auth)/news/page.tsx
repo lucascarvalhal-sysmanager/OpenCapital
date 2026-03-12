@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { Spectral } from "next/font/google";
 import Image from "next/image";
 import Link from "next/link";
@@ -131,6 +132,22 @@ export default function NewsPage() {
     toggleLike,
     reload,
   } = useFeed();
+
+  const sentinelRef = useRef<HTMLDivElement>(null);
+
+  // Re-attach observer whenever items change (sentinel moves down in DOM)
+  useEffect(() => {
+    const el = sentinelRef.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) loadMore();
+      },
+      { rootMargin: "200px" },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [items.length, loadMore]);
 
   // Layout distribution: hero(1) + highlights(3) + grid(rest)
   const heroItem = items[0] ?? null;
@@ -351,7 +368,7 @@ export default function NewsPage() {
             </div>
           )}
 
-          {/* ─── ÚLTIMAS ─── */}
+          {/* ─── ÚLTIMAS — editorial rhythm ─── */}
           {gridItems.length > 0 && (
             <div className="space-y-4">
               {/* Section label */}
@@ -365,44 +382,102 @@ export default function NewsPage() {
                 <div className="h-px flex-1 bg-gradient-to-r from-border/15 to-transparent" />
               </div>
 
-              {/* Grid with image on the side */}
+              {/* Repeating editorial blocks: 1 wide → 2 medium → 3 wire */}
               <div
-                className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 animate-capital-reveal"
+                className="space-y-4 animate-capital-reveal"
                 style={{ animationDelay: "300ms" }}
               >
-                {gridItems.map((item) => (
-                  <NewsCard
-                    key={item.id}
-                    item={item}
-                    onToggleLike={toggleLike}
-                    variant="compact"
-                    serifClass={spectral.className}
-                  />
-                ))}
+                {(() => {
+                  const rows: React.ReactNode[] = [];
+                  let idx = 0;
+                  let block = 0;
+
+                  while (idx < gridItems.length) {
+                    // ── Row A: full-width horizontal card ──
+                    rows.push(
+                      <NewsCard
+                        key={gridItems[idx].id}
+                        item={gridItems[idx]}
+                        onToggleLike={toggleLike}
+                        variant="horizontal"
+                        serifClass={spectral.className}
+                      />,
+                    );
+                    idx++;
+                    if (idx >= gridItems.length) break;
+
+                    // ── Row B: 2 vertical cards ──
+                    const vertSlice = gridItems.slice(idx, idx + 2);
+                    rows.push(
+                      <div
+                        key={`vert-${block}`}
+                        className="grid grid-cols-1 gap-4 sm:grid-cols-2"
+                      >
+                        {vertSlice.map((item) => (
+                          <NewsCard
+                            key={item.id}
+                            item={item}
+                            onToggleLike={toggleLike}
+                            variant="vertical"
+                            serifClass={spectral.className}
+                          />
+                        ))}
+                      </div>,
+                    );
+                    idx += vertSlice.length;
+                    if (idx >= gridItems.length) break;
+
+                    // ── Row C: up to 3 wire cards ──
+                    const wireSlice = gridItems.slice(idx, idx + 3);
+                    rows.push(
+                      <div
+                        key={`wire-${block}`}
+                        className="grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-border/8 bg-border/5 sm:grid-cols-3"
+                      >
+                        {wireSlice.map((item) => (
+                          <NewsCard
+                            key={item.id}
+                            item={item}
+                            onToggleLike={toggleLike}
+                            variant="wire"
+                            serifClass={spectral.className}
+                            className="bg-background"
+                          />
+                        ))}
+                      </div>,
+                    );
+                    idx += wireSlice.length;
+
+                    // Thin divider between repeating blocks
+                    if (idx < gridItems.length) {
+                      rows.push(
+                        <div
+                          key={`div-${block}`}
+                          className="mx-auto h-px w-16 bg-gradient-to-r from-transparent via-border/15 to-transparent"
+                        />,
+                      );
+                    }
+
+                    block++;
+                  }
+
+                  return rows;
+                })()}
               </div>
             </div>
           )}
 
-          {/* ═══ LOAD MORE ═══ */}
-          {cursorNext && (
-            <div className="flex justify-center pt-4 animate-fade-in">
-              <Button
-                variant="outline"
-                onClick={loadMore}
-                disabled={isLoadingMore}
-                className="min-w-[200px] rounded-full border-border/12 font-mono text-[11px] uppercase tracking-[0.15em] text-muted-foreground/35 transition-all duration-300 hover:border-primary/20 hover:text-foreground/70"
-              >
-                {isLoadingMore ? (
-                  <>
-                    <Loader2 className="mr-2 size-3.5 animate-spin" />
-                    Carregando...
-                  </>
-                ) : (
-                  "Carregar mais"
-                )}
-              </Button>
-            </div>
-          )}
+          {/* ═══ INFINITE SCROLL SENTINEL ═══ */}
+          <div ref={sentinelRef} className="flex justify-center pt-4">
+            {isLoadingMore && (
+              <div className="flex items-center gap-2 animate-fade-in">
+                <Loader2 className="size-4 animate-spin text-muted-foreground/30" />
+                <span className="font-mono text-[11px] uppercase tracking-[0.15em] text-muted-foreground/30">
+                  Carregando...
+                </span>
+              </div>
+            )}
+          </div>
         </div>
       )}
     </main>

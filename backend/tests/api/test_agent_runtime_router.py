@@ -49,6 +49,7 @@ class _DummyAgentService:
         session_id: str | None = None,
         request_id: str | None = None,
         caller_uid: str | None = None,
+        extra_metadata: dict | None = None,
     ):
         from app.core.exceptions import AppException
 

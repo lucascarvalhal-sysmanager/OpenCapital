@@ -1,27 +1,37 @@
 "use client";
 
 import {
+  AlertTriangle,
   Award,
   BarChart3,
   BookOpen,
   Calendar,
   Clock,
   Crosshair,
+  Download,
   LineChart,
+  Loader2,
+  Lock,
   Mail,
   RefreshCw,
   Shield,
+  ShieldOff,
   Sparkles,
   Target,
+  Trash2,
   TrendingUp,
   User,
 } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useProfile } from "@/hooks/use-profile";
+import { apiRequest } from "@/lib/api-client";
 import { useAuthStore } from "@/stores/auth-store";
 import {
   formatAssessmentDate,
@@ -72,12 +82,198 @@ function ProfileSkeleton() {
   );
 }
 
+/* ─── Privacy Section (LGPD) ─── */
+
+function PrivacySection({
+  profile,
+  onUpdate,
+}: {
+  profile: ReturnType<typeof import("@/lib/profile").normalizeProfile> | null;
+  onUpdate: () => void;
+}) {
+  const router = useRouter();
+  const [exporting, setExporting] = useState(false);
+  const [revoking, setRevoking] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const consentDate = profile?.lgpdConsentAt
+    ? new Date(profile.lgpdConsentAt).toLocaleDateString("pt-BR", {
+        day: "2-digit",
+        month: "long",
+        year: "numeric",
+      })
+    : null;
+
+  async function handleExport() {
+    setExporting(true);
+    setActionError(null);
+    try {
+      const data = await apiRequest<Record<string, unknown>>("/api/v1/users/me/data-export");
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `meus-dados-opencapital-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      setActionError("Falha ao exportar dados. Tente novamente.");
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  async function handleRevokeConsent() {
+    setRevoking(true);
+    setActionError(null);
+    try {
+      await apiRequest("/api/v1/users/me/revoke-consent", { method: "POST" });
+      onUpdate();
+    } catch {
+      setActionError("Falha ao revogar consentimento. Tente novamente.");
+    } finally {
+      setRevoking(false);
+    }
+  }
+
+  async function handleDeleteData() {
+    setDeleting(true);
+    setActionError(null);
+    try {
+      await apiRequest("/api/v1/users/me/data-deletion", { method: "POST" });
+      document.cookie = "auth_token=; Path=/; Max-Age=0; SameSite=Lax";
+      document.cookie = "user_role=; Path=/; Max-Age=0; SameSite=Lax";
+      router.replace("/login");
+    } catch {
+      setActionError("Falha ao solicitar exclusão. Tente novamente.");
+      setDeleting(false);
+    }
+  }
+
+  return (
+    <Card className="animate-capital-reveal border-border/40" style={{ animationDelay: "300ms" }}>
+      <CardHeader>
+        <div className="flex items-center gap-2">
+          <div className="flex size-7 items-center justify-center rounded-lg bg-primary/10">
+            <Lock className="size-3.5 text-primary" />
+          </div>
+          <CardTitle className="text-data">Privacidade e Dados</CardTitle>
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {/* Consent status */}
+        <div className="flex items-center gap-3 border-b border-border/30 pb-3">
+          <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/8">
+            <Shield className="size-3.5 text-primary/70" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-[11px] uppercase tracking-wider text-muted-foreground/60">
+              Consentimento LGPD
+            </p>
+            <p className="text-data font-medium text-foreground">
+              {profile?.lgpdConsent ? `Aceito em ${consentDate ?? "—"}` : "Nao concedido"}
+            </p>
+            {profile?.lgpdConsentVersion && (
+              <p className="text-[11px] text-muted-foreground/40">
+                Versão: {profile.lgpdConsentVersion}
+              </p>
+            )}
+          </div>
+        </div>
+
+        {actionError && (
+          <p className="rounded-lg border border-loss/20 bg-loss/5 px-3 py-2 text-[12px] text-loss/90">
+            {actionError}
+          </p>
+        )}
+
+        {/* Action buttons */}
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+          {/* Export */}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleExport}
+            disabled={exporting}
+            className="gap-1.5"
+          >
+            {exporting ? <Loader2 className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}
+            Exportar meus dados
+          </Button>
+
+          {/* Revoke consent */}
+          {profile?.lgpdConsent && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleRevokeConsent}
+              disabled={revoking}
+              className="gap-1.5 text-caution hover:text-caution"
+            >
+              {revoking ? <Loader2 className="size-3.5 animate-spin" /> : <ShieldOff className="size-3.5" />}
+              Revogar consentimento
+            </Button>
+          )}
+
+          {/* Delete data */}
+          {!confirmDelete ? (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setConfirmDelete(true)}
+              className="gap-1.5 text-loss hover:text-loss"
+            >
+              <Trash2 className="size-3.5" />
+              Solicitar exclusão dos meus dados
+            </Button>
+          ) : (
+            <div className="w-full rounded-lg border border-loss/30 bg-loss/5 p-4">
+              <div className="mb-3 flex items-start gap-2">
+                <AlertTriangle className="mt-0.5 size-4 shrink-0 text-loss" />
+                <div className="text-[13px] text-foreground/80">
+                  <p className="font-semibold">Tem certeza?</p>
+                  <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[12px] text-muted-foreground">
+                    <li>Sua conta será desativada imediatamente</li>
+                    <li>Seus dados serão excluídos após 30 dias</li>
+                    <li>Esta ação é irreversível após o prazo</li>
+                  </ul>
+                </div>
+              </div>
+              <div className="flex gap-2">
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  onClick={handleDeleteData}
+                  disabled={deleting}
+                  className="gap-1.5"
+                >
+                  {deleting ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}
+                  Confirmar exclusão
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setConfirmDelete(false)}
+                >
+                  Cancelar
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
 /* ─── Page ─── */
 
 export default function ProfilePage() {
   const email = useAuthStore((s) => s.email);
   const role = useAuthStore((s) => s.role);
-  const { data: profile, isLoading, error } = useProfile();
+  const { data: profile, isLoading, error, reload } = useProfile();
 
   if (isLoading) {
     return (
@@ -288,6 +484,9 @@ export default function ProfilePage() {
             </Link>
           </div>
         )}
+
+        {/* ═══ PRIVACIDADE & DADOS (LGPD) ═══ */}
+        <PrivacySection profile={profile} onUpdate={reload} />
 
         {/* ═══ FOOTER ═══ */}
         <footer className="flex items-center justify-center py-4">

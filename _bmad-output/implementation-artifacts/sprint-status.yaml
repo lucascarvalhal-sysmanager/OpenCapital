@@ -115,11 +115,12 @@ development_status:
   9-4-frontend-pagina-dedicada-klarifeed: review
   9-5-frontend-pagina-de-artigo-individual: review
   9-6-frontend-secao-klarifeed-no-dashboard: review
+  9-7-agente-conversacional-na-pagina-do-artigo: review
   epic-9-retrospective: optional
 
   # Epic 8: Suporte, LGPD & Compliance
-  epic-8: backlog
-  8-1-chat-de-suporte-embeddado: backlog
-  8-2-acesso-ao-historico-do-trader-suporte: backlog
-  8-3-lgpd-consentimento-exclusao-e-portabilidade: backlog
+  epic-8: in-progress
+  8-1-chat-de-suporte-embeddado: blocked
+  8-2-acesso-ao-historico-do-trader-suporte: blocked
+  8-3-lgpd-consentimento-exclusao-e-portabilidade: review
   epic-8-retrospective: optional

@@ -1,7 +1,3 @@
-import { Activity } from "lucide-react";
-
-import { Badge } from "../ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui/card";
 import { Skeleton } from "../ui/skeleton";
 import { formatDateTime } from "../../lib/dashboard";
 import { cn } from "../../lib/utils";
@@ -16,15 +12,12 @@ type DataUpdateStatusProps = {
 
 function DataUpdateStatusSkeleton() {
   return (
-    <Card>
-      <CardHeader>
-        <Skeleton className="h-6 w-48" />
-        <Skeleton className="h-4 w-72" />
-      </CardHeader>
-      <CardContent>
-        <Skeleton className="h-6 w-56" />
-      </CardContent>
-    </Card>
+    <div className="rounded-xl border border-border/40 bg-card p-4">
+      <div className="space-y-2">
+        <Skeleton className="h-3 w-36" />
+        <Skeleton className="h-3 w-48" />
+      </div>
+    </div>
   );
 }
 
@@ -33,61 +26,55 @@ export function DataUpdateStatus({
   staleData,
   staleThresholdHours,
   isLoading = false,
-  error = null
+  error = null,
 }: DataUpdateStatusProps) {
-  if (isLoading) {
-    return <DataUpdateStatusSkeleton />;
-  }
+  if (isLoading) return <DataUpdateStatusSkeleton />;
 
   if (error) {
     return (
-      <Card>
-        <CardHeader>
-          <div className="flex items-center gap-2">
-            <Activity className="size-4 text-primary" />
-            <CardTitle>Status de Atualizacao</CardTitle>
-          </div>
-          <CardDescription>Falha ao carregar o status.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <p className="text-data text-muted-foreground">{error}</p>
-        </CardContent>
-      </Card>
+      <div className="rounded-xl border border-border/40 bg-card p-4">
+        <div className="mb-1 flex items-center gap-2">
+          <span className="inline-block size-[6px] rounded-full bg-caution/50" />
+          <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground/50">
+            Status de Atualizacao
+          </span>
+        </div>
+        <p className="text-[12px] text-muted-foreground/60">{error}</p>
+      </div>
     );
   }
 
   return (
-    <Card>
-      <CardHeader>
+    <div className="rounded-xl border border-border/40 bg-card p-4 transition-colors hover:bg-card/80">
+      <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <span
             className={cn(
-              "inline-block size-2 rounded-full",
-              staleData ? "bg-caution" : "bg-profit animate-pulse-green"
+              "inline-block size-[6px] rounded-full",
+              staleData ? "bg-caution" : "bg-profit animate-pulse-green",
             )}
           />
-          <CardTitle>Status de Atualizacao</CardTitle>
+          <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground/50">
+            Status de Atualizacao
+          </span>
         </div>
-        <CardDescription>Acompanhe quando os dados operacionais foram atualizados.</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-2">
-        {lastDataUpdateAt ? (
-          <p className="text-data text-muted-foreground">
-            Ultima atualizacao: <span className="font-mono">{formatDateTime(lastDataUpdateAt)}</span>
-          </p>
-        ) : (
-          <p className="text-data text-muted-foreground">Sem atualizacao registrada</p>
-        )}
-
-        <Badge
-          variant="outline"
-          className={cn(staleData ? "border-caution text-caution" : "border-profit text-profit")}
+        <span
+          className={cn(
+            "rounded-md px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider",
+            staleData
+              ? "bg-caution/8 text-caution/60"
+              : "bg-profit/8 text-profit/60",
+          )}
         >
-          {staleData
-            ? `Dados sem atualizacao ha mais de ${staleThresholdHours}h`
-            : "Dados atualizados"}
-        </Badge>
-      </CardContent>
-    </Card>
+          {staleData ? `+${staleThresholdHours}h sem atualizar` : "Atualizado"}
+        </span>
+      </div>
+
+      {lastDataUpdateAt && (
+        <p className="mt-2 font-mono text-[11px] text-muted-foreground/50">
+          {formatDateTime(lastDataUpdateAt)}
+        </p>
+      )}
+    </div>
   );
 }

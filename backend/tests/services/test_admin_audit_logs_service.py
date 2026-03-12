@@ -59,6 +59,8 @@ class _FakeDB:
             return _FakeCollection(self._users)
         if name == "agent_configs":
             return _FakeCollection(self._agents)
+        if name == "agent_registry":
+            return _FakeCollection({})
         raise AssertionError(f"unexpected collection {name}")
 
 

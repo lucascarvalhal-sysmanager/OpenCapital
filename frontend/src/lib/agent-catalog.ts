@@ -22,6 +22,7 @@ export type AgentVisualConfig = {
   supportsImage: boolean;
   imageOnly: boolean;
   inputPlaceholder: string;
+  redirectTo?: string;
 };
 
 export type AgentCatalogEntry = AgentFromAPI & AgentVisualConfig;
@@ -30,6 +31,7 @@ type SlugConfig = {
   supportsImage: boolean;
   imageOnly: boolean;
   inputPlaceholder: string;
+  redirectTo?: string;
 };
 
 const SLUG_CONFIG: Record<string, SlugConfig> = {
@@ -42,6 +44,12 @@ const SLUG_CONFIG: Record<string, SlugConfig> = {
     supportsImage: true,
     imageOnly: true,
     inputPlaceholder: "Envie o print do grafico para receber a recomendacao...",
+  },
+  "klarifeed-assistant": {
+    supportsImage: false,
+    imageOnly: false,
+    inputPlaceholder: "",
+    redirectTo: "/news",
   },
 };
 

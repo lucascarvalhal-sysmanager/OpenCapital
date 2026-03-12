@@ -13,33 +13,31 @@ export function StreakTracker({ streak }: StreakTrackerProps) {
   const isHot = streak.streak >= 7;
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-1.5">
       <div
         className={cn(
-          "flex size-8 items-center justify-center rounded-lg",
-          isHot ? "bg-orange-500/15" : "bg-muted",
+          "flex size-6 items-center justify-center rounded-md",
+          isHot ? "bg-orange-500/10" : "bg-border/8",
         )}
       >
         <Flame
           className={cn(
-            "size-4",
-            isHot ? "text-orange-500" : "text-muted-foreground",
+            "size-3",
+            isHot ? "text-orange-500/70" : "text-muted-foreground/50",
           )}
         />
       </div>
-      <div>
-        <span
-          className={cn(
-            "text-lg font-bold tabular-nums leading-none",
-            isHot ? "text-orange-500" : "text-foreground",
-          )}
-        >
-          {streak.streak}
-        </span>
-        <span className="ml-1 text-xs text-muted-foreground">
-          {streak.streak === 1 ? "dia" : "dias"}
-        </span>
-      </div>
+      <span
+        className={cn(
+          "font-mono text-[13px] font-bold tabular-nums leading-none",
+          isHot ? "text-orange-500/70" : "text-foreground/50",
+        )}
+      >
+        {streak.streak}
+      </span>
+      <span className="text-[9px] text-muted-foreground/40">
+        {streak.streak === 1 ? "dia" : "dias"}
+      </span>
     </div>
   );
 }

@@ -115,6 +115,40 @@ class UserService:
             "consent_source": consent_source,
         }
 
+    def revoke_lgpd_consent(self, *, uid: str, request_id: str) -> dict:
+        doc_ref = self._user_doc(uid)
+        now_iso = self._now_iso()
+
+        doc_ref.set(
+            {
+                "lgpd_consent": False,
+                "lgpd_consent_revoked_at": now_iso,
+                "updated_at": now_iso,
+                "updated_by_request_id": request_id,
+            },
+            merge=True,
+        )
+
+        self.db.collection("audit_logs").document().set(
+            {
+                "event_type": "user_lgpd_consent_revoked",
+                "user_id": uid,
+                "request_id": request_id,
+                "created_at": now_iso,
+            }
+        )
+
+        logger.info(
+            "lgpd_consent_revoked",
+            user_id=uid,
+            request_id=request_id,
+        )
+
+        return {
+            "lgpd_consent": False,
+            "lgpd_consent_revoked_at": now_iso,
+        }
+
     def get_profile(self, uid: str) -> dict:
         snapshot = self._user_doc(uid).get()
         data = snapshot.to_dict() if getattr(snapshot, "exists", False) else {}
@@ -130,6 +164,10 @@ class UserService:
             "assessment_completed_at": data.get("assessment_completed_at"),
             "education_profile_level": data.get("education_profile_level"),
             "mission_profile_level": data.get("mission_profile_level"),
+            "lgpd_consent": data.get("lgpd_consent"),
+            "lgpd_consent_at": data.get("lgpd_consent_at"),
+            "lgpd_consent_version": data.get("lgpd_consent_version"),
+            "lgpd_consent_revoked_at": data.get("lgpd_consent_revoked_at"),
         }
 
     @staticmethod

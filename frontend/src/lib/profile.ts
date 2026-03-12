@@ -14,6 +14,10 @@ export type UserProfile = {
   assessmentCompletedAt: string | null;
   educationProfileLevel: string | null;
   missionProfileLevel: string | null;
+  lgpdConsent: boolean | null;
+  lgpdConsentAt: string | null;
+  lgpdConsentVersion: string | null;
+  lgpdConsentRevokedAt: string | null;
 };
 
 /** Raw payload from backend (snake_case) */
@@ -29,6 +33,10 @@ export type UserProfileRaw = {
   assessment_completed_at?: string | null;
   education_profile_level?: string | null;
   mission_profile_level?: string | null;
+  lgpd_consent?: boolean | null;
+  lgpd_consent_at?: string | null;
+  lgpd_consent_version?: string | null;
+  lgpd_consent_revoked_at?: string | null;
 };
 
 export function normalizeProfile(raw: UserProfileRaw): UserProfile {
@@ -44,6 +52,10 @@ export function normalizeProfile(raw: UserProfileRaw): UserProfile {
     assessmentCompletedAt: raw.assessment_completed_at ?? null,
     educationProfileLevel: raw.education_profile_level ?? null,
     missionProfileLevel: raw.mission_profile_level ?? null,
+    lgpdConsent: raw.lgpd_consent ?? null,
+    lgpdConsentAt: raw.lgpd_consent_at ?? null,
+    lgpdConsentVersion: raw.lgpd_consent_version ?? null,
+    lgpdConsentRevokedAt: raw.lgpd_consent_revoked_at ?? null,
   };
 }
 

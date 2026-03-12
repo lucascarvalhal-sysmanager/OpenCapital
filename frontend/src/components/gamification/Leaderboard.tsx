@@ -11,9 +11,9 @@ type LeaderboardProps = {
 
 const PODIUM_ICONS = [Crown, Trophy, Medal] as const;
 const PODIUM_COLORS = [
-  "text-amber-400",
-  "text-muted-foreground",
-  "text-orange-600",
+  "text-amber-400/70",
+  "text-muted-foreground/40",
+  "text-orange-600/50",
 ];
 
 export function Leaderboard({ leaderboard }: LeaderboardProps) {
@@ -21,7 +21,7 @@ export function Leaderboard({ leaderboard }: LeaderboardProps) {
 
   if (rankings.length === 0) {
     return (
-      <p className="text-xs text-muted-foreground">
+      <p className="text-[11px] text-muted-foreground/50">
         Nenhum ranking disponivel ainda.
       </p>
     );
@@ -30,38 +30,40 @@ export function Leaderboard({ leaderboard }: LeaderboardProps) {
   const top5 = rankings.slice(0, 5);
 
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-1">
       {top5.map((entry) => {
-        const Icon = entry.position <= 3 ? PODIUM_ICONS[entry.position - 1] : null;
-        const podiumColor = entry.position <= 3 ? PODIUM_COLORS[entry.position - 1] : "";
+        const Icon =
+          entry.position <= 3 ? PODIUM_ICONS[entry.position - 1] : null;
+        const podiumColor =
+          entry.position <= 3 ? PODIUM_COLORS[entry.position - 1] : "";
 
         return (
           <div
             key={entry.userId}
             className={cn(
-              "flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm",
-              entry.position <= 3 ? "bg-muted/50" : "",
+              "flex items-center gap-2.5 rounded-lg px-2.5 py-1.5",
+              entry.position <= 3 && "bg-border/5",
             )}
           >
             {/* Position */}
             <span className="w-5 shrink-0 text-center">
               {Icon ? (
-                <Icon className={cn("mx-auto size-3.5", podiumColor)} />
+                <Icon className={cn("mx-auto size-3", podiumColor)} />
               ) : (
-                <span className="text-xs font-medium text-muted-foreground">
+                <span className="font-mono text-[10px] text-muted-foreground/40">
                   {entry.position}
                 </span>
               )}
             </span>
 
             {/* Name */}
-            <span className="min-w-0 flex-1 truncate text-sm">
+            <span className="min-w-0 flex-1 truncate text-[12px] text-foreground/50">
               {entry.displayName}
             </span>
 
             {/* XP */}
-            <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-              {entry.xp.toLocaleString("pt-BR")} XP
+            <span className="shrink-0 font-mono text-[10px] text-muted-foreground/40">
+              {entry.xp.toLocaleString("pt-BR")}
             </span>
           </div>
         );
@@ -69,22 +71,22 @@ export function Leaderboard({ leaderboard }: LeaderboardProps) {
 
       {/* My position if not in top 5 */}
       {myPosition && myPosition.position > 5 && (
-        <div key="my-position" className="space-y-1.5">
-          <div className="flex items-center gap-2 px-2.5 py-0.5">
-            <span className="text-xs text-muted-foreground/50">···</span>
+        <>
+          <div className="px-2.5 py-0.5">
+            <span className="text-[10px] text-muted-foreground/30">···</span>
           </div>
-          <div className="flex items-center gap-2 rounded-lg border border-primary/20 bg-primary/5 px-2.5 py-1.5 text-sm">
-            <span className="w-5 shrink-0 text-center text-xs font-semibold text-primary">
+          <div className="flex items-center gap-2.5 rounded-lg border border-primary/10 bg-primary/5 px-2.5 py-1.5">
+            <span className="w-5 shrink-0 text-center font-mono text-[10px] font-bold text-primary/50">
               {myPosition.position}
             </span>
-            <span className="min-w-0 flex-1 truncate text-sm font-medium">
+            <span className="min-w-0 flex-1 truncate text-[12px] font-medium text-foreground/60">
               Voce
             </span>
-            <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-              {myPosition.xp.toLocaleString("pt-BR")} XP
+            <span className="shrink-0 font-mono text-[10px] text-muted-foreground/50">
+              {myPosition.xp.toLocaleString("pt-BR")}
             </span>
           </div>
-        </div>
+        </>
       )}
     </div>
   );

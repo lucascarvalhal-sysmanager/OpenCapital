@@ -30,6 +30,7 @@ async def invoke_agent(
         session_id=payload.session_id,
         request_id=request_id,
         caller_uid=user.uid,
+        extra_metadata=payload.metadata,
     )
     return success_response(data, request_id=request_id)
 
