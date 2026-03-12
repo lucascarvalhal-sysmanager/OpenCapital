@@ -40,27 +40,28 @@ function isSubheading(p: ArticleParagraph): boolean {
   return p.text.length < 60 && p.references.length === 0;
 }
 
-function ReferenceCard({ ref }: { ref: ArticleReference }) {
+function ReferenceCard({ source }: { source: ArticleReference }) {
   return (
     <a
-      href={ref.source_news_url}
+      href={source.source_news_url}
       target="_blank"
       rel="noopener noreferrer"
       className="group/ref flex items-center gap-2.5 rounded-lg border border-border/15 bg-muted/15 px-3 py-2.5 text-[12px] transition-colors hover:border-primary/15 hover:bg-muted/30"
     >
-      {ref.source_logo && (
+      {source.source_logo && (
+        /* eslint-disable-next-line @next/next/no-img-element */
         <img
-          src={ref.source_logo}
+          src={source.source_logo}
           alt=""
           className="size-4 shrink-0 rounded-sm object-contain"
         />
       )}
       <span className="shrink-0 font-medium text-muted-foreground/60">
-        {ref.source_name}
+        {source.source_name}
       </span>
       <span className="text-muted-foreground/25">—</span>
       <span className="line-clamp-1 text-foreground/60 group-hover/ref:text-foreground/80">
-        {ref.source_news_title}
+        {source.source_news_title}
       </span>
       <ExternalLink className="ml-auto size-3 shrink-0 text-muted-foreground/25" />
     </a>
@@ -300,8 +301,8 @@ export default function ArticlePage() {
               {/* Paragraph references */}
               {paragraph.references.length > 0 && (
                 <div className="mt-3 space-y-1.5">
-                  {paragraph.references.map((ref, j) => (
-                    <ReferenceCard key={j} ref={ref} />
+                  {paragraph.references.map((src, j) => (
+                    <ReferenceCard key={j} source={src} />
                   ))}
                 </div>
               )}
