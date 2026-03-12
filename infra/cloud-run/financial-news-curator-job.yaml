@@ -1,0 +1,27 @@
+apiVersion: run.googleapis.com/v1
+kind: Job
+metadata:
+  name: financial-news-curator
+spec:
+  template:
+    spec:
+      taskCount: 1
+      timeoutSeconds: 3600  # 60 min (LLM calls podem ser lentas)
+      serviceAccountName: news-pipeline-sa@PROJECT_ID.iam.gserviceaccount.com
+      template:
+        spec:
+          containers:
+            - image: us-central1-docker.pkg.dev/PROJECT_ID/agents/financial-news-curator:latest
+              env:
+                - name: GOOGLE_CLOUD_PROJECT
+                  value: PROJECT_ID
+                - name: GOOGLE_GENAI_USE_VERTEXAI
+                  value: "True"
+                - name: GOOGLE_CLOUD_LOCATION
+                  value: us-central1
+                - name: FIREBASE_SERVICE_ACCOUNT_PATH
+                  value: ""  # Usa ADC via Service Account do job
+              resources:
+                limits:
+                  cpu: "2"
+                  memory: 2Gi

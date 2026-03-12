@@ -80,10 +80,14 @@ def fetch_and_store_news():
                         continue
 
                 if db:
-                    docs = db.collection("news_raw").where("link", "==", link).limit(1).get()
-                    if len(docs) > 0:
-                        continue # Already extracted
-                
+                    try:
+                        docs = db.collection("news_raw").where("link", "==", link).limit(1).get()
+                        if len(docs) > 0:
+                            continue # Already extracted
+                    except Exception as e:
+                        logger.error(f"Firestore idempotency check failed for {link}: {e}")
+                        continue
+
                 try:
                     downloaded = trafilatura.fetch_url(link)
                     if not downloaded:
@@ -108,8 +112,11 @@ def fetch_and_store_news():
                             'createdAt': now
                         }
                         if db:
-                            db.collection("news_raw").add(payload)
-                            logger.info(f"Saved raw news: {link}")
+                            try:
+                                db.collection("news_raw").add(payload)
+                                logger.info(f"Saved raw news: {link}")
+                            except Exception as e:
+                                logger.error(f"Firestore write failed for {link}: {e}")
                         else:
                             logger.info(f"Dry run extracted: {link}")
                 except Exception as e:

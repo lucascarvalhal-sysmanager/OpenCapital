@@ -10,8 +10,8 @@ from dotenv import load_dotenv
 from google.adk.runners import InMemoryRunner
 from google.genai import types
 
-from agents import classifier_agent, redator_agent
-from callbacks import CLASSIFIER_FILE
+from .agent import classifier_agent, redator_agent
+from .callbacks import CLASSIFIER_FILE
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -288,7 +288,7 @@ async def run_workflow():
     batch = db.batch()
 
     for doc in docs:
-        batch.update(doc.reference, {"processed": True})
+        batch.set(doc.reference, {"processed": True}, merge=True)
 
     for i, article in enumerate(articles):
         article["type"] = "curated_article"

@@ -1,1 +1,1 @@
-from . import agent
+# Package for klarifeed_curator agent

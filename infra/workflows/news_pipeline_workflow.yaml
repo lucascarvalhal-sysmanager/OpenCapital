@@ -1,0 +1,89 @@
+main:
+  params: [args]
+  steps:
+    - init:
+        assign:
+          - project: ${sys.get_env("GOOGLE_CLOUD_PROJECT_ID")}
+          - region: "us-central1"
+          - extractor_job: "financial-news-extractor"
+          - curator_job: "klarifeed-curator"
+          - poll_interval_seconds: 30
+          - base_url: ${"https://run.googleapis.com/v2/projects/" + project + "/locations/" + region}
+
+    # ── Etapa 1: Extrator de Notícias ──────────────────────────────────────────
+    - run_extractor:
+        call: http.post
+        args:
+          url: ${base_url + "/jobs/" + extractor_job + ":run"}
+          auth:
+            type: OAuth2
+          body: {}
+        result: extractor_op_resp
+
+    - wait_for_extractor:
+        call: wait_for_job_operation
+        args:
+          operation_name: ${extractor_op_resp.body.name}
+          poll_interval: ${poll_interval_seconds}
+        result: extractor_execution
+
+    - check_extractor:
+        switch:
+          - condition: ${"failedCount" in extractor_execution and int(extractor_execution.failedCount) > 0}
+            raise: '${"Extractor falhou - tasks com erro: " + string(extractor_execution.failedCount)}'
+
+    # ── Etapa 2: Curador de Notícias ───────────────────────────────────────────
+    - run_curator:
+        call: http.post
+        args:
+          url: ${base_url + "/jobs/" + curator_job + ":run"}
+          auth:
+            type: OAuth2
+          body: {}
+        result: curator_op_resp
+
+    - wait_for_curator:
+        call: wait_for_job_operation
+        args:
+          operation_name: ${curator_op_resp.body.name}
+          poll_interval: ${poll_interval_seconds}
+        result: curator_execution
+
+    - check_curator:
+        switch:
+          - condition: ${"failedCount" in curator_execution and int(curator_execution.failedCount) > 0}
+            raise: '${"Curator falhou - tasks com erro: " + string(curator_execution.failedCount)}'
+
+    - done:
+        return: "Pipeline concluido com sucesso"
+
+
+# ── Subworkflow: polling da LRO até done=true, retorna o Execution ────────────
+wait_for_job_operation:
+  params: [operation_name, poll_interval]
+  steps:
+    - get_op:
+        call: http.get
+        args:
+          url: ${"https://run.googleapis.com/v2/" + operation_name}
+          auth:
+            type: OAuth2
+        result: op
+
+    - check_done:
+        switch:
+          - condition: ${default(map.get(op.body, "done"), false) == true}
+            next: handle_result
+
+    - sleep:
+        call: sys.sleep
+        args:
+          seconds: ${poll_interval}
+        next: get_op
+
+    - handle_result:
+        switch:
+          - condition: ${"error" in op.body}
+            raise: '${op.body.error.message}'
+    - return_result:
+        return: ${op.body.response}

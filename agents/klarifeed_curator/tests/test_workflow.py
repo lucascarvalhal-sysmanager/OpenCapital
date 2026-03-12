@@ -4,9 +4,9 @@ import os
 from unittest.mock import patch, MagicMock
 from agents.klarifeed_curator.workflow import run_workflow
 
-@patch('agents.financial_news_curator.workflow.klarifeed_workflow')
-@patch('agents.financial_news_curator.workflow.firestore.client')
-@patch('agents.financial_news_curator.workflow.initialize_firebase')
+@patch('agents.klarifeed_curator.workflow.klarifeed_workflow')
+@patch('agents.klarifeed_curator.workflow.firestore.client')
+@patch('agents.klarifeed_curator.workflow.initialize_firebase')
 def test_workflow_execution_with_sequential_agent(mock_init, mock_firestore, mock_workflow):
     mock_db = MagicMock()
     mock_firestore.return_value = mock_db

@@ -1,0 +1,28 @@
+apiVersion: run.googleapis.com/v1
+kind: Job
+metadata:
+  name: financial-news-extractor
+spec:
+  template:
+    spec:
+      taskCount: 1
+      timeoutSeconds: 1800  # 30 min
+      serviceAccountName: news-pipeline-sa@PROJECT_ID.iam.gserviceaccount.com
+      template:
+        spec:
+          containers:
+            - image: us-central1-docker.pkg.dev/PROJECT_ID/jobs/financial-news-extractor:latest
+              env:
+                - name: GOOGLE_CLOUD_PROJECT
+                  value: PROJECT_ID
+                - name: RSS_FEEDS
+                  valueFrom:
+                    secretKeyRef:
+                      name: rss-feeds
+                      key: latest
+                - name: FIREBASE_SERVICE_ACCOUNT_PATH
+                  value: ""  # Usa ADC via Service Account do job
+              resources:
+                limits:
+                  cpu: "1"
+                  memory: 1Gi

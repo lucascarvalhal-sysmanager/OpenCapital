@@ -21,11 +21,12 @@ COPY requirements.txt /app/requirements.txt
 RUN pip install --upgrade pip && \
     pip install --no-cache-dir -r /app/requirements.txt
 
-# Copia o código fonte do agente para a pasta /app/agents/financial_news_curator
+# Copia o código fonte do agente para a pasta /app/agents/klarifeed_curator
 # Isso respeita a regra do ADK de buscar agentes dentro de uma pasta base (ex: /app/agents)
-COPY . /app/agents/financial_news_curator
+COPY . /app/agents/klarifeed_curator
+RUN touch /app/agents/__init__.py
 
 # O Cloud Run Jobs espera que o processo termine após a execução
 # Executamos o workflow.py como o entrypoint do Job
 # Nota: Usamos o caminho absoluto dentro da estrutura de pacotes para garantir que o Python resolva os imports.
-ENTRYPOINT ["python", "-m", "agents.financial_news_curator.workflow"]
+ENTRYPOINT ["python", "-m", "agents.klarifeed_curator.workflow"]
