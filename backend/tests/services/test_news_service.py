@@ -27,6 +27,7 @@ def _make_news_doc(
     month: int = 3,
     day: int = 11,
     include_paragraphs: bool = True,
+    like_count: int = 0,
 ) -> MagicMock:
     data = {
         "title": title,
@@ -41,18 +42,29 @@ def _make_news_doc(
         "day": day,
         "type": "news",
         "created_at": _make_timestamp("2026-03-11T09:00:00+00:00"),
+        "like_count": like_count,
     }
     if include_paragraphs:
         data["paragraphs"] = [
             {
                 "text": "Paragrafo 1",
                 "references": [
-                    {"source_name": "Reuters", "source_logo": None, "link": "https://reuters.com", "title": "Src"},
+                    {
+                        "source_name": "Reuters",
+                        "source_logo": None,
+                        "link": "https://reuters.com",
+                        "title": "Src",
+                    },
                 ],
             },
         ]
         data["title_references"] = [
-            {"source_name": "Bloomberg", "source_logo": None, "link": "https://bloomberg.com", "title": "Ref"},
+            {
+                "source_name": "Bloomberg",
+                "source_logo": None,
+                "link": "https://bloomberg.com",
+                "title": "Ref",
+            },
         ]
 
     doc = MagicMock()
@@ -75,6 +87,54 @@ def _create_mock_db(docs: list[MagicMock] | None = None) -> MagicMock:
     news_col.order_by.return_value = query_mock
 
     db.collection = lambda name: news_col if name == "news" else MagicMock()
+    return db
+
+
+def _create_like_mock_db(
+    *,
+    news_doc: MagicMock | None = None,
+    like_exists: bool = False,
+    stream_docs: list[MagicMock] | None = None,
+) -> MagicMock:
+    """Create a mock DB that supports subcollection access for likes."""
+    db = MagicMock()
+
+    # News document ref mock
+    news_doc_ref = MagicMock()
+    if news_doc is not None:
+        news_get = MagicMock()
+        news_get.exists = True
+        news_get.to_dict.return_value = news_doc.to_dict()
+        news_doc_ref.get.return_value = news_get
+    else:
+        news_get = MagicMock()
+        news_get.exists = False
+        news_doc_ref.get.return_value = news_get
+
+    # Like subcollection ref mock
+    like_doc_ref = MagicMock()
+    like_get = MagicMock()
+    like_get.exists = like_exists
+    like_doc_ref.get.return_value = like_get
+
+    likes_col = MagicMock()
+    likes_col.document.return_value = like_doc_ref
+
+    news_doc_ref.collection.return_value = likes_col
+
+    # Query mock for list/detail operations
+    query_mock = MagicMock()
+    query_mock.where.return_value = query_mock
+    query_mock.order_by.return_value = query_mock
+    query_mock.limit.return_value = query_mock
+    query_mock.stream.return_value = iter(stream_docs or [])
+
+    news_col = MagicMock()
+    news_col.where.return_value = query_mock
+    news_col.order_by.return_value = query_mock
+    news_col.document.return_value = news_doc_ref
+
+    db.collection.return_value = news_col
     return db
 
 
@@ -150,6 +210,32 @@ class TestListNews:
         assert isinstance(published_at, str)
         assert "2026" in published_at
 
+    def test_list_includes_like_count(self) -> None:
+        docs = [_make_news_doc(like_count=5)]
+        db = _create_mock_db(docs=docs)
+        service = NewsService(db_client=db)
+        result = service.list_news()
+
+        assert result["items"][0]["like_count"] == 5
+
+    def test_list_includes_liked_false_without_user(self) -> None:
+        docs = [_make_news_doc()]
+        db = _create_mock_db(docs=docs)
+        service = NewsService(db_client=db)
+        result = service.list_news()
+
+        assert result["items"][0]["liked"] is False
+
+    def test_list_includes_liked_status_for_user(self) -> None:
+        doc = _make_news_doc()
+        db = _create_like_mock_db(
+            news_doc=doc, like_exists=True, stream_docs=[doc],
+        )
+        service = NewsService(db_client=db)
+        result = service.list_news(user_id="user-1")
+
+        assert result["items"][0]["liked"] is True
+
 
 class TestGetNewsByRoute:
     def test_returns_article_by_route(self) -> None:
@@ -192,3 +278,86 @@ class TestGetNewsByRoute:
         )
         assert isinstance(result["published_at"], str)
         assert isinstance(result["created_at"], str)
+
+    def test_detail_includes_like_count(self) -> None:
+        docs = [_make_news_doc(like_count=3)]
+        db = _create_mock_db(docs=docs)
+        service = NewsService(db_client=db)
+        result = service.get_news_by_route(
+            macrotheme="macro", year=2026, month=3, day=11, slug="titulo-teste"
+        )
+        assert result["like_count"] == 3
+
+    def test_detail_includes_liked_false_without_user(self) -> None:
+        docs = [_make_news_doc()]
+        db = _create_mock_db(docs=docs)
+        service = NewsService(db_client=db)
+        result = service.get_news_by_route(
+            macrotheme="macro", year=2026, month=3, day=11, slug="titulo-teste"
+        )
+        assert result["liked"] is False
+
+
+class TestToggleLike:
+    def test_like_creates_and_increments(self) -> None:
+        news_doc = _make_news_doc(like_count=2)
+        db = _create_like_mock_db(news_doc=news_doc, like_exists=False)
+        service = NewsService(db_client=db)
+
+        result = service.toggle_like(news_id="news-1", user_id="user-1")
+
+        assert result is not None
+        assert result["liked"] is True
+        assert result["like_count"] == 3
+
+    def test_unlike_removes_and_decrements(self) -> None:
+        news_doc = _make_news_doc(like_count=5)
+        db = _create_like_mock_db(news_doc=news_doc, like_exists=True)
+        service = NewsService(db_client=db)
+
+        result = service.toggle_like(news_id="news-1", user_id="user-1")
+
+        assert result is not None
+        assert result["liked"] is False
+        assert result["like_count"] == 4
+
+    def test_unlike_does_not_go_negative(self) -> None:
+        news_doc = _make_news_doc(like_count=0)
+        db = _create_like_mock_db(news_doc=news_doc, like_exists=True)
+        service = NewsService(db_client=db)
+
+        result = service.toggle_like(news_id="news-1", user_id="user-1")
+
+        assert result["liked"] is False
+        assert result["like_count"] == 0
+
+    def test_returns_none_for_nonexistent_news(self) -> None:
+        db = _create_like_mock_db(news_doc=None, like_exists=False)
+        service = NewsService(db_client=db)
+
+        result = service.toggle_like(news_id="nonexistent", user_id="user-1")
+
+        assert result is None
+
+    def test_returns_none_for_unpublished_news(self) -> None:
+        news_doc = _make_news_doc(status="draft")
+        db = _create_like_mock_db(news_doc=news_doc, like_exists=False)
+        service = NewsService(db_client=db)
+
+        result = service.toggle_like(news_id="news-1", user_id="user-1")
+
+        assert result is None
+
+
+class TestCheckUserLiked:
+    def test_returns_true_when_like_exists(self) -> None:
+        db = _create_like_mock_db(like_exists=True)
+        service = NewsService(db_client=db)
+
+        assert service._check_user_liked("news-1", "user-1") is True
+
+    def test_returns_false_when_no_like(self) -> None:
+        db = _create_like_mock_db(like_exists=False)
+        service = NewsService(db_client=db)
+
+        assert service._check_user_liked("news-1", "user-1") is False

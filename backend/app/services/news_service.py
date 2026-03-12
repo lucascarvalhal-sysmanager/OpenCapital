@@ -23,6 +23,7 @@ class NewsService:
         day: int | None = None,
         month: int | None = None,
         year: int | None = None,
+        user_id: str | None = None,
     ) -> dict[str, Any]:
         query = (
             self.db.collection("news")
@@ -57,6 +58,8 @@ class NewsService:
                 elif field == "published_at" and value is not None and hasattr(value, "timestamp"):
                     value = datetime.fromtimestamp(value.timestamp(), tz=UTC).isoformat()
                 item[field] = value
+            item["like_count"] = data.get("like_count", 0) or 0
+            item["liked"] = self._check_user_liked(doc.id, user_id) if user_id else False
             items.append(item)
 
         cursor_next = None
@@ -73,6 +76,7 @@ class NewsService:
         month: int,
         day: int,
         slug: str,
+        user_id: str | None = None,
     ) -> dict[str, Any] | None:
         query = (
             self.db.collection("news")
@@ -102,4 +106,39 @@ class NewsService:
                 value = datetime.fromtimestamp(value.timestamp(), tz=UTC).isoformat()
             result[key] = value
 
+        result["like_count"] = data.get("like_count", 0) or 0
+        result["liked"] = self._check_user_liked(doc.id, user_id) if user_id else False
+
         return result
+
+    def toggle_like(self, *, news_id: str, user_id: str) -> dict[str, Any]:
+        news_ref = self.db.collection("news").document(news_id)
+        news_doc = news_ref.get()
+        if not news_doc.exists:
+            return None
+        news_data = news_doc.to_dict() or {}
+        if news_data.get("status") != "published":
+            return None
+
+        like_ref = news_ref.collection("likes").document(user_id)
+        like_doc = like_ref.get()
+
+        if like_doc.exists:
+            like_ref.delete()
+            news_ref.update({"like_count": firestore.Increment(-1)})
+            current_count = (news_data.get("like_count", 0) or 0) - 1
+            return {"liked": False, "like_count": max(current_count, 0)}
+        else:
+            like_ref.set({"liked_at": firestore.SERVER_TIMESTAMP})
+            news_ref.update({"like_count": firestore.Increment(1)})
+            current_count = (news_data.get("like_count", 0) or 0) + 1
+            return {"liked": True, "like_count": current_count}
+
+    def _check_user_liked(self, news_id: str, user_id: str) -> bool:
+        like_ref = (
+            self.db.collection("news")
+            .document(news_id)
+            .collection("likes")
+            .document(user_id)
+        )
+        return like_ref.get().exists

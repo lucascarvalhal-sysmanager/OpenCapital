@@ -26,6 +26,8 @@ class NewsListItem(BaseModel):
     year: int
     month: int
     day: int
+    liked: bool = False
+    like_count: int = 0
 
 
 class NewsDetail(NewsListItem):
@@ -38,3 +40,8 @@ class NewsDetail(NewsListItem):
 class NewsListResponse(BaseModel):
     items: list[NewsListItem]
     cursor_next: str | None = None
+
+
+class LikeResponse(BaseModel):
+    liked: bool
+    like_count: int

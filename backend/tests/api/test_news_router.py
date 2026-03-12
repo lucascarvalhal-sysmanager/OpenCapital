@@ -85,6 +85,11 @@ class _DummyNewsService:
             return None
         return _SAMPLE_NEWS_DETAIL
 
+    def toggle_like(self, **kwargs):
+        if kwargs.get("news_id") == "not-found":
+            return None
+        return {"liked": True, "like_count": 1}
+
 
 def test_news_list_requires_authentication(client: TestClient) -> None:
     response = client.get("/api/v1/news")
@@ -197,3 +202,60 @@ def test_news_response_structure(
     assert "meta" in body
     assert "request_id" in body["meta"]
     assert "timestamp" in body["meta"]
+
+
+def test_toggle_like_requires_authentication(client: TestClient) -> None:
+    response = client.post("/api/v1/news/news-1/like")
+    assert response.status_code == 403 or response.status_code == 401
+
+
+def test_toggle_like_returns_201_when_liked(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    auth_headers: dict[str, str],
+) -> None:
+    from app.api.v1 import news_router as module
+
+    _patch_auth(monkeypatch, role="trader")
+    monkeypatch.setattr(module, "get_news_service", lambda: _DummyNewsService())
+
+    resp = client.post("/api/v1/news/news-1/like", headers=auth_headers)
+    assert resp.status_code == 201
+    data = resp.json()["data"]
+    assert data["liked"] is True
+    assert data["like_count"] == 1
+
+
+def test_toggle_like_returns_200_when_unliked(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    auth_headers: dict[str, str],
+) -> None:
+    from app.api.v1 import news_router as module
+
+    class _UnlikeService(_DummyNewsService):
+        def toggle_like(self, **kwargs):
+            return {"liked": False, "like_count": 0}
+
+    _patch_auth(monkeypatch, role="trader")
+    monkeypatch.setattr(module, "get_news_service", lambda: _UnlikeService())
+
+    resp = client.post("/api/v1/news/news-1/like", headers=auth_headers)
+    assert resp.status_code == 200
+    data = resp.json()["data"]
+    assert data["liked"] is False
+
+
+def test_toggle_like_not_found(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    auth_headers: dict[str, str],
+) -> None:
+    from app.api.v1 import news_router as module
+
+    _patch_auth(monkeypatch, role="trader")
+    monkeypatch.setattr(module, "get_news_service", lambda: _DummyNewsService())
+
+    resp = client.post("/api/v1/news/not-found/like", headers=auth_headers)
+    assert resp.status_code == 404
+    assert resp.json()["error"]["code"] == "NEWS_NOT_FOUND"
