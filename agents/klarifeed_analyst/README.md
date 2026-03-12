@@ -169,6 +169,24 @@ adk web
 
 Acesse `http://localhost:8000`, selecione `klarifeed_analyst` e inicialize a sessão com o state do artigo.
 
+## Teste de Integração (Cloud Run)
+
+Arquivos:
+- `klarifeed_analyst/test_agent_engine_interaction.py`
+- `klarifeed_analyst/test_agent.py`
+
+O teste valida a criação de sessão com estado (artigo e perfil do usuário) e o fluxo de resposta via `/run` no serviço deployed.
+
+### Como rodar
+Na pasta `ia-finance-app/agents`:
+
+```bash
+# Se o serviço exigir autenticação
+export CLOUD_RUN_ID_TOKEN="$(gcloud auth print-identity-token)"
+
+uv run python -m pytest -q klarifeed_analyst/test_agent.py -s
+```
+
 ### Integração com o Backend (FastAPI)
 
 O agente é exposto via ADK como um serviço. O backend inicializa a sessão com o state do artigo e do perfil do usuário antes de encaminhar as mensagens:
