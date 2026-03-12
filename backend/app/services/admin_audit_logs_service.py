@@ -461,3 +461,192 @@ class AdminAuditLogsService:
             },
             "updated_at": datetime.now(UTC).isoformat(),
         }
+
+    def get_accuracy(self) -> dict[str, Any]:
+        # --- flow_results: feedback / accuracy ---
+        flow_stats: dict[str, dict[str, Any]] = defaultdict(
+            lambda: {
+                "agent_id": "",
+                "total_results": 0,
+                "total_with_feedback": 0,
+                "hits": 0,
+                "misses": 0,
+                "ratings": [],
+            }
+        )
+
+        for snapshot in self.db.collection("flow_results").stream():
+            raw = snapshot.to_dict() if hasattr(snapshot, "to_dict") else {}
+            if not isinstance(raw, dict):
+                raw = {}
+
+            slug = (
+                self._normalize_text(raw.get("agentSlug") or raw.get("agent_slug"))
+                or ""
+            )
+            if not slug:
+                continue
+
+            flow_stats[slug]["total_results"] += 1
+
+            if not flow_stats[slug]["agent_id"]:
+                flow_stats[slug]["agent_id"] = (
+                    self._normalize_text(raw.get("agentId") or raw.get("agent_id"))
+                    or ""
+                )
+
+            feedback = raw.get("feedback")
+            if isinstance(feedback, dict):
+                flow_stats[slug]["total_with_feedback"] += 1
+                outcome = self._normalize_text(feedback.get("outcome"))
+                if outcome == "hit":
+                    flow_stats[slug]["hits"] += 1
+                elif outcome == "miss":
+                    flow_stats[slug]["misses"] += 1
+                rating = feedback.get("rating")
+                if rating is not None:
+                    try:
+                        flow_stats[slug]["ratings"].append(float(rating))
+                    except (ValueError, TypeError):
+                        pass
+
+        # --- audit_logs: success / error rate ---
+        call_stats: dict[str, dict[str, Any]] = defaultdict(
+            lambda: {
+                "agent_id": "",
+                "success_calls": 0,
+                "error_calls": 0,
+            }
+        )
+
+        for snapshot in self.db.collection("audit_logs").stream():
+            raw = snapshot.to_dict() if hasattr(snapshot, "to_dict") else {}
+            if not isinstance(raw, dict):
+                raw = {}
+
+            slug = (
+                self._normalize_text(raw.get("agentSlug") or raw.get("agent_slug"))
+                or ""
+            )
+            if not slug:
+                continue
+
+            status = self._normalize_text(raw.get("status")) or "success"
+            if status == "error":
+                call_stats[slug]["error_calls"] += 1
+            else:
+                call_stats[slug]["success_calls"] += 1
+
+            if not call_stats[slug]["agent_id"]:
+                call_stats[slug]["agent_id"] = (
+                    self._normalize_text(raw.get("agentId") or raw.get("agent_id"))
+                    or ""
+                )
+
+        # --- merge both datasets ---
+        all_slugs = set(flow_stats.keys()) | set(call_stats.keys())
+        agents: list[dict[str, Any]] = []
+
+        summary_total_results = 0
+        summary_total_with_feedback = 0
+        summary_total_hits = 0
+        summary_total_misses = 0
+        summary_all_ratings: list[float] = []
+        summary_total_calls = 0
+        summary_success_calls = 0
+        summary_error_calls = 0
+
+        for slug in all_slugs:
+            fs = flow_stats[slug]
+            cs = call_stats[slug]
+
+            total_results = fs["total_results"]
+            total_with_feedback = fs["total_with_feedback"]
+            hits = fs["hits"]
+            misses = fs["misses"]
+            ratings = fs["ratings"]
+
+            accuracy_pct: float | None = (
+                (hits / (hits + misses)) * 100 if (hits + misses) > 0 else None
+            )
+            avg_rating: float | None = (
+                sum(ratings) / len(ratings) if ratings else None
+            )
+            feedback_rate_pct = (
+                (total_with_feedback / total_results) * 100
+                if total_results > 0
+                else 0.0
+            )
+
+            sc = cs["success_calls"]
+            ec = cs["error_calls"]
+            tc = sc + ec
+            success_rate_pct: float | None = (
+                (sc / tc) * 100 if tc > 0 else None
+            )
+
+            agent_id = fs["agent_id"] or cs["agent_id"]
+            agent_name = (
+                self._resolve_agent_name(agent_id) if agent_id else slug
+            )
+
+            agents.append(
+                {
+                    "agent_slug": slug,
+                    "agent_name": agent_name,
+                    "total_results": total_results,
+                    "total_with_feedback": total_with_feedback,
+                    "hits": hits,
+                    "misses": misses,
+                    "accuracy_pct": accuracy_pct,
+                    "avg_rating": avg_rating,
+                    "feedback_rate_pct": feedback_rate_pct,
+                    "total_calls": tc,
+                    "success_calls": sc,
+                    "error_calls": ec,
+                    "success_rate_pct": success_rate_pct,
+                }
+            )
+
+            # summary accumulators
+            summary_total_results += total_results
+            summary_total_with_feedback += total_with_feedback
+            summary_total_hits += hits
+            summary_total_misses += misses
+            summary_all_ratings.extend(ratings)
+            summary_total_calls += tc
+            summary_success_calls += sc
+            summary_error_calls += ec
+
+        agents.sort(key=lambda x: x["total_calls"], reverse=True)
+
+        overall_accuracy_pct: float | None = (
+            (summary_total_hits / (summary_total_hits + summary_total_misses)) * 100
+            if (summary_total_hits + summary_total_misses) > 0
+            else None
+        )
+        overall_avg_rating: float | None = (
+            sum(summary_all_ratings) / len(summary_all_ratings)
+            if summary_all_ratings
+            else None
+        )
+        overall_success_rate_pct: float | None = (
+            (summary_success_calls / summary_total_calls) * 100
+            if summary_total_calls > 0
+            else None
+        )
+
+        return {
+            "agents": agents,
+            "summary": {
+                "total_results": summary_total_results,
+                "total_with_feedback": summary_total_with_feedback,
+                "total_hits": summary_total_hits,
+                "total_misses": summary_total_misses,
+                "overall_accuracy_pct": overall_accuracy_pct,
+                "overall_avg_rating": overall_avg_rating,
+                "total_calls": summary_total_calls,
+                "overall_success_rate_pct": overall_success_rate_pct,
+            },
+            "updated_at": datetime.now(UTC).isoformat(),
+        }

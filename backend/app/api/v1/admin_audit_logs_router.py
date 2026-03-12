@@ -32,6 +32,16 @@ def get_audit_logs_metrics(
     return success_response(data, request_id=request_ctx_id)
 
 
+@router.get("/accuracy")
+def get_audit_logs_accuracy(
+    request: Request,
+    _: UserContext = ADMIN_USER_DEP,
+):
+    request_ctx_id = getattr(request.state, "request_id", None)
+    data = get_admin_audit_logs_service().get_accuracy()
+    return success_response(data, request_id=request_ctx_id)
+
+
 @router.get("")
 def list_admin_audit_logs(
     request: Request,
