@@ -111,8 +111,8 @@ development_status:
   epic-9: in-progress
   9-1-backend-api-de-noticias-e-paginacao: done
   9-2-backend-like-em-noticias: review
-  9-3-backend-noticias-correlacionadas-a-carteira: backlog
-  9-4-frontend-pagina-dedicada-klarifeed: backlog
+  9-3-backend-noticias-correlacionadas-a-carteira: blocked  # aguardando definicao da fonte de dados de carteira
+  9-4-frontend-pagina-dedicada-klarifeed: review
   9-5-frontend-pagina-de-artigo-individual: backlog
   9-6-frontend-secao-klarifeed-no-dashboard: backlog
   epic-9-retrospective: optional

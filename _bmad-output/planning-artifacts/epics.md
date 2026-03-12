@@ -1,8 +1,11 @@
 ---
 stepsCompleted: [step-01-validate-prerequisites, step-02-design-epics, step-03-create-stories, step-04-final-validation]
 status: complete
-completedAt: '2026-03-05'
+completedAt: '2026-03-11'
 inputDocuments: [prd.md, architecture.md]
+editHistory:
+  - date: '2026-03-11'
+    changes: 'Adicionado Epic 9: Klarifeed — Noticias Financeiras por IA. FR55-FR61 no Requirements Inventory, FR Coverage Map atualizado (49/49), 6 stories (9.1-9.6) cobrindo backend (API, like, correlacao) e frontend (feed, artigo, dashboard)'
 ---
 
 # ai-finance-app - Epic Breakdown
@@ -76,6 +79,15 @@ FR51: Consentimento explicito para coleta de dados (LGPD)
 FR52: Direito de exclusao de dados pessoais (LGPD)
 FR53: Portabilidade de dados (LGPD)
 FR54: Criptografia de dados financeiros em transito e em repouso
+
+**Klarifeed — Noticias Financeiras por IA:**
+FR55: Klarifeed exibe artigos financeiros gerados por IA com referencias sempre visiveis
+FR56: Pagina de artigo individual via `/news/:macrotheme/:year/:month/:day/:slugname`
+FR57: Dashboard exibe secao Klarifeed com 1 noticia de capa + 3 chamadas correlacionadas a carteira
+FR58: Pagina dedicada Klarifeed com editorial do dia e paginacao
+FR59: Trader pode dar like em noticias como validacao de qualidade
+FR60: Logica de correlacao carteira-noticia via macrotheme/theme dos ativos do usuario
+FR61: Klarifeed disponivel apenas para usuarios autenticados (fase 1)
 
 Nota: FR12-FR19 sao Phase 2 (requerem agentes operacionais) e NAO estao incluidos neste breakdown.
 
@@ -177,8 +189,15 @@ NFR24: Desktop experiencia primaria, tablet funcional, mobile desejavel
 | FR52 | Epic 8 | Exclusao dados |
 | FR53 | Epic 8 | Portabilidade dados |
 | FR54 | Epic 1 | Criptografia |
+| FR55 | Epic 9 | Klarifeed — artigos com referencias |
+| FR56 | Epic 9 | Pagina de artigo individual |
+| FR57 | Epic 9 | Klarifeed no dashboard (capa + chamadas) |
+| FR58 | Epic 9 | Pagina dedicada Klarifeed |
+| FR59 | Epic 9 | Like em noticias |
+| FR60 | Epic 9 | Correlacao carteira-noticia |
+| FR61 | Epic 9 | Klarifeed autenticado (fase 1) |
 
-Cobertura: 42/42 FRs mapeados.
+Cobertura: 49/49 FRs mapeados.
 
 ## Epic List
 
@@ -213,6 +232,10 @@ Admins gerenciam catalogo de cursos/produtos, visualizam metricas de negocio, re
 ### Epic 8: Suporte, LGPD & Compliance
 Traders acessam chat de suporte embeddado. Suporte visualiza historico do trader. Conformidade LGPD com consentimento, exclusao e portabilidade.
 **FRs cobertos:** FR47, FR48, FR51, FR52, FR53
+
+### Epic 9: Klarifeed — Noticias Financeiras por IA
+Feed de noticias financeiras geradas por IA a partir de fontes oficiais. Dashboard exibe 1 noticia de capa + 3 chamadas correlacionadas a carteira do usuario. Area dedicada com editorial completo do dia e paginacao. Pagina de artigo individual com paragrafos, referencias e thumbnail. Like para validacao de qualidade. Referencia UX: Perplexity Discover.
+**FRs cobertos:** FR55, FR56, FR57, FR58, FR59, FR60, FR61
 
 ---
 
@@ -1019,3 +1042,153 @@ So that meus direitos de privacidade sejam respeitados.
 **And** arquivo inclui: perfil, historico de operacoes, recomendacoes, feedback, XP, missoes completadas
 **And** formato JSON ou CSV para download
 **And** log de auditoria registra a solicitacao de exportacao
+
+---
+
+## Epic 9: Klarifeed — Noticias Financeiras por IA
+
+Feed de noticias financeiras geradas por IA a partir de fontes oficiais. Dashboard exibe 1 noticia de capa + 3 chamadas correlacionadas a carteira do usuario. Area dedicada com editorial completo do dia e paginacao. Pagina de artigo individual com paragrafos, referencias e thumbnail. Like para validacao de qualidade. Referencia UX: Perplexity Discover.
+
+### Story 9.1: Backend — API de Noticias e Paginacao
+
+As a plataforma,
+I want endpoints REST para listar e detalhar noticias da colecao `news` do Firestore,
+So that o frontend consuma noticias de forma paginada e performatica.
+
+**Acceptance Criteria:**
+
+**Given** a colecao `news` no Firestore com documentos publicados (status: "published")
+**When** o frontend chama `GET /api/v1/news`
+**Then** endpoint retorna lista paginada de noticias ordenadas por `published_at` desc
+**And** paginacao por cursor (campo `published_at`) para suportar volume alto
+**And** parametros opcionais: `macrotheme`, `day`, `month`, `year`, `limit` (default 20, max 50)
+**And** response inclui para cada noticia: id, title, slug, macrotheme, theme, thumbnail, published_at, year, month, day
+**And** response NAO inclui paragraphs (otimizacao — corpo carregado apenas no detalhe)
+**And** response wrapper padronizado `{data, meta}` com meta contendo cursor para proxima pagina
+
+**Given** um slug e parametros de rota validos
+**When** o frontend chama `GET /api/v1/news/{macrotheme}/{year}/{month}/{day}/{slug}`
+**Then** endpoint retorna noticia completa: title, slug, macrotheme, theme, paragraphs (com references), thumbnail, title_references, published_at, type, createdAt
+**And** retorna 404 se noticia nao encontrada ou status != "published"
+
+**Given** um usuario autenticado
+**When** qualquer endpoint de news e chamado
+**Then** autenticacao e verificada via Firebase Auth token
+**And** usuario nao autenticado recebe 401
+
+### Story 9.2: Backend — Like em Noticias
+
+As a trader,
+I want dar like em noticias para validar a qualidade do conteudo,
+So that a plataforma saiba quais noticias sao mais relevantes para os usuarios.
+
+**Acceptance Criteria:**
+
+**Given** um trader autenticado visualizando uma noticia
+**When** o trader chama `POST /api/v1/news/{newsId}/like`
+**Then** like e registrado em subcollection `news/{newsId}/likes/{userId}` no Firestore
+**And** contador de likes da noticia e incrementado atomicamente
+**And** response confirma o like com status 201
+
+**Given** um trader que ja deu like na noticia
+**When** o trader chama `POST /api/v1/news/{newsId}/like` novamente
+**Then** like e removido (toggle) e contador decrementado
+**And** response confirma a remocao com status 200
+
+**Given** um trader autenticado visualizando uma lista de noticias
+**When** o frontend chama `GET /api/v1/news` ou detalhe
+**Then** response inclui campo `liked: true/false` indicando se o usuario atual deu like
+
+### Story 9.3: Backend — Noticias Correlacionadas a Carteira
+
+As a trader,
+I want ver noticias correlacionadas com minha carteira no dashboard,
+So that eu receba informacoes relevantes aos meus investimentos.
+
+**Acceptance Criteria:**
+
+**Given** um trader autenticado com ativos na carteira
+**When** o frontend chama `GET /api/v1/news/recommended`
+**Then** endpoint retorna ate 4 noticias (1 capa + 3 chamadas) do dia atual
+**And** logica de correlacao cruza macrotheme/theme das noticias com os setores/ativos da carteira do usuario
+**And** se nao houver correlacao suficiente, complementa com noticias mais recentes do dia
+**And** response inclui: id, title, slug, macrotheme, theme, thumbnail, published_at, year, month, day
+**And** primeira noticia e marcada como `featured: true` (capa)
+
+**Given** um trader sem ativos na carteira
+**When** o endpoint e chamado
+**Then** retorna as 4 noticias mais recentes do dia sem correlacao
+
+**Given** nenhuma noticia publicada no dia
+**When** o endpoint e chamado
+**Then** retorna as 4 noticias mais recentes disponiveis
+
+### Story 9.4: Frontend — Pagina Dedicada Klarifeed
+
+As a trader,
+I want acessar uma area dedicada de noticias com editorial completo do dia,
+So that eu me mantenha informado sobre o cenario financeiro.
+
+**Acceptance Criteria:**
+
+**Given** um trader autenticado
+**When** o trader acessa `/news`
+**Then** pagina exibe todas as noticias do dia em formato editorial (referencia: Perplexity Discover)
+**And** cada card de noticia exibe: titulo, theme, thumbnail, fonte original (nome + logo), data de publicacao
+**And** cards sao clicaveis e navegam para a pagina do artigo
+**And** paginacao infinita ou botao "carregar mais" para historico
+**And** filtro por macrotheme disponivel
+**And** skeleton loading durante carregamento
+**And** carregamento inicial < 2s (NFR)
+**And** TanStack Query gerencia cache e server state
+
+**Given** nenhuma noticia disponivel
+**When** o trader acessa `/news`
+**Then** estado vazio com mensagem informativa e exibido
+
+### Story 9.5: Frontend — Pagina de Artigo Individual
+
+As a trader,
+I want ler uma noticia completa com todas as referencias das fontes originais,
+So that eu entenda o contexto e possa verificar as fontes.
+
+**Acceptance Criteria:**
+
+**Given** um trader autenticado
+**When** o trader acessa `/news/:macrotheme/:year/:month/:day/:slugname`
+**Then** pagina exibe o artigo completo com: titulo, thumbnail (com credito da fonte), paragrafos em sequencia
+**And** cada paragrafo que possui references exibe as fontes inline ou ao final do paragrafo (nome da fonte, logo, titulo original, link para noticia original)
+**And** title_references sao exibidas no topo do artigo junto ao titulo
+**And** botao de like e exibido com estado atual (liked/not liked) e contador
+**And** navegacao de volta para o feed Klarifeed esta disponivel
+**And** referencias das fontes sao sempre clicaveis (abrem em nova aba)
+**And** carregamento do artigo < 1.5s (NFR)
+**And** layout responsivo — desktop primario, tablet funcional
+
+**Given** URL de artigo invalida ou noticia nao encontrada
+**When** o trader acessa a URL
+**Then** pagina 404 e exibida com link para voltar ao Klarifeed
+
+### Story 9.6: Frontend — Secao Klarifeed no Dashboard
+
+As a trader,
+I want ver noticias relevantes a minha carteira diretamente no dashboard,
+So that eu tenha contexto financeiro sem sair da tela principal.
+
+**Acceptance Criteria:**
+
+**Given** um trader autenticado no dashboard
+**When** o dashboard carrega
+**Then** secao Klarifeed exibe 1 noticia de capa (destaque visual grande) + 3 chamadas em colunas abaixo
+**And** noticias sao correlacionadas com os ativos da carteira do usuario
+**And** noticia de capa exibe: titulo, thumbnail, theme, fonte (nome + logo)
+**And** chamadas exibem: titulo, theme, fonte (nome + logo) em formato compacto
+**And** cada item e clicavel e navega para `/news/:macrotheme/:year/:month/:day/:slugname`
+**And** link "Ver todas as noticias" navega para `/news`
+**And** referencias das fontes visiveis em todos os cards
+**And** skeleton loading durante carregamento
+**And** secao carrega sem impactar o tempo do dashboard (< 3s total, NFR3)
+
+**Given** nenhuma noticia disponivel
+**When** o dashboard carrega
+**Then** secao Klarifeed exibe estado vazio discreto sem quebrar o layout
