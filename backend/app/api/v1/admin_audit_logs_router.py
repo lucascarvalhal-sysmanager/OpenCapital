@@ -15,6 +15,23 @@ def get_admin_audit_logs_service() -> AdminAuditLogsService:
     return AdminAuditLogsService()
 
 
+@router.get("/metrics")
+def get_audit_logs_metrics(
+    request: Request,
+    date_from: str | None = Query(default=None),
+    date_to: str | None = Query(default=None),
+    agent_slug: str | None = Query(default=None),
+    _: UserContext = ADMIN_USER_DEP,
+):
+    request_ctx_id = getattr(request.state, "request_id", None)
+    data = get_admin_audit_logs_service().get_metrics(
+        date_from=date_from,
+        date_to=date_to,
+        agent_slug=agent_slug,
+    )
+    return success_response(data, request_id=request_ctx_id)
+
+
 @router.get("")
 def list_admin_audit_logs(
     request: Request,

@@ -1,13 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ScrollText } from "lucide-react";
+import { BarChart3, ScrollText } from "lucide-react";
 
 import { AdminPageShell } from "@/components/admin/admin-page-shell";
 import { AuditLogsFilters } from "@/components/admin/audit-logs/AuditLogsFilters";
+import { AuditMetricsDashboard } from "@/components/admin/audit-logs/AuditMetricsDashboard";
 import { AuditLogsTable } from "@/components/admin/audit-logs/AuditLogsTable";
 import type { AdminAuditLog, AdminAuditLogsResponse } from "@/components/admin/audit-logs/types";
 import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { apiRequest } from "@/lib/api-client";
 
 function toIsoOrEmpty(datetimeLocal: string): string {
@@ -72,64 +74,81 @@ export default function AdminAuditLogsPage() {
       icon={<ScrollText className="size-5" />}
       error={error}
     >
-      <div className="space-y-6">
-        <AuditLogsFilters
-        agentId={agentId}
-        userId={userId}
-        requestId={requestId}
-        action={action}
-        dateFrom={dateFrom}
-        dateTo={dateTo}
-        isLoading={isLoading}
-        onAgentIdChange={setAgentId}
-        onUserIdChange={setUserId}
-        onRequestIdChange={setRequestId}
-        onActionChange={setAction}
-        onDateFromChange={setDateFrom}
-        onDateToChange={setDateTo}
-        onApply={() => {
-          setPage(1);
-          void loadLogs();
-        }}
-        onReset={() => {
-          setAgentId("");
-          setUserId("");
-          setRequestId("");
-          setAction("");
-          setDateFrom("");
-          setDateTo("");
-          setPage(1);
-        }}
-        />
+      <Tabs defaultValue="logs">
+        <TabsList variant="line">
+          <TabsTrigger value="logs">
+            <ScrollText className="size-4" />
+            Logs
+          </TabsTrigger>
+          <TabsTrigger value="metrics">
+            <BarChart3 className="size-4" />
+            Metricas
+          </TabsTrigger>
+        </TabsList>
 
-        {isLoading ? <p className="text-data text-muted-foreground">Carregando logs...</p> : <AuditLogsTable logs={logs} />}
+        <TabsContent value="logs" className="space-y-6">
+          <AuditLogsFilters
+            agentId={agentId}
+            userId={userId}
+            requestId={requestId}
+            action={action}
+            dateFrom={dateFrom}
+            dateTo={dateTo}
+            isLoading={isLoading}
+            onAgentIdChange={setAgentId}
+            onUserIdChange={setUserId}
+            onRequestIdChange={setRequestId}
+            onActionChange={setAction}
+            onDateFromChange={setDateFrom}
+            onDateToChange={setDateTo}
+            onApply={() => {
+              setPage(1);
+              void loadLogs();
+            }}
+            onReset={() => {
+              setAgentId("");
+              setUserId("");
+              setRequestId("");
+              setAction("");
+              setDateFrom("");
+              setDateTo("");
+              setPage(1);
+            }}
+          />
 
-        <div className="flex items-center justify-between">
-          <p className="text-caption text-muted-foreground">
-            Pagina {page} de {totalPages}
-          </p>
-          <div className="flex gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={page <= 1 || isLoading}
-              onClick={() => setPage((prev) => Math.max(1, prev - 1))}
-            >
-              Anterior
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={page >= totalPages || isLoading}
-              onClick={() => setPage((prev) => prev + 1)}
-            >
-              Proxima
-            </Button>
+          {isLoading ? <p className="text-data text-muted-foreground">Carregando logs...</p> : <AuditLogsTable logs={logs} />}
+
+          <div className="flex items-center justify-between">
+            <p className="text-caption text-muted-foreground">
+              Pagina {page} de {totalPages}
+            </p>
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={page <= 1 || isLoading}
+                onClick={() => setPage((prev) => Math.max(1, prev - 1))}
+              >
+                Anterior
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={page >= totalPages || isLoading}
+                onClick={() => setPage((prev) => prev + 1)}
+              >
+                Proxima
+              </Button>
+            </div>
           </div>
-        </div>
-      </div>
+        </TabsContent>
+
+        <TabsContent value="metrics">
+          <AuditMetricsDashboard />
+        </TabsContent>
+      </Tabs>
     </AdminPageShell>
   );
 }
