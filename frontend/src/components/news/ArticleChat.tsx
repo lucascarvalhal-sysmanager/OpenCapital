@@ -47,18 +47,16 @@ const SUGGESTIONS = [
 /* ─── Helpers ─── */
 
 function buildNewsMetadata(article: ArticleDetail): Record<string, unknown> {
-  const content = article.paragraphs.map((p) => p.text).join("\n\n");
-  const references = article.title_references.map((r) => ({
-    source_name: r.source_name,
-    source_news_title: r.source_news_title,
-  }));
-
   return {
+    id: article.id,
     title: article.title,
+    slug: article.slug,
     macrotheme: article.macrotheme,
     theme: article.theme,
-    content,
-    references,
+    type: article.type,
+    published_at: article.published_at,
+    paragraphs: article.paragraphs,
+    title_references: article.title_references,
   };
 }
 
@@ -221,7 +219,7 @@ export function ArticleChat({ article, onFirstMessage }: ArticleChatProps) {
                 <span className="mb-1 text-[11px] font-medium text-muted-foreground/35">
                   {displayName}
                 </span>
-                <div className="max-w-[85%] rounded-2xl rounded-tr-sm bg-primary/15 px-4 py-2.5 shadow-sm shadow-primary/5 ring-1 ring-primary/10">
+                <div className="max-w-[85%] rounded-2xl rounded-tr-sm bg-primary/30 px-4 py-2.5 shadow-lg shadow-primary/15 ring-1 ring-primary/40">
                   <p className="text-[14px] leading-relaxed text-foreground">
                     {msg.content}
                   </p>
@@ -281,7 +279,7 @@ export function ArticleChat({ article, onFirstMessage }: ArticleChatProps) {
       {/* ─── Input area ─── */}
       <div className="border-t border-border/15 pt-5">
         <form onSubmit={handleSubmit}>
-          <div className="flex items-end gap-0 rounded-xl border border-border/20 bg-muted/10 transition-colors focus-within:border-primary/20 focus-within:bg-muted/15">
+          <div className="flex items-end gap-0 rounded-xl border border-border/40 bg-card shadow-md transition-colors focus-within:border-primary/40 focus-within:shadow-lg focus-within:shadow-primary/5">
             <textarea
               ref={inputRef}
               value={input}
