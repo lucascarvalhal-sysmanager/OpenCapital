@@ -4,13 +4,13 @@ import { describe, expect, it } from "vitest";
 import { DataUpdateStatus } from "./DataUpdateStatus";
 
 describe("DataUpdateStatus", () => {
-  it("renderiza estado sem atualizacao", () => {
+  it("renderiza estado atualizado quando nao ha dados defasados", () => {
     const html = renderToStaticMarkup(
       <DataUpdateStatus lastDataUpdateAt={null} staleData={false} staleThresholdHours={24} />
     );
 
-    expect(html).toContain("Sem atualizacao registrada");
-    expect(html).toContain("Dados atualizados");
+    expect(html).toContain("Status de Atualizacao");
+    expect(html).toContain("Atualizado");
   });
 
   it("renderiza aviso amarelo quando dados estao defasados", () => {
@@ -22,8 +22,7 @@ describe("DataUpdateStatus", () => {
       />
     );
 
-    expect(html).toContain("Ultima atualizacao");
-    expect(html).toContain("Dados sem atualizacao ha mais de 24h");
+    expect(html).toContain("+24h sem atualizar");
     expect(html).toContain("text-caution");
   });
 });

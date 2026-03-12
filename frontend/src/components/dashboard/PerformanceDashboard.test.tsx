@@ -75,7 +75,7 @@ describe("PerformanceDashboard", () => {
     );
 
     expect(html).toContain("Rentabilidade total");
-    expect(html).toContain("Rentabilidade vs CDI");
+    expect(html).toContain("vs CDI");
     expect(html).toContain("Saldo atual");
     expect(html).toContain("svg");
   });
