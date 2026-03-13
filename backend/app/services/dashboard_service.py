@@ -336,23 +336,54 @@ class DashboardService:
         return max(timestamps)
 
     def get_accuracy_status(self, *, uid: str) -> dict[str, Any]:
+        """Build accuracy status from audit_logs and flow_results (global platform data)."""
         now = self._now()
-        recommendations = self._fetch_recommendations(uid=uid)
-        operations = self._fetch_operations(uid=uid)
 
-        positive_count = 0
-        valid_count = 0
-        for recommendation in recommendations:
-            outcome = self._extract_accuracy_outcome(recommendation)
-            if not outcome:
+        # --- aggregate from flow_results (feedback / accuracy) ---
+        total_hits = 0
+        total_misses = 0
+        total_results = 0
+
+        for snapshot in self.db.collection("flow_results").stream():
+            raw = snapshot.to_dict() if hasattr(snapshot, "to_dict") else {}
+            if not isinstance(raw, dict):
                 continue
-            valid_count += 1
-            if outcome == "positive":
-                positive_count += 1
+            total_results += 1
+            feedback = raw.get("feedback")
+            if isinstance(feedback, dict):
+                outcome = (feedback.get("outcome") or "").strip().lower()
+                if outcome == "hit":
+                    total_hits += 1
+                elif outcome == "miss":
+                    total_misses += 1
 
-        accuracy_available = valid_count > 0
-        accuracy_rate_pct = round((positive_count / valid_count) * 100, 4) if accuracy_available else None
+        # --- aggregate from audit_logs (call success rate) ---
+        total_calls = 0
+        success_calls = 0
 
+        for snapshot in self.db.collection("audit_logs").stream():
+            raw = snapshot.to_dict() if hasattr(snapshot, "to_dict") else {}
+            if not isinstance(raw, dict):
+                continue
+            slug = (raw.get("agentSlug") or raw.get("agent_slug") or "").strip()
+            if not slug:
+                continue
+            total_calls += 1
+            status = (raw.get("status") or "success").strip().lower()
+            if status != "error":
+                success_calls += 1
+
+        evaluated = total_hits + total_misses
+        accuracy_available = total_calls > 0
+        accuracy_rate_pct = (
+            round((total_hits / evaluated) * 100, 2) if evaluated > 0 else None
+        )
+        success_rate_pct = (
+            round((success_calls / total_calls) * 100, 2) if total_calls > 0 else None
+        )
+
+        # Stale detection based on operations
+        operations = self._fetch_operations(uid=uid)
         last_data_update_at = self._resolve_last_data_update_at(operations)
         stale_threshold_hours = 24
         stale_data = False
@@ -363,8 +394,11 @@ class DashboardService:
         return {
             "accuracy_available": accuracy_available,
             "accuracy_rate_pct": accuracy_rate_pct,
-            "accuracy_sample_size": valid_count,
-            "accuracy_formula_hint": "acertos / recomendacoes_com_resultado * 100",
+            "accuracy_sample_size": evaluated,
+            "success_rate_pct": success_rate_pct,
+            "total_calls": total_calls,
+            "total_results": total_results,
+            "accuracy_formula_hint": "acertos / (acertos + erros) * 100",
             "last_data_update_at": last_data_update_at.isoformat() if last_data_update_at else None,
             "stale_data": stale_data,
             "stale_threshold_hours": stale_threshold_hours,

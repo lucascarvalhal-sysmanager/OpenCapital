@@ -1,4 +1,4 @@
-import { CheckCircle2, RefreshCw, ShieldCheck, Target, TrendingUp } from "lucide-react";
+import { Activity, CheckCircle2, RefreshCw, ShieldCheck, Target, Zap } from "lucide-react";
 
 import { Button } from "../ui/button";
 import { Skeleton } from "../ui/skeleton";
@@ -18,7 +18,8 @@ function AgentAccuracySkeleton() {
       <div className="space-y-4">
         <Skeleton className="h-3 w-36" />
         <Skeleton className="h-10 w-24" />
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-3 gap-2">
+          <Skeleton className="h-14 w-full rounded-lg" />
           <Skeleton className="h-14 w-full rounded-lg" />
           <Skeleton className="h-14 w-full rounded-lg" />
         </div>
@@ -28,17 +29,17 @@ function AgentAccuracySkeleton() {
   );
 }
 
-function getConfidenceLevel(sampleSize: number): { label: string; color: string; bgColor: string } {
-  if (sampleSize >= 50) return { label: "Alta confianca", color: "text-profit", bgColor: "bg-profit/10" };
-  if (sampleSize >= 20) return { label: "Confianca moderada", color: "text-amber-400", bgColor: "bg-amber-400/10" };
-  if (sampleSize > 0) return { label: "Amostra inicial", color: "text-muted-foreground/60", bgColor: "bg-muted/30" };
+function getConfidenceLevel(totalCalls: number): { label: string; color: string; bgColor: string } {
+  if (totalCalls >= 100) return { label: "Alta confianca", color: "text-profit", bgColor: "bg-profit/10" };
+  if (totalCalls >= 20) return { label: "Confianca moderada", color: "text-amber-400", bgColor: "bg-amber-400/10" };
+  if (totalCalls > 0) return { label: "Amostra inicial", color: "text-muted-foreground/60", bgColor: "bg-muted/30" };
   return { label: "Coletando dados", color: "text-muted-foreground/50", bgColor: "bg-muted/20" };
 }
 
-function getAccuracyColor(pct: number | null): string {
+function getSuccessColor(pct: number | null): string {
   if (pct === null) return "text-muted-foreground/30";
-  if (pct >= 70) return "text-profit";
-  if (pct >= 50) return "text-amber-400";
+  if (pct >= 90) return "text-profit";
+  if (pct >= 70) return "text-amber-400";
   return "text-loss";
 }
 
@@ -69,10 +70,12 @@ export function AgentAccuracyCard({ data, isLoading, error, onRetry }: AgentAccu
   }
 
   const available = data?.accuracyAvailable ?? false;
+  const successPct = data?.successRatePct ?? null;
+  const totalCalls = data?.totalCalls ?? 0;
+  const totalResults = data?.totalResults ?? 0;
   const accuracyPct = data?.accuracyRatePct ?? null;
   const sampleSize = data?.accuracySampleSize ?? 0;
-  const confidence = getConfidenceLevel(sampleSize);
-  const acertos = available ? Math.round(sampleSize * (accuracyPct ?? 0) / 100) : 0;
+  const confidence = getConfidenceLevel(totalCalls);
 
   return (
     <div className="rounded-xl border border-border/40 bg-card p-5 transition-colors hover:bg-card/80">
@@ -81,7 +84,7 @@ export function AgentAccuracyCard({ data, isLoading, error, onRetry }: AgentAccu
         <div className="flex items-center gap-2">
           <Target className="size-3.5 text-primary/50" />
           <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground/50">
-            Acertividade dos Agentes
+            Agentes de IA
           </span>
         </div>
         <span className="flex items-center gap-1 rounded-full bg-profit/8 px-2 py-0.5 text-[9px] font-semibold text-profit/70">
@@ -90,41 +93,54 @@ export function AgentAccuracyCard({ data, isLoading, error, onRetry }: AgentAccu
         </span>
       </div>
 
-      {/* Main accuracy rate */}
+      {/* Main metric — Success Rate */}
       <div className="mb-4">
         <p className={cn(
           "font-mono text-[28px] font-bold tracking-tighter leading-none",
-          getAccuracyColor(accuracyPct),
+          getSuccessColor(successPct),
         )}>
-          {accuracyPct !== null ? formatPercent(accuracyPct) : "—"}
+          {successPct !== null ? formatPercent(successPct) : "—"}
         </p>
         <p className="mt-1.5 text-[11px] text-muted-foreground/40">
-          Taxa de acerto geral
+          Taxa de sucesso das execucoes
         </p>
       </div>
 
       {/* Metric cards */}
-      <div className="grid grid-cols-2 gap-2.5">
-        <div className="rounded-lg border border-border/20 bg-background/50 px-3 py-2.5">
-          <div className="flex items-center gap-1.5 mb-1">
-            <CheckCircle2 className="size-3 text-primary/40" />
-            <span className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground/40">
-              Analisadas
+      <div className="grid grid-cols-3 gap-2">
+        <div className="rounded-lg border border-border/20 bg-background/50 px-2.5 py-2">
+          <div className="flex items-center gap-1 mb-1">
+            <Zap className="size-2.5 text-primary/40" />
+            <span className="text-[8px] font-semibold uppercase tracking-wider text-muted-foreground/40">
+              Chamadas
             </span>
           </div>
-          <p className="font-mono text-[16px] font-semibold text-foreground/75">
-            {sampleSize}
+          <p className="font-mono text-[15px] font-semibold text-foreground/75">
+            {totalCalls.toLocaleString("pt-BR")}
           </p>
         </div>
-        <div className="rounded-lg border border-border/20 bg-background/50 px-3 py-2.5">
-          <div className="flex items-center gap-1.5 mb-1">
-            <TrendingUp className="size-3 text-primary/40" />
-            <span className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground/40">
+        <div className="rounded-lg border border-border/20 bg-background/50 px-2.5 py-2">
+          <div className="flex items-center gap-1 mb-1">
+            <Activity className="size-2.5 text-primary/40" />
+            <span className="text-[8px] font-semibold uppercase tracking-wider text-muted-foreground/40">
+              Resultados
+            </span>
+          </div>
+          <p className="font-mono text-[15px] font-semibold text-foreground/75">
+            {totalResults.toLocaleString("pt-BR")}
+          </p>
+        </div>
+        <div className="rounded-lg border border-border/20 bg-background/50 px-2.5 py-2">
+          <div className="flex items-center gap-1 mb-1">
+            <CheckCircle2 className="size-2.5 text-primary/40" />
+            <span className="text-[8px] font-semibold uppercase tracking-wider text-muted-foreground/40">
               Acertos
             </span>
           </div>
-          <p className="font-mono text-[16px] font-semibold text-profit/80">
-            {acertos}
+          <p className="font-mono text-[15px] font-semibold text-profit/80">
+            {sampleSize > 0 && accuracyPct !== null
+              ? Math.round(sampleSize * accuracyPct / 100)
+              : "—"}
           </p>
         </div>
       </div>
@@ -138,11 +154,11 @@ export function AgentAccuracyCard({ data, isLoading, error, onRetry }: AgentAccu
         <span className={cn("text-[10px] font-medium", confidence.color)}>
           {confidence.label}
         </span>
-        {sampleSize > 0 && (
+        {available && accuracyPct !== null && (
           <>
             <span className="text-[10px] text-muted-foreground/30">·</span>
             <span className="text-[10px] text-muted-foreground/40">
-              {sampleSize} recomendacoes
+              {formatPercent(accuracyPct)} acertividade
             </span>
           </>
         )}

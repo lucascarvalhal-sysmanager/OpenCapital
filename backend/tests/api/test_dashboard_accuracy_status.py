@@ -50,9 +50,12 @@ class _DummyDashboardService:
         self.calls.append(uid)
         return {
             "accuracy_available": True,
-            "accuracy_rate_pct": 66.6667,
+            "accuracy_rate_pct": 66.67,
             "accuracy_sample_size": 3,
-            "accuracy_formula_hint": "acertos / recomendacoes_com_resultado * 100",
+            "success_rate_pct": 95.0,
+            "total_calls": 100,
+            "total_results": 20,
+            "accuracy_formula_hint": "acertos / (acertos + erros) * 100",
             "last_data_update_at": "2026-03-07T10:00:00+00:00",
             "stale_data": False,
             "stale_threshold_hours": 24,
@@ -83,15 +86,27 @@ class _FakeCollection:
     def where(self, *_args, **_kwargs):
         return _FakeQuery(self._docs)
 
+    def stream(self):
+        return [_FakeSnapshot(payload) for payload in self._docs]
+
 
 class _FakeDB:
-    def __init__(self, *, recommendations: list[dict], operations: list[dict]):
-        self._recommendations = recommendations
-        self._operations = operations
+    def __init__(
+        self,
+        *,
+        audit_logs: list[dict] | None = None,
+        flow_results: list[dict] | None = None,
+        operations: list[dict] | None = None,
+    ):
+        self._audit_logs = audit_logs or []
+        self._flow_results = flow_results or []
+        self._operations = operations or []
 
     def collection(self, name: str):
-        if name == "recommendations":
-            return _FakeCollection(self._recommendations)
+        if name == "audit_logs":
+            return _FakeCollection(self._audit_logs)
+        if name == "flow_results":
+            return _FakeCollection(self._flow_results)
         if name == "operations":
             return _FakeCollection(self._operations)
         return _FakeCollection([])
@@ -120,55 +135,71 @@ def test_dashboard_accuracy_status_returns_success_wrapper(
     payload = response.json()
     assert "data" in payload
     assert payload["data"]["accuracy_available"] is True
-    assert payload["data"]["accuracy_sample_size"] == 3
+    assert payload["data"]["total_calls"] == 100
+    assert payload["data"]["success_rate_pct"] == 95.0
     assert service.calls == ["uid-dashboard-1"]
 
 
-def test_dashboard_service_accuracy_status_calculates_rate_and_freshness(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_dashboard_service_accuracy_with_audit_logs_and_flow_results(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     now = datetime(2026, 3, 7, 12, 0, tzinfo=UTC)
     monkeypatch.setattr(DashboardService, "_now", staticmethod(lambda: now))
 
-    recommendations = [
-        {"user_id": "uid-dashboard-1", "result": "positive", "status": "completed"},
-        {"user_id": "uid-dashboard-1", "result": "negative", "status": "completed"},
-        {"user_id": "uid-dashboard-1", "outcome": "positive", "status": "completed"},
-        {"user_id": "uid-dashboard-1", "result": "pending", "status": "pending"},
+    audit_logs = [
+        {"agentSlug": "agent-a", "status": "success"},
+        {"agentSlug": "agent-a", "status": "success"},
+        {"agentSlug": "agent-a", "status": "error"},
+        {"agentSlug": "agent-b", "status": "success"},
+    ]
+    flow_results = [
+        {"agentSlug": "agent-a", "feedback": {"outcome": "hit", "rating": 5}},
+        {"agentSlug": "agent-a", "feedback": {"outcome": "miss", "rating": 2}},
+        {"agentSlug": "agent-a", "feedback": {"outcome": "hit"}},
+        {"agentSlug": "agent-a"},  # no feedback
     ]
     operations = [
-        {
-            "user_id": "uid-dashboard-1",
-            "timestamp": (now - timedelta(hours=2)).isoformat(),
-        }
+        {"user_id": "uid-1", "timestamp": (now - timedelta(hours=2)).isoformat()},
     ]
 
-    service = DashboardService(db_client=_FakeDB(recommendations=recommendations, operations=operations))
-    data = service.get_accuracy_status(uid="uid-dashboard-1")
+    service = DashboardService(
+        db_client=_FakeDB(
+            audit_logs=audit_logs,
+            flow_results=flow_results,
+            operations=operations,
+        )
+    )
+    data = service.get_accuracy_status(uid="uid-1")
 
     assert data["accuracy_available"] is True
-    assert data["accuracy_sample_size"] == 3
-    assert data["accuracy_rate_pct"] == pytest.approx(66.6667, rel=1e-4)
-    assert data["last_data_update_at"] == (now - timedelta(hours=2)).isoformat()
+    assert data["total_calls"] == 4
+    assert data["success_rate_pct"] == 75.0  # 3/4
+    assert data["total_results"] == 4
+    assert data["accuracy_sample_size"] == 3  # 2 hits + 1 miss
+    assert data["accuracy_rate_pct"] == pytest.approx(66.67, rel=1e-2)  # 2/3
     assert data["stale_data"] is False
     assert data["fallback_message"] is None
 
 
-def test_dashboard_service_accuracy_status_fallback_and_stale(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_dashboard_service_accuracy_no_data(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     now = datetime(2026, 3, 7, 12, 0, tzinfo=UTC)
     monkeypatch.setattr(DashboardService, "_now", staticmethod(lambda: now))
 
-    recommendations: list[dict] = []
     operations = [
-        {
-            "user_id": "uid-dashboard-1",
-            "created_at": (now - timedelta(hours=30)).isoformat(),
-        }
+        {"user_id": "uid-1", "created_at": (now - timedelta(hours=30)).isoformat()},
     ]
 
-    service = DashboardService(db_client=_FakeDB(recommendations=recommendations, operations=operations))
-    data = service.get_accuracy_status(uid="uid-dashboard-1")
+    service = DashboardService(
+        db_client=_FakeDB(operations=operations)
+    )
+    data = service.get_accuracy_status(uid="uid-1")
 
     assert data["accuracy_available"] is False
     assert data["accuracy_rate_pct"] is None
     assert data["accuracy_sample_size"] == 0
+    assert data["total_calls"] == 0
+    assert data["success_rate_pct"] is None
     assert data["stale_data"] is True
     assert data["fallback_message"] == "Disponivel quando agentes estiverem operacionais"

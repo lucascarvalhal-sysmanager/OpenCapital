@@ -52,6 +52,9 @@ export type DashboardAccuracyStatusData = {
   accuracyAvailable: boolean;
   accuracyRatePct: number | null;
   accuracySampleSize: number;
+  successRatePct: number | null;
+  totalCalls: number;
+  totalResults: number;
   accuracyFormulaHint: string;
   lastDataUpdateAt: string | null;
   staleData: boolean;
@@ -106,6 +109,9 @@ type RawAccuracyStatusPayload = {
   accuracy_available?: boolean;
   accuracy_rate_pct?: number | null;
   accuracy_sample_size?: number;
+  success_rate_pct?: number | null;
+  total_calls?: number;
+  total_results?: number;
   accuracy_formula_hint?: string;
   last_data_update_at?: string | null;
   stale_data?: boolean;
@@ -184,6 +190,9 @@ export function normalizeAccuracyStatusPayload(
     accuracyAvailable: payload.accuracy_available ?? false,
     accuracyRatePct: payload.accuracy_rate_pct ?? null,
     accuracySampleSize: payload.accuracy_sample_size ?? 0,
+    successRatePct: payload.success_rate_pct ?? null,
+    totalCalls: payload.total_calls ?? 0,
+    totalResults: payload.total_results ?? 0,
     accuracyFormulaHint:
       payload.accuracy_formula_hint ?? "acertos / recomendacoes_com_resultado * 100",
     lastDataUpdateAt: payload.last_data_update_at ?? null,
