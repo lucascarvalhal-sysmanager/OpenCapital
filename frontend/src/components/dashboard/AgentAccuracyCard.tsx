@@ -30,8 +30,8 @@ function AgentAccuracySkeleton() {
 }
 
 function getConfidenceLevel(totalCalls: number): { label: string; color: string; bgColor: string } {
-  if (totalCalls >= 100) return { label: "Alta confianca", color: "text-profit", bgColor: "bg-profit/10" };
-  if (totalCalls >= 20) return { label: "Confianca moderada", color: "text-amber-400", bgColor: "bg-amber-400/10" };
+  if (totalCalls >= 30) return { label: "Alta confianca", color: "text-profit", bgColor: "bg-profit/10" };
+  if (totalCalls >= 10) return { label: "Confianca moderada", color: "text-amber-400", bgColor: "bg-amber-400/10" };
   if (totalCalls > 0) return { label: "Amostra inicial", color: "text-muted-foreground/60", bgColor: "bg-muted/30" };
   return { label: "Coletando dados", color: "text-muted-foreground/50", bgColor: "bg-muted/20" };
 }
