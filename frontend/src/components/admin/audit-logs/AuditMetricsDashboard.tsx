@@ -56,7 +56,7 @@ const currFmt = new Intl.NumberFormat("en-US", {
   style: "currency",
   currency: "USD",
   minimumFractionDigits: 2,
-  maximumFractionDigits: 4,
+  maximumFractionDigits: 2,
 });
 
 const AXIS_TICK = { fill: "hsl(var(--muted-foreground))", fontSize: 11 };
