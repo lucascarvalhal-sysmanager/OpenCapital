@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from firebase_admin import firestore
+from google.cloud.firestore_v1.base_query import FieldFilter
 
 from app.core.firebase import get_firebase_app
 
@@ -30,18 +31,18 @@ class NewsService:
     ) -> dict[str, Any]:
         query = (
             self.db.collection("news")
-            .where("status", "==", "published")
+            .where(filter=FieldFilter("status", "==", "published"))
             .order_by("published_at", direction=firestore.Query.DESCENDING)
         )
 
         if macrotheme:
-            query = query.where("macrotheme", "==", macrotheme)
+            query = query.where(filter=FieldFilter("macrotheme", "==", macrotheme))
         if year is not None:
-            query = query.where("year", "==", year)
+            query = query.where(filter=FieldFilter("year", "==", year))
         if month is not None:
-            query = query.where("month", "==", month)
+            query = query.where(filter=FieldFilter("month", "==", month))
         if day is not None:
-            query = query.where("day", "==", day)
+            query = query.where(filter=FieldFilter("day", "==", day))
 
         if cursor:
             # cursor is a document ID — fetch the snapshot to use start_after
@@ -87,12 +88,12 @@ class NewsService:
     ) -> dict[str, Any] | None:
         query = (
             self.db.collection("news")
-            .where("macrotheme", "==", macrotheme)
-            .where("year", "==", year)
-            .where("month", "==", month)
-            .where("day", "==", day)
-            .where("slug", "==", slug)
-            .where("status", "==", "published")
+            .where(filter=FieldFilter("macrotheme", "==", macrotheme))
+            .where(filter=FieldFilter("year", "==", year))
+            .where(filter=FieldFilter("month", "==", month))
+            .where(filter=FieldFilter("day", "==", day))
+            .where(filter=FieldFilter("slug", "==", slug))
+            .where(filter=FieldFilter("status", "==", "published"))
             .limit(1)
         )
 

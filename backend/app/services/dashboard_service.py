@@ -6,6 +6,7 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from firebase_admin import firestore
+from google.cloud.firestore_v1.base_query import FieldFilter
 
 from app.core.exceptions import AppException
 from app.core.firebase import get_firebase_app
@@ -56,11 +57,11 @@ class DashboardService:
         return 0
 
     def _fetch_operations(self, uid: str) -> list[dict[str, Any]]:
-        query = self.db.collection("operations").where("user_id", "==", uid)
+        query = self.db.collection("operations").where(filter=FieldFilter("user_id", "==", uid))
         return [doc.to_dict() for doc in query.stream()]
 
     def _fetch_recommendations(self, uid: str) -> list[dict[str, Any]]:
-        query = self.db.collection("recommendations").where("user_id", "==", uid)
+        query = self.db.collection("recommendations").where(filter=FieldFilter("user_id", "==", uid))
         return [doc.to_dict() for doc in query.stream()]
 
     @staticmethod

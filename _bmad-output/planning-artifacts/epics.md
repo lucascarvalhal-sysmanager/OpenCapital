@@ -25,6 +25,8 @@ FR3: Acesso revogado automaticamente via webhook cancelamento/vencimento
 FR4: Aceite obrigatorio de termos de uso e disclaimer de risco antes do primeiro acesso
 FR5: Assessment inicial classifica nivel (iniciante/intermediario/avancado)
 FR6: Ambiente configurado automaticamente baseado no assessment
+FR63: Email de boas-vindas via ActiveCampaign com credenciais no provisionamento Hotmart
+FR64: Reset de senha via flow custom com email via ActiveCampaign
 
 **Registry e Infraestrutura de Agentes de IA:**
 FR7: Plataforma exibe catalogo de agentes suportados pelo produto, com status, descricao e acesso a paginas dedicadas
@@ -88,6 +90,7 @@ FR58: Pagina dedicada Klarifeed com editorial do dia e paginacao
 FR59: Trader pode dar like em noticias como validacao de qualidade
 FR60: Logica de correlacao carteira-noticia via macrotheme/theme dos ativos do usuario
 FR61: Klarifeed disponivel apenas para usuarios autenticados (fase 1)
+FR62: Agente conversacional inline na pagina do artigo (estilo Perplexity) com state do usuario + noticia
 
 Nota: FR12-FR19 sao Phase 2 (requerem agentes operacionais) e NAO estao incluidos neste breakdown.
 
@@ -196,14 +199,17 @@ NFR24: Desktop experiencia primaria, tablet funcional, mobile desejavel
 | FR59 | Epic 9 | Like em noticias |
 | FR60 | Epic 9 | Correlacao carteira-noticia |
 | FR61 | Epic 9 | Klarifeed autenticado (fase 1) |
+| FR62 | Epic 9 | Agente conversacional inline no artigo |
+| FR63 | Epic 1 | Email boas-vindas via ActiveCampaign |
+| FR64 | Epic 1 | Reset de senha custom via ActiveCampaign |
 
-Cobertura: 49/49 FRs mapeados.
+Cobertura: 52/52 FRs mapeados.
 
 ## Epic List
 
 ### Epic 1: Fundacao, Autenticacao & Onboarding
-Usuarios podem se cadastrar via Hotmart, acessar a plataforma com Firebase Auth, aceitar termos de uso, completar o assessment de nivel e ter acesso baseado em role (RBAC).
-**FRs cobertos:** FR1, FR2, FR3, FR4, FR5, FR6, FR50, FR54
+Usuarios podem se cadastrar via Hotmart, acessar a plataforma com Firebase Auth, aceitar termos de uso, completar o assessment de nivel e ter acesso baseado em role (RBAC). Emails transacionais (boas-vindas com credenciais, reset de senha) via ActiveCampaign.
+**FRs cobertos:** FR1, FR2, FR3, FR4, FR5, FR6, FR50, FR54, FR63, FR64
 
 ### Epic 2: Dashboard do Trader & Performance
 Traders podem visualizar o desempenho da carteira com comparativo vs CDI, historico de operacoes e status de atualizacao de dados.
@@ -235,7 +241,7 @@ Traders acessam chat de suporte embeddado. Suporte visualiza historico do trader
 
 ### Epic 9: Klarifeed — Noticias Financeiras por IA
 Feed de noticias financeiras geradas por IA a partir de fontes oficiais. Dashboard exibe 1 noticia de capa + 3 chamadas correlacionadas a carteira do usuario. Area dedicada com editorial completo do dia e paginacao. Pagina de artigo individual com paragrafos, referencias e thumbnail. Like para validacao de qualidade. Referencia UX: Perplexity Discover.
-**FRs cobertos:** FR55, FR56, FR57, FR58, FR59, FR60, FR61
+**FRs cobertos:** FR55, FR56, FR57, FR58, FR59, FR60, FR61, FR62
 
 ---
 
@@ -385,6 +391,57 @@ So that a plataforma se adapte ao meu conhecimento e experiencia.
 **When** o usuario acessa a plataforma
 **Then** nao e redirecionado para o assessment
 **And** o nivel pode ser visualizado no perfil
+
+### Story 1.8: Integracao ActiveCampaign - Email de Boas-Vindas
+
+As a novo usuario que comprou via Hotmart,
+I want receber um email de boas-vindas com minhas credenciais de acesso,
+So that eu saiba como acessar a plataforma imediatamente apos a compra.
+
+**Acceptance Criteria:**
+
+**Given** webhook de compra do Hotmart processado com sucesso (Story 1.4)
+**When** a conta do usuario e criada no Firebase Auth
+**Then** backend envia email de boas-vindas via ActiveCampaign API com: email do usuario e senha temporaria
+**And** service `activecampaign_service.py` encapsula toda comunicacao com a API ActiveCampaign
+**And** API key do ActiveCampaign armazenada no Google Secret Manager
+**And** template do email configurado no ActiveCampaign (nao hardcoded no backend)
+**And** falha no envio do email NAO bloqueia a criacao da conta (degradacao graciosa)
+**And** log de auditoria registra tentativa e resultado do envio
+**And** retry automatico em caso de falha temporaria da API ActiveCampaign (max 3 tentativas)
+
+**Given** a API do ActiveCampaign indisponivel
+**When** todas as tentativas de retry falham
+**Then** log de erro e registrado com detalhes para investigacao
+**And** conta do usuario permanece criada e funcional
+
+### Story 1.9: Reset de Senha Custom via ActiveCampaign
+
+As a usuario que esqueceu sua senha,
+I want solicitar reset de senha e receber um link seguro por email,
+So that eu recupere acesso a minha conta.
+
+**Acceptance Criteria:**
+
+**Given** um usuario com conta ativa
+**When** o usuario acessa `/forgot-password` e informa seu email
+**Then** frontend exibe mensagem de confirmacao independente de o email existir ou nao (prevencao de enumeracao)
+**And** se email existe no Firebase Auth, backend gera token seguro com expiracao (ex: 1 hora)
+**And** link de reset e montado: `/reset-password?token={token}`
+**And** email com link de reset e enviado via ActiveCampaign API
+**And** token e armazenado no Firestore com expiracao e status (pendente/usado)
+
+**Given** um usuario que clica no link de reset
+**When** o usuario acessa `/reset-password?token={token}`
+**Then** backend valida o token (existencia, expiracao, status)
+**And** se valido, formulario de nova senha e exibido
+**And** ao submeter, senha e atualizada no Firebase Auth via Admin SDK
+**And** token e marcado como usado (single-use)
+**And** log de auditoria registra o reset
+
+**Given** um token expirado ou ja usado
+**When** o usuario tenta acessar o link
+**Then** mensagem de erro amigavel e exibida com opcao de solicitar novo reset
 
 ---
 
@@ -1192,3 +1249,37 @@ So that eu tenha contexto financeiro sem sair da tela principal.
 **Given** nenhuma noticia disponivel
 **When** o dashboard carrega
 **Then** secao Klarifeed exibe estado vazio discreto sem quebrar o layout
+
+### Story 9.7: Agente Conversacional na Pagina do Artigo
+
+As a trader,
+I want fazer perguntas sobre a noticia e assuntos correlacionados diretamente na pagina do artigo,
+So that eu aprofunde meu entendimento do cenario financeiro de forma personalizada.
+
+**Acceptance Criteria:**
+
+**Given** um trader autenticado na pagina de um artigo (`/news/:macrotheme/:year/:month/:day/:slugname`)
+**When** a pagina carrega
+**Then** area de conversacao inline e exibida abaixo do artigo (estilo Perplexity "Ask follow-up")
+**And** campo de input com placeholder convida o trader a fazer perguntas sobre a noticia
+**And** agente e cadastrado no registry de agentes (Epic 5) com endpoint configurado via admin chave/valor
+
+**Given** um trader que digita uma pergunta e envia
+**When** a mensagem e enviada ao endpoint do agente
+**Then** state e montado e enviado com: userName, experienceYears, riskToleranceLevel, investmentProfile, investmentMode, marketKnowledge e conteudo da noticia (campo news)
+**And** resposta do agente e exibida inline com streaming (se suportado pelo endpoint) ou loading indicator
+**And** trader pode fazer perguntas de follow-up na mesma conversa
+**And** historico da conversa e mantido apenas durante a sessao na pagina (efemero)
+
+**Given** um trader que navega para fora da pagina do artigo
+**When** o trader sai da pagina
+**Then** historico da conversa e descartado (sem persistencia)
+
+**Given** o agente Klarifeed exibido no dashboard ou em outras areas
+**When** o trader clica no agente
+**Then** e redirecionado para `/news` (pagina dedicada Klarifeed) — agente conversacional so ativa na pagina do artigo individual
+
+**Given** o endpoint do agente indisponivel
+**When** o trader tenta enviar uma pergunta
+**Then** mensagem de erro amigavel e exibida
+**And** resto da pagina do artigo continua funcional (degradacao graciosa)

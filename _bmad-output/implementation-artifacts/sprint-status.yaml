@@ -49,6 +49,8 @@ development_status:
   1-5-onboarding-termos-de-uso-e-disclaimer: review
   1-6-assessment-de-nivel-e-configuracao-do-ambiente: review
   1-7-pagina-de-perfil-e-visualizacao-de-assessment: review
+  1-8-integracao-activecampaign-email-de-boas-vindas: review
+  1-9-reset-de-senha-custom-via-activecampaign: review
   epic-1-retrospective: optional
 
   # Epic 2: Dashboard do Trader & Performance

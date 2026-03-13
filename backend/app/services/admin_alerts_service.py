@@ -4,6 +4,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from firebase_admin import firestore
+from google.cloud.firestore_v1.base_query import FieldFilter
 
 from app.core.firebase import get_firebase_app
 
@@ -82,9 +83,9 @@ class AdminAlertsService:
 
         existing = (
             self.db.collection("admin_alerts")
-            .where("metric_key", "==", alert["metric_key"])
-            .where("status", "==", "active")
-            .where("triggered_at", ">=", cutoff.isoformat())
+            .where(filter=FieldFilter("metric_key", "==", alert["metric_key"]))
+            .where(filter=FieldFilter("status", "==", "active"))
+            .where(filter=FieldFilter("triggered_at", ">=", cutoff.isoformat()))
             .stream()
         )
 
@@ -124,7 +125,7 @@ class AdminAlertsService:
         )
 
         if status_filter in ("active", "acknowledged"):
-            query = query.where("status", "==", status_filter)
+            query = query.where(filter=FieldFilter("status", "==", status_filter))
 
         all_docs = list(query.stream())
         total = len(all_docs)
@@ -177,7 +178,7 @@ class AdminAlertsService:
         """Count currently active (unacknowledged) alerts."""
         docs = list(
             self.db.collection("admin_alerts")
-            .where("status", "==", "active")
+            .where(filter=FieldFilter("status", "==", "active"))
             .stream()
         )
         return len(docs)

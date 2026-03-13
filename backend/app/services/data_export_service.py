@@ -5,6 +5,7 @@ from typing import Any
 
 import structlog
 from firebase_admin import firestore
+from google.cloud.firestore_v1.base_query import FieldFilter
 
 from app.core.firebase import get_firebase_app
 
@@ -48,21 +49,21 @@ class DataExportService:
         ops = [
             self._serialize_doc(doc.to_dict() or {})
             for doc in self.db.collection("operations")
-            .where("userId", "==", uid).stream()
+            .where(filter=FieldFilter("userId", "==", uid)).stream()
         ]
 
         # Recommendations
         recs = [
             self._serialize_doc(doc.to_dict() or {})
             for doc in self.db.collection("recommendations")
-            .where("userId", "==", uid).stream()
+            .where(filter=FieldFilter("userId", "==", uid)).stream()
         ]
 
         # Audit logs (user's own events only)
         logs = [
             self._serialize_doc(doc.to_dict() or {})
             for doc in self.db.collection("audit_logs")
-            .where("user_id", "==", uid).stream()
+            .where(filter=FieldFilter("user_id", "==", uid)).stream()
         ]
 
         # Record audit event

@@ -4,6 +4,7 @@ import { FirebaseError } from "firebase/app";
 import { signInWithEmailAndPassword } from "firebase/auth";
 import { ArrowRight, Loader2 } from "lucide-react";
 import { Syne } from "next/font/google";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useMemo, useState } from "react";
 
@@ -263,6 +264,16 @@ export default function LoginPage() {
                       : "border-white/[0.06] hover:border-white/[0.1]",
                   )}
                 />
+              </div>
+
+              {/* Forgot password */}
+              <div className="flex justify-end -mt-2">
+                <Link
+                  href="/forgot-password"
+                  className="text-[12px] text-white/25 hover:text-white/40 transition-colors"
+                >
+                  Esqueceu a senha?
+                </Link>
               </div>
 
               {/* Error */}
