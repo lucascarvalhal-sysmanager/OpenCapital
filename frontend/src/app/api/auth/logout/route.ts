@@ -9,11 +9,15 @@ export async function GET(request: NextRequest) {
   cookieStore.delete("terms_accepted");
   cookieStore.delete("assessment_completed");
 
-  // Use forwarded host/proto to build the correct redirect URL in production
-  // (request.nextUrl may resolve to the internal server address)
   const hdrs = await headers();
-  const forwardedHost = hdrs.get("x-forwarded-host") ?? hdrs.get("host") ?? request.nextUrl.host;
-  const forwardedProto = hdrs.get("x-forwarded-proto") ?? request.nextUrl.protocol.replace(":", "");
-  const redirectUrl = `${forwardedProto}://${forwardedHost}/login`;
-  return NextResponse.redirect(redirectUrl);
+  const forwardedHost = hdrs.get("x-forwarded-host");
+  const forwardedProto = hdrs.get("x-forwarded-proto") ?? "https";
+
+  // In production (Cloud Run), use x-forwarded-host which has the real domain.
+  // Fallback to request.url for local dev where forwarded headers don't exist.
+  if (forwardedHost) {
+    return NextResponse.redirect(`${forwardedProto}://${forwardedHost}/login`);
+  }
+
+  return NextResponse.redirect(new URL("/login", request.url));
 }
