@@ -439,36 +439,42 @@ export default function DashboardPage() {
           </aside>
         </div>
 
-        {/* ═══ EDITORIAL DIVIDER ═══ */}
-        <div className="space-y-[3px]">
-          <div className="h-px bg-primary/10" />
-          <div className="h-px bg-border/8" />
-        </div>
+        {/* ═══ PERFORMANCE (hidden when no data) ═══ */}
+        {(isLoading || hasKpis) && (
+          <>
+            <div className="space-y-[3px]">
+              <div className="h-px bg-primary/10" />
+              <div className="h-px bg-border/8" />
+            </div>
 
-        {/* ═══ PERFORMANCE ═══ */}
-        <PerformanceDashboard
-          data={data}
-          period={period}
-          isLoading={isLoading}
-          error={error}
-          isSlowLoad={isSlowLoad}
-          onPeriodChange={setPeriod}
-          onRetry={reload}
-        />
+            <PerformanceDashboard
+              data={data}
+              period={period}
+              isLoading={isLoading}
+              error={error}
+              isSlowLoad={isSlowLoad}
+              onPeriodChange={setPeriod}
+              onRetry={reload}
+            />
+          </>
+        )}
 
-        {/* ═══ DIVIDER ═══ */}
-        <div className="mx-auto h-px w-16 bg-gradient-to-r from-transparent via-border/15 to-transparent" />
+        {/* ═══ OPERATIONS HISTORY (hidden when no data) ═══ */}
+        {(isHistoryLoading || (history && !history.emptyState)) && (
+          <>
+            <div className="mx-auto h-px w-16 bg-gradient-to-r from-transparent via-border/15 to-transparent" />
 
-        {/* ═══ OPERATIONS HISTORY ═══ */}
-        <OperationsHistoryTable
-          data={history}
-          filters={historyFilters}
-          isLoading={isHistoryLoading}
-          error={historyError}
-          onFiltersChange={setHistoryFilters}
-          onPageChange={setHistoryPage}
-          onRetry={reloadHistory}
-        />
+            <OperationsHistoryTable
+              data={history}
+              filters={historyFilters}
+              isLoading={isHistoryLoading}
+              error={historyError}
+              onFiltersChange={setHistoryFilters}
+              onPageChange={setHistoryPage}
+              onRetry={reloadHistory}
+            />
+          </>
+        )}
 
         {/* ═══ FOOTER ═══ */}
         <footer className="flex items-center justify-between border-t border-border/8 py-5">
