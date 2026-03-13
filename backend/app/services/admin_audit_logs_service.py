@@ -293,7 +293,7 @@ class AdminAuditLogsService:
 
         # grouping accumulators
         agent_stats: dict[str, dict[str, Any]] = defaultdict(
-            lambda: {"agent_name": "", "total": 0, "success": 0, "error": 0}
+            lambda: {"agent_name": "", "total": 0, "success": 0, "error": 0, "tokens": 0}
         )
         tokens_by_day: dict[str, int] = defaultdict(int)
         calls_by_day: dict[str, dict[str, int]] = defaultdict(
@@ -370,6 +370,8 @@ class AdminAuditLogsService:
                     agent_stats[slug]["error"] += 1
                 else:
                     agent_stats[slug]["success"] += 1
+                if tokens > 0:
+                    agent_stats[slug]["tokens"] += tokens
                 if not agent_stats[slug]["agent_name"]:
                     agent_id = (
                         self._normalize_text(raw.get("agentId") or raw.get("agent_id"))
@@ -401,6 +403,8 @@ class AdminAuditLogsService:
                     "total": info["total"],
                     "success": info["success"],
                     "error": info["error"],
+                    "tokens": info["tokens"],
+                    "estimated_cost_usd": info["tokens"] / 1_000_000 * 10.0,
                 }
                 for slug, info in agent_stats.items()
             ],
@@ -542,6 +546,27 @@ class AdminAuditLogsService:
                     self._normalize_text(raw.get("agentId") or raw.get("agent_id"))
                     or ""
                 )
+
+        # --- news likes: klarifeed feedback ---
+        klarifeed_slug = "klarifeed-assistant"
+        total_news = 0
+        total_likes = 0
+        for snapshot in self.db.collection("news").stream():
+            raw = snapshot.to_dict() if hasattr(snapshot, "to_dict") else {}
+            if not isinstance(raw, dict):
+                continue
+            if raw.get("status") != "published":
+                continue
+            total_news += 1
+            like_count = raw.get("like_count", 0) or 0
+            if like_count > 0:
+                total_likes += like_count
+
+        if total_news > 0:
+            fs = flow_stats[klarifeed_slug]
+            fs["total_results"] += total_news
+            fs["total_with_feedback"] += total_likes
+            fs["hits"] += total_likes
 
         # --- merge both datasets ---
         all_slugs = set(flow_stats.keys()) | set(call_stats.keys())
