@@ -6,6 +6,7 @@ from typing import Any
 
 import structlog
 from firebase_admin import firestore
+from google.cloud.firestore_v1.base_query import FieldFilter
 
 from app.core.firebase import get_firebase_app
 
@@ -427,7 +428,7 @@ class GamificationService:
             # Sum XP events for the current week
             events_col = self.db.collection(f"users/{user_doc.id}/xp_events")
             try:
-                query = events_col.where("timestamp", ">=", week_start)
+                query = events_col.where(filter=FieldFilter("timestamp", ">=", week_start))
                 event_docs = list(query.stream())
             except Exception:
                 # Fallback: if where() not supported in fakes, stream all and filter
@@ -562,7 +563,7 @@ class GamificationService:
 
         events_col = self.db.collection(f"users/{user_id}/xp_events")
         try:
-            query = events_col.where("timestamp", ">=", week_start)
+            query = events_col.where(filter=FieldFilter("timestamp", ">=", week_start))
             event_docs = list(query.stream())
         except Exception:
             event_docs = list(events_col.stream())

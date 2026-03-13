@@ -19,7 +19,7 @@ classification:
 lastEdited: '2026-03-11'
 editHistory:
   - date: '2026-03-11'
-    changes: 'Adição do Klarifeed: feed de notícias financeiras por IA. FR55-FR61, MVP capability 16, atualização de jornadas Lucas/Carla, Integration Requirements (coleção news), NFRs de performance. Correlação carteira-notícia via macrotheme/theme. Referência UX: Perplexity Discover'
+    changes: 'Adição do Klarifeed (FR55-FR62) e integração ActiveCampaign (FR63-FR64). Klarifeed: MVP capability 16, jornadas Lucas/Carla, Integration Requirements (coleção news), NFRs de performance, correlação carteira-notícia, agente conversacional inline. ActiveCampaign: email boas-vindas com credenciais no webhook Hotmart + reset de senha custom. Integration Requirements atualizado'
   - date: '2026-03-05'
     changes: 'Educação redefinida: Panda Video (API) para vídeos gravados + Zoom para aulas ao vivo. Atualização de FR25-FR31, Integration Requirements, MVP Capabilities, journeys e Web App Architecture'
   - date: '2026-03-03'
@@ -267,6 +267,7 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 | Zoom | Aulas ao vivo — link/embed de sala, sem streaming próprio |
 | Biblioteca de materiais | Upload/download de PDFs e planilhas — storage próprio |
 | Klarifeed (coleção `news`) | Notícias financeiras geradas por IA já armazenadas no Firestore. Campos: title, slug, macrotheme, theme, paragraphs (com referências por parágrafo), thumbnail, status, published_at, year, month, day. Leitura pela plataforma |
+| ActiveCampaign | Plataforma de email transacional e automação. MVP: email de boas-vindas (com credenciais) no provisionamento via Hotmart + reset de senha custom. Futuro: campanhas, automações, nurturing. Comunicação via API REST com API key |
 | Chat de suporte | Widget de terceiro embeddado |
 
 ## Functional Requirements
@@ -279,6 +280,8 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 - FR4: Aceite obrigatório de termos de uso e disclaimer de risco antes do primeiro acesso
 - FR5: Assessment inicial classifica nível (iniciante/intermediário/avançado)
 - FR6: Ambiente configurado automaticamente baseado no assessment
+- FR63: Email de boas-vindas enviado via ActiveCampaign com credenciais de acesso (email + senha temporária) no momento da criação da conta via webhook Hotmart
+- FR64: Reset de senha via flow custom — usuário solicita, backend gera link seguro e dispara email via ActiveCampaign. Não utiliza o flow nativo do Firebase Auth
 
 ### Registry e Infraestrutura de Agentes de IA
 
@@ -352,7 +355,8 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 - FR58: Página dedicada Klarifeed exibe todas as notícias do dia em formato editorial, com paginação para navegação do histórico
 - FR59: Trader pode dar like em notícias como validação de qualidade do conteúdo gerado
 - FR60: Lógica de correlação carteira-notícia cruza macrotheme/theme das notícias com os setores/ativos da carteira do usuário para priorizar exibição no dashboard
-- FR61: Klarifeed disponível apenas para usuários autenticados (fase 1). Exposição pública e interação via agente de IA planejadas para fases futuras
+- FR61: Klarifeed disponível apenas para usuários autenticados (fase 1). Exposição pública planejada para fase futura
+- FR62: Página de artigo individual exibe agente conversacional inline (estilo Perplexity "Ask follow-up") que responde perguntas sobre a notícia e assuntos correlacionados. Agente recebe state com perfil do usuário (nome, experiência, tolerância a risco, perfil de investimento) + conteúdo da notícia. Conversa efêmera. Agente cadastrado no registry (Epic 5) mas só ativa na página do artigo — no dashboard, click redireciona para `/news`
 
 ### Suporte & Acesso
 

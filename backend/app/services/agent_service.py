@@ -472,12 +472,27 @@ class AgentService:
                 request_id=request_id,
             )
         except NonTransientProviderError as exc:
+            duration_ms = int((perf_counter() - started_at) * 1000)
+            try:
+                self.audit_service.log_flow_execution(
+                    agent_slug=agent.get("slug") or normalized_agent_id,
+                    user_id=effective_user_id,
+                    input_data=normalized_input,
+                    output_data=None,
+                    status="error",
+                    request_id=request_id,
+                    duration_ms=duration_ms,
+                    error_detail=str(exc),
+                )
+            except Exception:
+                logger.warning("audit_log_failed", agent_id=normalized_agent_id, request_id=request_id)
             raise AppException(
                 code="AGENT_RUNTIME_ERROR",
                 detail=str(exc),
                 status_code=exc.status_code,
             ) from exc
         except TransientProviderError as exc:
+            duration_ms = int((perf_counter() - started_at) * 1000)
             self._record_failure_and_maybe_open(normalized_agent_id)
             logger.warning(
                 "agent_runtime_unavailable",
@@ -486,6 +501,19 @@ class AgentService:
                 caller_uid=caller_uid,
                 error=str(exc),
             )
+            try:
+                self.audit_service.log_flow_execution(
+                    agent_slug=agent.get("slug") or normalized_agent_id,
+                    user_id=effective_user_id,
+                    input_data=normalized_input,
+                    output_data=None,
+                    status="error",
+                    request_id=request_id,
+                    duration_ms=duration_ms,
+                    error_detail=str(exc),
+                )
+            except Exception:
+                logger.warning("audit_log_failed", agent_id=normalized_agent_id, request_id=request_id)
             raise AppException(
                 code="AGENT_RUNTIME_UNAVAILABLE",
                 detail="Agente temporariamente indisponivel",
@@ -498,6 +526,21 @@ class AgentService:
         envelope = self._build_envelope(agent=agent, raw_result=normalized_result, session_id=session_id)
         envelope["status"] = "success"
         envelope["duration_ms"] = int((perf_counter() - started_at) * 1000)
+
+        # Audit log: record successful agent interaction
+        try:
+            self.audit_service.log_flow_execution(
+                agent_slug=agent.get("slug") or normalized_agent_id,
+                user_id=effective_user_id,
+                input_data=normalized_input,
+                output_data=envelope.get("result"),
+                status="success",
+                request_id=request_id,
+                duration_ms=envelope["duration_ms"],
+            )
+        except Exception:
+            logger.warning("audit_log_failed", agent_id=normalized_agent_id, request_id=request_id)
+
         return envelope
 
     def submit_feedback(

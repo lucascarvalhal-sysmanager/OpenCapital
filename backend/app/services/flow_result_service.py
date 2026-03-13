@@ -7,6 +7,7 @@ from typing import Any
 
 import structlog
 from firebase_admin import firestore
+from google.cloud.firestore_v1.base_query import FieldFilter
 
 from app.core.firebase import get_firebase_app, get_storage_bucket
 
@@ -96,8 +97,8 @@ class FlowResultService:
 
         query = (
             self.db.collection("flow_results")
-            .where("userId", "==", user_id)
-            .where("agentSlug", "==", agent_slug)
+            .where(filter=FieldFilter("userId", "==", user_id))
+            .where(filter=FieldFilter("agentSlug", "==", agent_slug))
             .order_by("createdAt", direction=firestore.Query.DESCENDING)
         )
 

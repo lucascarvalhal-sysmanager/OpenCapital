@@ -18,6 +18,12 @@ class Settings(BaseSettings):
     panda_video_api_key: str | None = None
     initial_credentials_email_provider: str = "stub"
     initial_credentials_email_sender: str | None = None
+    activecampaign_api_url: str | None = None
+    activecampaign_api_key: str | None = None
+    activecampaign_welcome_tag_id: str | None = None
+    activecampaign_temp_password_field_id: str | None = None
+    activecampaign_reset_tag_id: str | None = None
+    activecampaign_reset_link_field_id: str | None = None
     rate_limit_window_seconds: int = 60
     rate_limit_max_requests_ip: int = 3
     rate_limit_max_requests_user: int = 3

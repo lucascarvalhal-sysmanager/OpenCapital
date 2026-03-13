@@ -4,6 +4,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from firebase_admin import firestore
+from google.cloud.firestore_v1.base_query import FieldFilter
 
 from app.core.firebase import get_firebase_app
 
@@ -103,7 +104,7 @@ class AdminMetricsService:
                 self.db.collection("users")
                 .document(user_id)
                 .collection("xp_events")
-                .where("created_at", ">=", since)
+                .where(filter=FieldFilter("created_at", ">=", since))
             )
             for event_doc in xp_ref.stream():
                 event_data = event_doc.to_dict() or {}

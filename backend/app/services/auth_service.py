@@ -4,17 +4,41 @@ import secrets
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
+import structlog
 from firebase_admin import auth, firestore
 
 from app.core.config import Settings, get_settings
 from app.core.firebase import get_firebase_app
 from app.schemas.webhook import HotmartWebhookEvent
 
+logger = structlog.get_logger("auth_service")
+
 
 @dataclass(slots=True)
 class StubEmailSender:
     def send_initial_credentials(self, *, email: str, temporary_password: str, request_id: str) -> None:
         return None
+
+
+class ActiveCampaignEmailSender:
+    """Adapter that wraps ActiveCampaignService to match the email_sender contract."""
+
+    def __init__(self, *, settings: Settings | None = None) -> None:
+        from app.services.activecampaign_service import ActiveCampaignService
+
+        self._ac_service = ActiveCampaignService(settings=settings)
+
+    def send_initial_credentials(self, *, email: str, temporary_password: str, request_id: str) -> None:
+        self._ac_service.send_welcome_email(
+            email=email,
+            temporary_password=temporary_password,
+        )
+
+
+def _build_email_sender(settings: Settings) -> StubEmailSender | ActiveCampaignEmailSender:
+    if settings.initial_credentials_email_provider == "activecampaign":
+        return ActiveCampaignEmailSender(settings=settings)
+    return StubEmailSender()
 
 
 class HotmartWebhookService:
@@ -24,12 +48,12 @@ class HotmartWebhookService:
         settings: Settings | None = None,
         auth_client=None,
         db_client=None,
-        email_sender: StubEmailSender | None = None,
+        email_sender: StubEmailSender | ActiveCampaignEmailSender | None = None,
     ) -> None:
         self.settings = settings or get_settings()
         self.auth_client = auth_client or auth
         self.db = db_client or firestore.client(app=get_firebase_app())
-        self.email_sender = email_sender or StubEmailSender()
+        self.email_sender = email_sender or _build_email_sender(self.settings)
 
     def process_hotmart_event(self, event: HotmartWebhookEvent, request_id: str) -> dict:
         if self._try_mark_event_processing(event.request_id):
@@ -123,11 +147,24 @@ class HotmartWebhookService:
             )
 
         if temporary_password:
-            self.email_sender.send_initial_credentials(
-                email=event.email,
-                temporary_password=temporary_password,
-                request_id=request_id,
-            )
+            try:
+                self.email_sender.send_initial_credentials(
+                    email=event.email,
+                    temporary_password=temporary_password,
+                    request_id=request_id,
+                )
+                logger.info(
+                    "welcome_email_sent",
+                    email=event.email,
+                    request_id=request_id,
+                )
+            except Exception:
+                logger.error(
+                    "welcome_email_failed",
+                    email=event.email,
+                    request_id=request_id,
+                    exc_info=True,
+                )
 
     def _handle_cancellation(self, *, event: HotmartWebhookEvent, request_id: str) -> bool:
         user_not_found_error = getattr(self.auth_client, "UserNotFoundError", Exception)
