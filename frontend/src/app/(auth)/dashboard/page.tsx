@@ -6,11 +6,15 @@ import {
   Activity,
   ArrowUpRight,
   ChevronRight,
+  Clock,
+  Crosshair,
+  Flame,
+  Shield,
+  TrendingUp,
 } from "lucide-react";
 
 import { AgentAccuracyCard } from "@/components/dashboard/AgentAccuracyCard";
 import { KlarifeedSection } from "@/components/dashboard/KlarifeedSection";
-import { DataUpdateStatus } from "@/components/dashboard/DataUpdateStatus";
 import { OperationsHistoryTable } from "@/components/dashboard/OperationsHistoryTable";
 import { PerformanceDashboard } from "@/components/dashboard/PerformanceDashboard";
 import { GamificationSidebar } from "@/components/gamification/GamificationSidebar";
@@ -21,6 +25,14 @@ import { useAuthStore } from "@/stores/auth-store";
 import { apiRequest } from "@/lib/api-client";
 import type { AgentCatalogEntry, AgentFromAPI } from "@/lib/agent-catalog";
 import { mergeWithVisual } from "@/lib/agent-catalog";
+import {
+  formatExperienceYears,
+  formatInvestmentMode,
+  formatInvestmentProfile,
+  formatMarketKnowledge,
+  formatRiskTolerance,
+  getTraderLevelConfig,
+} from "@/lib/profile";
 import { cn } from "@/lib/utils";
 
 /* ─── Agent Card ─── */
@@ -235,10 +247,12 @@ export default function DashboardPage() {
             </div>
 
             <div className="stagger-children space-y-4">
-              {/* Welcome card */}
+              {/* User profile card */}
               <div className="relative overflow-hidden rounded-xl border border-border/40 bg-card">
                 <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-primary/[0.04] via-transparent to-transparent" />
-                <div className="relative flex items-center gap-4 p-4">
+
+                {/* Header: avatar + name + level badge */}
+                <div className="relative flex items-center gap-4 p-4 pb-3">
                   <div className="relative shrink-0">
                     <div className="absolute -inset-0.5 rounded-full bg-gradient-to-br from-primary/20 to-primary/5 blur-sm" />
                     <div className="relative flex size-11 items-center justify-center rounded-full border border-primary/20 bg-gradient-to-br from-primary/20 to-primary/5 text-[16px] font-bold text-foreground/80">
@@ -253,22 +267,72 @@ export default function DashboardPage() {
                       {displayName}
                     </p>
                   </div>
-                  <span className="flex items-center gap-1.5 rounded-md bg-profit/8 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-profit/60">
-                    <span className="inline-block size-1.5 rounded-full bg-profit animate-pulse-green" />
-                    Online
-                  </span>
+                  {profile?.traderLevel && (() => {
+                    const lvl = getTraderLevelConfig(profile.traderLevel);
+                    return (
+                      <span className={cn(
+                        "rounded-md border px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider",
+                        lvl.color, lvl.bg, lvl.border,
+                      )}>
+                        {lvl.label}
+                      </span>
+                    );
+                  })()}
                 </div>
-              </div>
 
-              <DataUpdateStatus
-                lastDataUpdateAt={accuracyStatus?.lastDataUpdateAt ?? null}
-                staleData={accuracyStatus?.staleData ?? false}
-                staleThresholdHours={
-                  accuracyStatus?.staleThresholdHours ?? 24
-                }
-                isLoading={isAccuracyLoading}
-                error={accuracyError}
-              />
+                {/* Assessment traits */}
+                {profile?.assessmentCompleted && (
+                  <div className="relative border-t border-border/20 px-4 py-3">
+                    <div className="grid grid-cols-2 gap-x-3 gap-y-2.5">
+                      <div className="flex items-center gap-2">
+                        <TrendingUp className="size-3 shrink-0 text-primary/40" />
+                        <div className="min-w-0">
+                          <p className="text-[8px] font-semibold uppercase tracking-wider text-muted-foreground/40">Perfil</p>
+                          <p className="truncate text-[11px] font-medium text-foreground/70">
+                            {formatInvestmentProfile(profile.investmentProfile)}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Clock className="size-3 shrink-0 text-primary/40" />
+                        <div className="min-w-0">
+                          <p className="text-[8px] font-semibold uppercase tracking-wider text-muted-foreground/40">Horizonte</p>
+                          <p className="truncate text-[11px] font-medium text-foreground/70">
+                            {formatInvestmentMode(profile.investmentMode)}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Shield className="size-3 shrink-0 text-primary/40" />
+                        <div className="min-w-0">
+                          <p className="text-[8px] font-semibold uppercase tracking-wider text-muted-foreground/40">Risco</p>
+                          <p className="truncate text-[11px] font-medium text-foreground/70">
+                            {formatRiskTolerance(profile.riskToleranceLevel)}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Crosshair className="size-3 shrink-0 text-primary/40" />
+                        <div className="min-w-0">
+                          <p className="text-[8px] font-semibold uppercase tracking-wider text-muted-foreground/40">Mercado</p>
+                          <p className="truncate text-[11px] font-medium text-foreground/70">
+                            {formatMarketKnowledge(profile.marketKnowledge)}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Flame className="size-3 shrink-0 text-primary/40" />
+                        <div className="min-w-0">
+                          <p className="text-[8px] font-semibold uppercase tracking-wider text-muted-foreground/40">Experiencia</p>
+                          <p className="truncate text-[11px] font-medium text-foreground/70">
+                            {formatExperienceYears(profile.experienceYears)}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
 
               <AgentAccuracyCard
                 data={accuracyStatus}
