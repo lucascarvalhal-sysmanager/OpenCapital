@@ -4,13 +4,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Activity,
-  ArrowRight,
   ArrowUpRight,
   ChevronRight,
-  Crosshair,
-  Sparkles,
-  TrendingUp,
-  Zap,
 } from "lucide-react";
 
 import { AgentAccuracyCard } from "@/components/dashboard/AgentAccuracyCard";
@@ -19,7 +14,6 @@ import { DataUpdateStatus } from "@/components/dashboard/DataUpdateStatus";
 import { OperationsHistoryTable } from "@/components/dashboard/OperationsHistoryTable";
 import { PerformanceDashboard } from "@/components/dashboard/PerformanceDashboard";
 import { GamificationSidebar } from "@/components/gamification/GamificationSidebar";
-import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useDashboard } from "@/hooks/use-dashboard";
 import { useProfile } from "@/hooks/use-profile";
@@ -119,41 +113,6 @@ function AgentCardComponent({
   );
 }
 
-/* ─── KPI Metric ─── */
-
-function KpiMetric({
-  label,
-  value,
-  valueColor,
-  icon: MetricIcon,
-}: {
-  label: string;
-  value: string;
-  valueColor?: string;
-  icon: typeof TrendingUp;
-}) {
-  return (
-    <div className="flex items-center gap-3">
-      <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/8">
-        <MetricIcon className="size-3.5 text-primary/60" />
-      </div>
-      <div className="min-w-0">
-        <p className="text-[9px] font-bold uppercase tracking-[0.15em] text-muted-foreground/50">
-          {label}
-        </p>
-        <p
-          className={cn(
-            "font-mono text-[14px] font-semibold tracking-tight",
-            valueColor ?? "text-foreground/80",
-          )}
-        >
-          {value}
-        </p>
-      </div>
-    </div>
-  );
-}
-
 /* ─── Page ─── */
 
 type AgentsPayload = { agents?: AgentFromAPI[] };
@@ -211,83 +170,6 @@ export default function DashboardPage() {
   return (
     <main className="texture-dot-grid min-h-screen">
       <div className="mx-auto max-w-7xl space-y-8 px-4 py-6 sm:px-6">
-        {/* ═══ HERO WELCOME ═══ */}
-        <header className="animate-capital-reveal relative overflow-hidden rounded-xl border border-border/40 bg-card">
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-primary/[0.03] via-transparent to-transparent" />
-
-          <div className="relative flex items-center gap-5 p-5 sm:p-6">
-            {/* Avatar */}
-            <div className="relative">
-              <div className="absolute -inset-1 rounded-full bg-gradient-to-br from-primary/20 to-primary/5 blur-sm" />
-              <div className="relative flex size-13 items-center justify-center rounded-full border border-primary/20 bg-gradient-to-br from-primary/20 to-primary/5 text-[18px] font-bold text-foreground/80">
-                {displayName.charAt(0).toUpperCase()}
-              </div>
-            </div>
-
-            <div className="min-w-0 flex-1">
-              <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-muted-foreground/50">
-                Bem-vindo de volta
-              </p>
-              <p
-                className="truncate text-[20px] font-semibold tracking-tight text-foreground/85 capitalize"
-              >
-                {displayName}
-              </p>
-            </div>
-
-            <div className="hidden items-center gap-4 sm:flex">
-              <span className="flex items-center gap-1.5 rounded-md bg-profit/8 px-2.5 py-1 text-[9px] font-bold uppercase tracking-wider text-profit/60">
-                <span className="inline-block size-1.5 rounded-full bg-profit animate-pulse-green" />
-                Online
-              </span>
-              <div className="h-4 w-px bg-border/10" />
-              <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground/25">
-                <Sparkles className="size-3" />
-                Plano Pro
-              </span>
-            </div>
-          </div>
-        </header>
-
-        {/* ═══ KPI STRIP ═══ */}
-        {hasKpis && (
-          <div
-            className="animate-capital-reveal grid grid-cols-1 gap-3 sm:grid-cols-3"
-            style={{ animationDelay: "100ms" }}
-          >
-            <div className="rounded-xl border border-border/40 bg-card px-4 py-3.5 transition-colors hover:bg-card/80">
-              <KpiMetric
-                label="Rentabilidade"
-                value={`${data.kpis.totalReturnPct >= 0 ? "+" : ""}${data.kpis.totalReturnPct.toFixed(2)}%`}
-                valueColor={
-                  data.kpis.totalReturnPct >= 0 ? "text-profit" : "text-loss"
-                }
-                icon={TrendingUp}
-              />
-            </div>
-            <div className="rounded-xl border border-border/40 bg-card px-4 py-3.5 transition-colors hover:bg-card/80">
-              <KpiMetric
-                label="vs CDI"
-                value={`${data.kpis.vsCdiMultiple.toFixed(2)}x`}
-                icon={Crosshair}
-              />
-            </div>
-            <div className="rounded-xl border border-border/40 bg-card px-4 py-3.5 transition-colors hover:bg-card/80">
-              <KpiMetric
-                label="Saldo"
-                value={(data.kpis.currentBalanceCents / 100).toLocaleString(
-                  "pt-BR",
-                  {
-                    style: "currency",
-                    currency: "BRL",
-                  },
-                )}
-                icon={Zap}
-              />
-            </div>
-          </div>
-        )}
-
         {/* ═══ MAIN GRID ═══ */}
         <div className="grid gap-8 lg:grid-cols-3">
           {/* ─── Left: Klarifeed + Agents ─── */}
@@ -353,12 +235,31 @@ export default function DashboardPage() {
             </div>
 
             <div className="stagger-children space-y-4">
-              <AgentAccuracyCard
-                data={accuracyStatus}
-                isLoading={isAccuracyLoading}
-                error={accuracyError}
-                onRetry={reloadAccuracyStatus}
-              />
+              {/* Welcome card */}
+              <div className="relative overflow-hidden rounded-xl border border-border/40 bg-card">
+                <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-primary/[0.04] via-transparent to-transparent" />
+                <div className="relative flex items-center gap-4 p-4">
+                  <div className="relative shrink-0">
+                    <div className="absolute -inset-0.5 rounded-full bg-gradient-to-br from-primary/20 to-primary/5 blur-sm" />
+                    <div className="relative flex size-11 items-center justify-center rounded-full border border-primary/20 bg-gradient-to-br from-primary/20 to-primary/5 text-[16px] font-bold text-foreground/80">
+                      {displayName.charAt(0).toUpperCase()}
+                    </div>
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-muted-foreground/50">
+                      Bem-vindo de volta
+                    </p>
+                    <p className="truncate text-[16px] font-semibold tracking-tight text-foreground/85 capitalize">
+                      {displayName}
+                    </p>
+                  </div>
+                  <span className="flex items-center gap-1.5 rounded-md bg-profit/8 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-profit/60">
+                    <span className="inline-block size-1.5 rounded-full bg-profit animate-pulse-green" />
+                    Online
+                  </span>
+                </div>
+              </div>
+
               <DataUpdateStatus
                 lastDataUpdateAt={accuracyStatus?.lastDataUpdateAt ?? null}
                 staleData={accuracyStatus?.staleData ?? false}
@@ -369,72 +270,14 @@ export default function DashboardPage() {
                 error={accuracyError}
               />
 
-              <GamificationSidebar />
+              <AgentAccuracyCard
+                data={accuracyStatus}
+                isLoading={isAccuracyLoading}
+                error={accuracyError}
+                onRetry={reloadAccuracyStatus}
+              />
 
-              {/* Compact performance */}
-              {hasKpis && (
-                <div className="rounded-xl border border-border/40 bg-card p-4">
-                  <div className="mb-3 flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <TrendingUp className="size-3.5 text-primary/50" />
-                      <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground/50">
-                        Performance
-                      </span>
-                    </div>
-                    <Link
-                      href="#performance"
-                      className="flex items-center gap-1 text-[10px] text-primary/40 transition-colors hover:text-primary/70"
-                    >
-                      Ver completo
-                      <ArrowRight className="size-2.5" />
-                    </Link>
-                  </div>
-                  <div className="space-y-2.5">
-                    {[
-                      {
-                        label: "Rentabilidade",
-                        value: `${data.kpis.totalReturnPct >= 0 ? "+" : ""}${data.kpis.totalReturnPct.toFixed(2)}%`,
-                        color:
-                          data.kpis.totalReturnPct >= 0
-                            ? "text-profit"
-                            : "text-loss",
-                      },
-                      {
-                        label: "vs CDI",
-                        value: `${data.kpis.vsCdiMultiple.toFixed(2)}x`,
-                        color: undefined,
-                      },
-                      {
-                        label: "Saldo",
-                        value: (
-                          data.kpis.currentBalanceCents / 100
-                        ).toLocaleString("pt-BR", {
-                          style: "currency",
-                          currency: "BRL",
-                        }),
-                        color: undefined,
-                      },
-                    ].map((row) => (
-                      <div
-                        key={row.label}
-                        className="flex items-center justify-between border-b border-border/6 pb-2.5 last:border-0 last:pb-0"
-                      >
-                        <span className="text-[11px] text-muted-foreground/50">
-                          {row.label}
-                        </span>
-                        <span
-                          className={cn(
-                            "font-mono text-[12px] font-semibold",
-                            row.color ?? "text-foreground/70",
-                          )}
-                        >
-                          {row.value}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
+              <GamificationSidebar />
             </div>
           </aside>
         </div>

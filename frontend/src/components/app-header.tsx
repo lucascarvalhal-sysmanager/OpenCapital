@@ -46,9 +46,9 @@ const NAV_BY_ROLE: Record<string, readonly NavItem[]> = {
 
 const DEFAULT_NAV: readonly NavItem[] = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/news", label: "Klarifeed", icon: Newspaper },
   { href: "/agents", label: "Agentes", icon: Brain },
   { href: "/education/live", label: "Capital School", icon: GraduationCap },
-  { href: "/news", label: "Klarifeed", icon: Newspaper },
 ];
 
 export function AppHeader() {
