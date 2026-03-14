@@ -283,6 +283,43 @@ class AgentService:
         return None
 
     @staticmethod
+    def _extract_usage_metadata(raw: Any) -> dict[str, Any]:
+        """Aggregate token usage and model info from ADK event array."""
+        if not isinstance(raw, list):
+            return {}
+
+        model_version = None
+        total_prompt = 0
+        total_candidates = 0
+        total_thoughts = 0
+        total_tokens = 0
+
+        for event in raw:
+            if not isinstance(event, dict):
+                continue
+            if not model_version and event.get("modelVersion"):
+                model_version = event["modelVersion"]
+            usage = event.get("usageMetadata")
+            if not isinstance(usage, dict):
+                continue
+            total_prompt += usage.get("promptTokenCount", 0)
+            total_candidates += usage.get("candidatesTokenCount", 0)
+            total_thoughts += usage.get("thoughtsTokenCount", 0)
+            total_tokens += usage.get("totalTokenCount", 0)
+
+        result: dict[str, Any] = {}
+        if model_version:
+            result["model"] = model_version
+        if total_tokens > 0:
+            result["tokens"] = {
+                "prompt": total_prompt,
+                "candidates": total_candidates,
+                "thoughts": total_thoughts,
+                "total": total_tokens,
+            }
+        return result
+
+    @staticmethod
     def _normalize_runtime_response(raw: Any, *, result_mode: str) -> dict[str, Any]:
         """Normalize heterogeneous runtime responses into ``{result, session_id}``."""
 
@@ -522,6 +559,7 @@ class AgentService:
 
         self._record_success(normalized_agent_id)
         result_mode = agent.get("result_mode", "markdown")
+        usage_extra = self._extract_usage_metadata(raw_result)
         normalized_result = self._normalize_runtime_response(raw_result, result_mode=result_mode)
         envelope = self._build_envelope(agent=agent, raw_result=normalized_result, session_id=session_id)
         envelope["status"] = "success"
@@ -537,6 +575,7 @@ class AgentService:
                 status="success",
                 request_id=request_id,
                 duration_ms=envelope["duration_ms"],
+                extra=usage_extra or None,
             )
         except Exception:
             logger.warning("audit_log_failed", agent_id=normalized_agent_id, request_id=request_id)

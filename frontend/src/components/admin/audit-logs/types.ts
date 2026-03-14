@@ -13,6 +13,8 @@ export type AuditMetricsResponse = {
     total: number;
     success: number;
     error: number;
+    tokens: number;
+    estimated_cost_usd: number;
   }>;
   tokens_by_day: Array<{
     date: string;

@@ -56,7 +56,7 @@ const currFmt = new Intl.NumberFormat("en-US", {
   style: "currency",
   currency: "USD",
   minimumFractionDigits: 2,
-  maximumFractionDigits: 4,
+  maximumFractionDigits: 2,
 });
 
 const AXIS_TICK = { fill: "hsl(var(--muted-foreground))", fontSize: 11 };
@@ -235,31 +235,13 @@ export function AuditMetricsDashboard() {
           {/* Calls by Agent */}
           <Card className="border-border/40 bg-card/60 backdrop-blur-sm">
             <CardHeader>
-              <CardTitle>Chamadas por Agente</CardTitle>
+              <CardTitle>Custo por Agente</CardTitle>
             </CardHeader>
             <CardContent>
               {isLoading ? (
                 <ChartSkeleton />
               ) : data?.calls_by_agent && data.calls_by_agent.length > 0 ? (
-                <ResponsiveContainer width="100%" height={Math.max(200, data.calls_by_agent.length * 40)}>
-                  <BarChart
-                    data={data.calls_by_agent}
-                    layout="vertical"
-                    margin={{ top: 0, right: 12, bottom: 0, left: 0 }}
-                  >
-                    <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                    <XAxis type="number" tick={AXIS_TICK} />
-                    <YAxis
-                      type="category"
-                      dataKey="agent_name"
-                      tick={AXIS_TICK}
-                      width={120}
-                    />
-                    <RechartsTooltip contentStyle={TOOLTIP_STYLE} />
-                    <Bar dataKey="success" stackId="a" fill="#10b981" name="Sucesso" radius={[0, 0, 0, 0]} />
-                    <Bar dataKey="error" stackId="a" fill="#ef4444" name="Erro" radius={[0, 4, 4, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
+                <AgentCostTable agents={data.calls_by_agent} />
               ) : (
                 <EmptyChart />
               )}
@@ -487,6 +469,63 @@ function TopUsersTable({
               </td>
               <td className="py-2 text-right tabular-nums">
                 {currFmt.format(user.estimated_cost_usd)}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function AgentCostTable({
+  agents,
+}: {
+  agents: AuditMetricsResponse["calls_by_agent"];
+}) {
+  const maxCost = Math.max(...agents.map((a) => a.estimated_cost_usd), 0.01);
+
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-xs">
+        <thead>
+          <tr className="border-b border-border/40 text-left text-muted-foreground">
+            <th className="pb-2 pr-2 font-medium">Agente</th>
+            <th className="pb-2 pr-2 font-medium text-right">Chamadas</th>
+            <th className="pb-2 pr-2 font-medium text-right">Tokens</th>
+            <th className="pb-2 font-medium text-right">Custo Est.</th>
+          </tr>
+        </thead>
+        <tbody>
+          {agents.map((agent) => (
+            <tr key={agent.agent_slug} className="border-b border-border/20">
+              <td className="py-2 pr-2">
+                <div>
+                  <span className="font-medium">{agent.agent_name || agent.agent_slug}</span>
+                  <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-muted">
+                    <div
+                      className="h-full rounded-full bg-emerald-500/70"
+                      style={{
+                        width: `${(agent.estimated_cost_usd / maxCost) * 100}%`,
+                      }}
+                    />
+                  </div>
+                </div>
+              </td>
+              <td className="py-2 pr-2 text-right tabular-nums">
+                <div>
+                  <span>{numFmt.format(agent.total)}</span>
+                  <div className="mt-0.5 flex justify-end gap-1.5 text-[10px]">
+                    <span className="text-emerald-400">{numFmt.format(agent.success)} ok</span>
+                    <span className="text-red-400">{numFmt.format(agent.error)} err</span>
+                  </div>
+                </div>
+              </td>
+              <td className="py-2 pr-2 text-right tabular-nums">
+                {numFmt.format(agent.tokens)}
+              </td>
+              <td className="py-2 text-right tabular-nums font-medium">
+                {currFmt.format(agent.estimated_cost_usd)}
               </td>
             </tr>
           ))}
