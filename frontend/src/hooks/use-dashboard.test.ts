@@ -13,7 +13,9 @@ describe("use-dashboard helpers", () => {
       series: [{ date: "2026-03-01", portfolioReturnPct: 1.2, cdiReturnPct: 0.2 }],
       period: "30d" as const,
       emptyState: false,
-      updatedAt: "2026-03-07T00:00:00+00:00"
+      updatedAt: "2026-03-07T00:00:00+00:00",
+      pluggyBalanceCents: null,
+      lastPluggySyncAt: null,
     };
 
     const updated = applyRealtimePayload(current, {
@@ -38,7 +40,9 @@ describe("use-dashboard helpers", () => {
       series: [{ date: "2026-03-01", portfolioReturnPct: 1.2, cdiReturnPct: 0.2 }],
       period: "30d" as const,
       emptyState: false,
-      updatedAt: "2026-03-07T00:00:00+00:00"
+      updatedAt: "2026-03-07T00:00:00+00:00",
+      pluggyBalanceCents: null,
+      lastPluggySyncAt: null,
     };
 
     const updated = applyRealtimePayload(current, {

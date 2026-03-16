@@ -60,11 +60,16 @@ FR36: Trader recebe desafios semanais com recompensas maiores de XP
 FR37: Trader visualiza ranking semanal (leaderboard) com posicao entre os Top 50
 FR38: Admin configura missoes diarias, desafios semanais e regras de XP
 
-**Input de Dados Operacionais:**
-FR39: Operador insere resultados do bot Nelogica via formulario dedicado
-FR40: Validacao de dados inseridos (valores, ativos, timestamps)
-FR41: Dados integrados nos dashboards de todos os traders
-FR42: Dados disponiveis para consumo futuro pelos agentes (Phase 2)
+**~~Input de Dados Operacionais~~ (CANCELADO — substituido por Pluggy Open Finance):**
+~~FR39-FR42: Cancelados — substituidos por FR65-FR70~~
+
+**Pluggy Open Finance — Conexao de Investimentos:**
+FR65: Trader conecta contas de investimento via Pluggy Connect Widget
+FR66: Trader pode conectar multiplas instituicoes financeiras
+FR67: Dados de investimentos (posicoes, saldos, transacoes) sincronizados e exibidos no dashboard
+FR68: Sync diario automatico via Cloud Run scheduler
+FR69: Trader pode solicitar sync manual sob demanda
+FR70: Dados de investimentos disponiveis para agentes e correlacao Klarifeed
 
 **Painel Administrativo:**
 FR43: Admin gerencia catalogo de cursos e produtos
@@ -176,10 +181,10 @@ NFR24: Desktop experiencia primaria, tablet funcional, mobile desejavel
 | FR36 | Epic 4 | Desafios semanais |
 | FR37 | Epic 4 | Leaderboard |
 | FR38 | Epic 4 | Admin config gamificacao |
-| FR39 | Epic 6 | Input Nelogica |
-| FR40 | Epic 6 | Validacao dados |
-| FR41 | Epic 6 | Integracao dashboards |
-| FR42 | Epic 6 | Dados para agentes |
+| ~~FR39~~ | ~~Epic 6~~ | ~~Input Nelogica~~ → Cancelado, substituido por FR65 |
+| ~~FR40~~ | ~~Epic 6~~ | ~~Validacao dados~~ → Cancelado, substituido por FR66 |
+| ~~FR41~~ | ~~Epic 6~~ | ~~Integracao dashboards~~ → Cancelado, substituido por FR67 |
+| ~~FR42~~ | ~~Epic 6~~ | ~~Dados para agentes~~ → Cancelado, substituido por FR70 |
 | FR43 | Epic 7 | Catalogo cursos |
 | FR44 | Epic 7 | Metricas negocio |
 | FR45 | Epic 7 | Alertas criticos |
@@ -202,8 +207,14 @@ NFR24: Desktop experiencia primaria, tablet funcional, mobile desejavel
 | FR62 | Epic 9 | Agente conversacional inline no artigo |
 | FR63 | Epic 1 | Email boas-vindas via ActiveCampaign |
 | FR64 | Epic 1 | Reset de senha custom via ActiveCampaign |
+| FR65 | Epic 10 | Conexao via Pluggy Connect Widget |
+| FR66 | Epic 10 | Multiplas instituicoes |
+| FR67 | Epic 10 | Dados investimentos no dashboard |
+| FR68 | Epic 10 | Sync diario Cloud Run scheduler |
+| FR69 | Epic 10 | Sync manual sob demanda |
+| FR70 | Epic 10 | Dados para agentes e correlacao Klarifeed |
 
-Cobertura: 52/52 FRs mapeados.
+Cobertura: 54/54 FRs mapeados (FR39-FR42 cancelados, substituidos por FR65-FR70).
 
 ## Epic List
 
@@ -227,9 +238,9 @@ Traders acumulam XP, progridem em ranks, mantem streaks, completam missoes diari
 Traders acessam paginas dedicadas por agente. Admins configuram apenas chave/valor dos endpoints dos agentes suportados. Backend executa flows especificos por agente, usando o endpoint configurado como uma etapa do processo. Auditoria, feedback e observabilidade permanecem consistentes.
 **FRs cobertos:** FR7, FR8, FR9, FR10, FR11, FR24
 
-### Epic 6: Input de Dados Operacionais
-Operador insere resultados das operacoes do bot Nelogica via formulario dedicado com validacao. Dados alimentam automaticamente os dashboards de todos os traders.
-**FRs cobertos:** FR39, FR40, FR41, FR42
+### ~~Epic 6: Input de Dados Operacionais~~ (CANCELADO)
+~~Operador insere resultados das operacoes do bot Nelogica via formulario dedicado com validacao.~~ Substituido por Epic 10 (Pluggy Open Finance).
+**FRs cobertos:** ~~FR39, FR40, FR41, FR42~~ → Cancelados
 
 ### Epic 7: Painel Administrativo & Metricas
 Admins gerenciam catalogo de cursos/produtos, visualizam metricas de negocio, recebem alertas criticos e gerenciam usuarios.
@@ -242,6 +253,10 @@ Traders acessam chat de suporte embeddado. Suporte visualiza historico do trader
 ### Epic 9: Klarifeed — Noticias Financeiras por IA
 Feed de noticias financeiras geradas por IA a partir de fontes oficiais. Dashboard exibe 1 noticia de capa + 3 chamadas correlacionadas a carteira do usuario. Area dedicada com editorial completo do dia e paginacao. Pagina de artigo individual com paragrafos, referencias e thumbnail. Like para validacao de qualidade. Referencia UX: Perplexity Discover.
 **FRs cobertos:** FR55, FR56, FR57, FR58, FR59, FR60, FR61, FR62
+
+### Epic 10: Pluggy Open Finance — Conexao de Investimentos
+Trader conecta suas contas de investimento de bancos e corretoras brasileiras via Pluggy Connect Widget (Open Finance). Multiplas instituicoes simultaneas. Dados de posicoes, saldos e transacoes sincronizados diariamente via Cloud Run scheduler + sync manual sob demanda. Dados alimentam o dashboard (carteira vs CDI) e desbloqueiam correlacao com Klarifeed (FR57, FR60). Substitui Epic 6 (Input Nelogica).
+**FRs cobertos:** FR65, FR66, FR67, FR68, FR69, FR70
 
 ---
 
@@ -894,64 +909,9 @@ So that frontend, backend e admin compartilhem os mesmos `slug`, pagina e chave 
 
 ---
 
-## Epic 6: Input de Dados Operacionais
+## ~~Epic 6: Input de Dados Operacionais~~ (CANCELADO)
 
-Operador insere resultados das operacoes do bot Nelogica via formulario dedicado com validacao. Dados alimentam automaticamente os dashboards de todos os traders.
-
-### Story 6.1: Formulario de Input Nelogica
-
-As a operador,
-I want inserir resultados das operacoes do bot Nelogica via formulario dedicado,
-So that os dados alimentem os dashboards de todos os traders.
-
-**Acceptance Criteria:**
-
-**Given** um operador autenticado (role: operador) em `/panel`
-**When** o operador acessa o painel
-**Then** formulario de input e exibido com campos: ativo, mercado, preco entrada, preco saida, volume, P&L, timestamp da operacao
-**And** campos obrigatorios sao marcados
-**And** formulario usa React Hook Form + Zod para validacao client-side
-**And** componente OperatorPanel e utilizado
-
-**Given** o operador preenchendo o formulario
-**When** o operador submete os dados
-**Then** backend valida: valores numericos, ativo existente, timestamp valido, mercado valido (B3/indice/cripto)
-**And** dados sao salvos na colecao `operations/{operationId}` com operatorId e createdAt
-**And** confirmacao visual de sucesso e exibida
-**And** API REST `POST /api/v1/operator/operations` processa o input
-
-**Given** dados invalidos submetidos
-**When** a validacao falha
-**Then** mensagens de erro especificas por campo sao exibidas
-**And** formulario mantem dados preenchidos para correcao
-
-### Story 6.2: Validacao, Processamento Batch e Integracao com Dashboards
-
-As a operador,
-I want inserir multiplas operacoes e ter certeza que os dados estao corretos e integrados nos dashboards,
-So that os traders vejam dados precisos e atualizados.
-
-**Acceptance Criteria:**
-
-**Given** operacoes inseridas pelo operador
-**When** os dados sao salvos no Firestore na colecao `operations/{operationId}`
-**Then** dados sao gravados com campos: userId (trader associado), operatorId, ativo, mercado, entrada, saida, volume, pnl, timestamp, createdAt
-**And** cada operacao e associada ao trader correto via campo userId
-**And** security rules garantem que trader so le operacoes com seu userId (isolamento NFR15)
-**And** dados ficam automaticamente disponiveis para consumo por qualquer modulo via Firebase onSnapshot (dashboards do Epic 2 consomem quando implementados)
-
-**Given** o operador precisando inserir multiplas operacoes
-**When** o operador usa o modo batch
-**Then** formulario suporta adicionar multiplas operacoes em sequencia
-**And** lista de operacoes pendentes e exibida antes de submissao final
-**And** operador pode revisar e editar antes de confirmar batch
-**And** API REST `POST /api/v1/operator/operations/batch` processa multiplas operacoes
-
-**Given** operacoes inseridas
-**When** o operador visualiza historico
-**Then** lista de operacoes inseridas e exibida com: data, ativo, valores, status
-**And** operador pode filtrar por data e mercado
-**And** dados ficam estruturados para consumo futuro pelos agentes (Phase 2)
+~~Substituido por Epic 10 (Pluggy Open Finance). Stories 6.1 e 6.2 canceladas.~~
 
 ---
 
@@ -1283,3 +1243,161 @@ So that eu aprofunde meu entendimento do cenario financeiro de forma personaliza
 **When** o trader tenta enviar uma pergunta
 **Then** mensagem de erro amigavel e exibida
 **And** resto da pagina do artigo continua funcional (degradacao graciosa)
+
+---
+
+## Epic 10: Pluggy Open Finance — Conexao de Investimentos
+
+Trader conecta suas contas de investimento de bancos e corretoras brasileiras via Pluggy Connect Widget (Open Finance). Multiplas instituicoes simultaneas. Dados de posicoes, saldos e transacoes sincronizados diariamente via Cloud Run scheduler + sync manual sob demanda. Dados alimentam o dashboard (carteira vs CDI) e desbloqueiam correlacao com Klarifeed (FR57, FR60). Substitui Epic 6 (Input Nelogica).
+
+### Story 10.1: Backend — Integracao Pluggy API e Gerenciamento de Itens
+
+As a plataforma,
+I want integrar com a API Pluggy para autenticacao, criacao e gerenciamento de itens conectados,
+So that os traders possam conectar suas contas de investimento de forma segura.
+
+**Acceptance Criteria:**
+
+**Given** a plataforma com client_id e client_secret do Pluggy configurados
+**When** o backend inicializa a integracao
+**Then** service `pluggy_service.py` encapsula toda comunicacao com a API Pluggy
+**And** autenticacao via API key gera access token com renovacao automatica
+**And** client_id e client_secret armazenados no Google Secret Manager
+**And** endpoint `POST /api/v1/pluggy/connect-token` gera Connect Token para o widget frontend
+**And** Connect Token e gerado com escopo do usuario autenticado
+
+**Given** o Pluggy Connect Widget finaliza com sucesso (item criado)
+**When** o frontend envia o itemId via `POST /api/v1/pluggy/items`
+**Then** backend salva o item na colecao `users/{userId}/pluggy_items/{itemId}` com: itemId, institutionName, status, connectedAt, lastSyncAt
+**And** backend dispara sync inicial dos dados de investimentos do item
+
+**Given** um trader com itens conectados
+**When** o trader chama `GET /api/v1/pluggy/items`
+**Then** endpoint retorna lista de instituicoes conectadas com status de cada uma
+
+**Given** um trader que deseja desconectar uma instituicao
+**When** o trader chama `DELETE /api/v1/pluggy/items/{itemId}`
+**Then** item e removido na API Pluggy e marcado como desconectado no Firestore
+**And** dados historicos sao mantidos (soft-delete do item, dados permanecem)
+
+### Story 10.2: Frontend — Pluggy Connect Widget e Gestao de Conexoes
+
+As a trader,
+I want conectar minhas contas de investimento e gerenciar minhas conexoes,
+So that a plataforma tenha acesso aos meus dados reais de investimento.
+
+**Acceptance Criteria:**
+
+**Given** um trader autenticado
+**When** o trader acessa `/investments/connect` ou secao de conexoes no perfil
+**Then** botao "Conectar instituicao" esta disponivel
+**And** lista de instituicoes ja conectadas e exibida com: nome, logo, status, data da ultima sincronizacao
+
+**Given** o trader clica em "Conectar instituicao"
+**When** o widget Pluggy Connect e carregado
+**Then** frontend solicita Connect Token ao backend (`POST /api/v1/pluggy/connect-token`)
+**And** widget abre com lista de instituicoes disponiveis (bancos e corretoras)
+**And** trader seleciona instituicao, autentica e autoriza compartilhamento
+**And** callback `onSuccess` recebe o itemId e envia ao backend
+**And** confirmacao visual de conexao bem sucedida e exibida
+**And** dados comecam a ser sincronizados automaticamente
+
+**Given** o trader quer conectar mais instituicoes
+**When** o trader clica novamente em "Conectar instituicao"
+**Then** pode conectar multiplas instituicoes sem limite
+
+**Given** o trader quer desconectar uma instituicao
+**When** o trader clica em "Desconectar" na instituicao
+**Then** confirmacao e solicitada antes de desconectar
+**And** ao confirmar, item e removido e lista atualiza
+
+**Given** o Pluggy Connect Widget falha ou e cancelado
+**When** callback `onError` ou `onClose` e disparado
+**Then** mensagem amigavel e exibida sem quebrar a pagina
+
+### Story 10.3: Backend — Sync de Investimentos e Transacoes
+
+As a plataforma,
+I want sincronizar posicoes de investimento e transacoes dos itens conectados via Pluggy,
+So that os dados do trader estejam sempre atualizados.
+
+**Acceptance Criteria:**
+
+**Given** um item conectado com sucesso
+**When** o sync e disparado (inicial, diario ou manual)
+**Then** backend consulta `GET /investments` na API Pluggy para o itemId
+**And** dados de investimentos sao salvos em `users/{userId}/investments/{investmentId}` com: name, type, subtype, balance, quantity, amount, institutionName, lastSyncAt
+**And** transacoes sao salvas em `users/{userId}/investment_transactions/{transactionId}` com: investmentId, type (application/withdrawal), amount, date, quantity
+**And** campo `lastSyncAt` do item e atualizado
+
+**Given** sync diario automatico
+**When** Cloud Run scheduler dispara o job (horario configuravel, ex: 06h)
+**Then** job itera sobre todos os itens conectados ativos de todos os usuarios
+**And** consulta API Pluggy para cada item e atualiza dados
+**And** itens com erro de conexao (token expirado, instituicao indisponivel) sao marcados com status de erro
+**And** log estruturado registra resultado do sync por item (sucesso/erro)
+
+**Given** um trader que solicita sync manual
+**When** o trader chama `POST /api/v1/pluggy/items/{itemId}/sync`
+**Then** backend dispara sync imediato para o item especifico
+**And** rate limit de 1 sync manual por item a cada 15 minutos
+**And** frontend exibe loading durante o sync e atualiza dados ao concluir
+
+**Given** a API Pluggy indisponivel durante sync
+**When** a chamada falha
+**Then** retry automatico (max 3 tentativas com backoff)
+**And** se todas falham, item marcado com status de erro e log registrado
+**And** dados anteriores permanecem disponiveis (degradacao graciosa)
+
+### Story 10.4: Frontend — Dashboard de Investimentos e Carteira
+
+As a trader,
+I want visualizar meus investimentos consolidados e acompanhar dia a dia,
+So that eu tenha visibilidade completa da minha carteira real.
+
+**Acceptance Criteria:**
+
+**Given** um trader autenticado com investimentos sincronizados
+**When** o trader acessa `/investments` ou secao de investimentos no dashboard
+**Then** visao consolidada exibe: saldo total, distribuicao por tipo de investimento, evolucao temporal
+**And** lista de investimentos por instituicao com: nome, tipo, subtipo, saldo, quantidade
+**And** historico de transacoes (aplicacoes e resgates) com filtros por periodo e instituicao
+**And** comparativo de performance vs CDI utiliza dados reais do Pluggy (substitui dados do operador)
+**And** indicador de ultima sincronizacao com opcao de "Atualizar agora" (sync manual)
+**And** dados carregam em < 3s (NFR3)
+**And** skeleton loading durante carregamento
+
+**Given** um trader sem instituicoes conectadas
+**When** o trader acessa a area de investimentos
+**Then** estado vazio convida o trader a conectar sua primeira instituicao
+**And** CTA "Conectar meus investimentos" direciona para o widget Pluggy
+
+**Given** um item com status de erro de sincronizacao
+**When** o trader visualiza a lista de conexoes
+**Then** indicador visual de erro e exibido com mensagem explicativa
+**And** opcao de reconectar ou tentar sync novamente
+
+### Story 10.5: Integracao Dashboard Existente e Correlacao Klarifeed
+
+As a trader,
+I want que meus dados reais de investimento alimentem o dashboard principal e as noticias do Klarifeed,
+So that toda a plataforma reflita minha carteira real.
+
+**Acceptance Criteria:**
+
+**Given** um trader com investimentos sincronizados via Pluggy
+**When** o trader acessa o dashboard principal
+**Then** secao de performance (Story 2.1) utiliza dados reais de investimento do Pluggy
+**And** comparativo carteira vs CDI reflete posicoes e saldos reais
+**And** historico de operacoes (Story 2.2) inclui transacoes do Pluggy
+
+**Given** um trader com investimentos sincronizados
+**When** o dashboard carrega a secao Klarifeed (Story 9.6)
+**Then** correlacao carteira-noticia (FR60) utiliza os tipos/setores dos investimentos reais do trader
+**And** noticias no dashboard sao priorizadas com base nos ativos reais da carteira
+**And** desbloqueia Story 9.3 (noticias correlacionadas a carteira)
+
+**Given** um trader sem investimentos sincronizados
+**When** o dashboard carrega
+**Then** secao de performance exibe estado vazio com CTA para conectar investimentos
+**And** Klarifeed exibe noticias sem correlacao personalizada (fallback: mais recentes)

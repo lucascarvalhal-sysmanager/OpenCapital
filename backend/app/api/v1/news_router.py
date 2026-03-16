@@ -8,6 +8,7 @@ from app.core.exceptions import AppException
 from app.core.response import success_response
 from app.core.security import UserContext
 from app.services.news_service import NewsService
+from app.services.pluggy_service import PluggyService
 
 router = APIRouter(prefix="/api/v1/news", tags=["news"])
 AUTH_DEP = Depends(get_current_user)
@@ -15,6 +16,10 @@ AUTH_DEP = Depends(get_current_user)
 
 def get_news_service() -> NewsService:
     return NewsService()
+
+
+def _get_pluggy_service() -> PluggyService:
+    return PluggyService()
 
 
 @router.get("")
@@ -38,6 +43,23 @@ def list_news(
         month=month,
         year=year,
         user_id=user.uid,
+    )
+    return success_response(data, request_id=request_id)
+
+
+@router.get("/recommended")
+def get_recommended_news(
+    request: Request,
+    user: UserContext = AUTH_DEP,
+):
+    request_id = getattr(request.state, "request_id", None)
+    pluggy_svc = _get_pluggy_service()
+    news_svc = get_news_service()
+    macrothemes = pluggy_svc.get_portfolio_macrothemes(user.uid)
+    data = news_svc.get_recommended_news(
+        user_id=user.uid,
+        macrothemes=macrothemes or None,
+        limit=4,
     )
     return success_response(data, request_id=request_id)
 

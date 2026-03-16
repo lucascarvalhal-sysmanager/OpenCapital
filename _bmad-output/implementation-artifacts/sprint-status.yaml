@@ -94,12 +94,10 @@ development_status:
   4-5-sidebar-de-gamificacao-e-barra-de-progressao: review
   epic-4-retrospective: optional
 
-  # Epic 6: Input de Dados Operacionais
-  # BLOQUEADO: Aguardando informacoes da Nelogica (API/dados de input)
-  epic-6: blocked
-  6-1-formulario-de-input-nelogica: blocked
-  6-2-validacao-processamento-batch-e-integracao-com-dashboards: blocked
-  epic-6-retrospective: optional
+  # Epic 6: Input de Dados Operacionais — CANCELADO (substituido por Epic 10 Pluggy)
+  epic-6: cancelled
+  6-1-formulario-de-input-nelogica: cancelled
+  6-2-validacao-processamento-batch-e-integracao-com-dashboards: cancelled
 
   # Epic 7: Painel Administrativo & Metricas
   epic-7: in-progress
@@ -113,12 +111,23 @@ development_status:
   epic-9: in-progress
   9-1-backend-api-de-noticias-e-paginacao: done
   9-2-backend-like-em-noticias: review
-  9-3-backend-noticias-correlacionadas-a-carteira: blocked  # aguardando definicao da fonte de dados de carteira
+  9-3-backend-noticias-correlacionadas-a-carteira: backlog  # desbloqueada por Story 10.5 (mapeamento portfolio→macrothemas)
   9-4-frontend-pagina-dedicada-klarifeed: review
   9-5-frontend-pagina-de-artigo-individual: review
   9-6-frontend-secao-klarifeed-no-dashboard: review
   9-7-agente-conversacional-na-pagina-do-artigo: review
   epic-9-retrospective: optional
+
+  # Epic 10: Pluggy Open Finance — Conexao de Investimentos
+  # PRIORIDADE: Implementar APOS Epic 9 (decisao do PO em 2026-03-15)
+  # Substitui Epic 6. Desbloqueia Story 9.3 (correlacao carteira-noticia)
+  epic-10: in-progress
+  10-1-backend-integracao-pluggy-api-e-gerenciamento-de-itens: review
+  10-2-frontend-pluggy-connect-widget-e-gestao-de-conexoes: review
+  10-3-backend-sync-de-investimentos-e-transacoes: review
+  10-4-frontend-dashboard-de-investimentos-e-carteira: review
+  10-5-integracao-dashboard-existente-e-correlacao-klarifeed: review
+  epic-10-retrospective: optional
 
   # Epic 8: Suporte, LGPD & Compliance
   epic-8: in-progress

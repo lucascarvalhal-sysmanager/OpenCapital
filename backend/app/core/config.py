@@ -33,6 +33,10 @@ class Settings(BaseSettings):
     agent_runtime_backoff_max_seconds: float = 5.0
     agent_runtime_circuit_breaker_failure_threshold: int = 3
     agent_runtime_circuit_breaker_cooldown_seconds: int = 30
+    pluggy_client_id: str | None = None
+    pluggy_client_secret: str | None = None
+    pluggy_api_base_url: str = "https://api.pluggy.ai"
+    pluggy_sync_secret: str | None = None
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 

@@ -31,6 +31,11 @@ interface NewsListPayload {
   cursor_next: string | null;
 }
 
+interface RecommendedPayload {
+  articles: NewsItem[];
+  correlated: boolean;
+}
+
 function getSources(item: NewsItem): string[] {
   if (!item.title_references?.length) return [];
   const seen = new Set<string>();
@@ -230,20 +235,36 @@ export function KlarifeedSection() {
   const [items, setItems] = useState<NewsItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [heroExcerpt, setHeroExcerpt] = useState<string | undefined>();
+  const [isCorrelated, setIsCorrelated] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
 
     async function load() {
       try {
-        const data = await apiRequest<NewsListPayload>(
-          "/api/v1/news?limit=4",
-        );
+        let articles: NewsItem[] = [];
+        let correlated = false;
+
+        try {
+          const rec = await apiRequest<RecommendedPayload>(
+            "/api/v1/news/recommended",
+          );
+          articles = rec.articles ?? [];
+          correlated = rec.correlated ?? false;
+        } catch {
+          // Fallback to plain listing
+          const data = await apiRequest<NewsListPayload>(
+            "/api/v1/news?limit=4",
+          );
+          articles = data.items ?? [];
+        }
+
         if (cancelled) return;
-        setItems(data.items ?? []);
+        setItems(articles);
+        setIsCorrelated(correlated);
 
         // Fetch first paragraph of hero article
-        const hero = data.items?.[0];
+        const hero = articles[0];
         if (hero) {
           try {
             const detail = await apiRequest<ArticleDetail>(
@@ -283,6 +304,11 @@ export function KlarifeedSection() {
         <h2 className="text-data font-semibold uppercase tracking-wider text-foreground/80">
           Klarifeed
         </h2>
+        {isCorrelated && (
+          <span className="rounded-md bg-primary/8 px-2 py-0.5 text-[8px] font-bold uppercase tracking-wider text-primary/60">
+            Baseado na sua carteira
+          </span>
+        )}
         <div className="h-px flex-1 bg-gradient-to-r from-border/60 to-transparent" />
         <Link
           href="/news"

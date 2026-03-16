@@ -8,13 +8,14 @@ from app.api.deps import require_role
 from app.core.response import success_response
 from app.core.security import UserContext
 from app.services.dashboard_service import DashboardService
+from app.services.pluggy_service import PluggyService
 
 router = APIRouter(prefix="/api/v1/dashboard", tags=["dashboard"])
 TRADER_USER_DEP = Depends(require_role("trader"))
 
 
 def get_dashboard_service() -> DashboardService:
-    return DashboardService()
+    return DashboardService(pluggy_service=PluggyService())
 
 
 @router.get("/performance")

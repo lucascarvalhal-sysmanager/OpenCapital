@@ -16,8 +16,10 @@ classification:
   billing: Hotmart (external) - webhooks for purchase/cancellation/expiration
   database: Firebase (Firestore)
   auth: Firebase Auth
-lastEdited: '2026-03-11'
+lastEdited: '2026-03-15'
 editHistory:
+  - date: '2026-03-15'
+    changes: 'Pluggy Open Finance: FR65-FR70 substituem FR39-FR42 (Nelogica cancelada). Epic 6 cancelado. Integration Requirements atualizado (Nelogica → Pluggy). Dados reais de carteira via Open Finance alimentam dashboard e desbloqueiam correlação Klarifeed'
   - date: '2026-03-11'
     changes: 'Adição do Klarifeed (FR55-FR62) e integração ActiveCampaign (FR63-FR64). Klarifeed: MVP capability 16, jornadas Lucas/Carla, Integration Requirements (coleção news), NFRs de performance, correlação carteira-notícia, agente conversacional inline. ActiveCampaign: email boas-vindas com credenciais no webhook Hotmart + reset de senha custom. Integration Requirements atualizado'
   - date: '2026-03-05'
@@ -259,7 +261,7 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 | Integração | Detalhes |
 |-----------|----------|
 | Hotmart | Webhooks compra/cancelamento/vencimento → provisionamento e revogação. KYC delegado. Validação de assinatura |
-| Nelogica | Input manual via operador (MVP). Dados alimentam dashboards dos traders |
+| Pluggy (Open Finance) | Conexão com instituições financeiras brasileiras via Open Finance. Widget Pluggy Connect para autenticação. API para investimentos (posições, saldos, tipos) e transações (aplicações, resgates). Sync diário via Cloud Run scheduler + sync manual sob demanda. Substitui input manual Nelogica |
 | APIs de agentes em Cloud Run | Consumo de agentes provisionados por time externo. Comunicação segura via backend facade, timeout handling, retry, circuit breaker e normalização de contrato |
 | Firebase Auth | Autenticação de usuários, custom claims para RBAC, provisionamento via webhook Hotmart |
 | Firebase Firestore | Banco de dados principal. Security rules para isolamento de dados por usuário |
@@ -333,12 +335,21 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 - FR37: Trader visualiza ranking semanal (leaderboard) com posição entre os Top 50 usuários
 - FR38: Admin configura missões diárias, desafios semanais e regras de XP
 
-### Input de Dados Operacionais
+### ~~Input de Dados Operacionais~~ (CANCELADO — substituído por Pluggy Open Finance)
 
-- FR39: Operador insere resultados do bot Nelogica via formulário dedicado
-- FR40: Validação de dados inseridos (valores, ativos, timestamps)
-- FR41: Dados integrados nos dashboards de todos os traders
-- FR42: Dados disponíveis para consumo futuro pelos agentes (Phase 2)
+- ~~FR39: Operador insere resultados do bot Nelogica via formulário dedicado~~ → Substituído por FR65
+- ~~FR40: Validação de dados inseridos (valores, ativos, timestamps)~~ → Substituído por FR66
+- ~~FR41: Dados integrados nos dashboards de todos os traders~~ → Substituído por FR67
+- ~~FR42: Dados disponíveis para consumo futuro pelos agentes (Phase 2)~~ → Substituído por FR70
+
+### Pluggy Open Finance — Conexão de Investimentos
+
+- FR65: Trader conecta suas contas de investimento via Pluggy Connect Widget (bancos e corretoras brasileiras via Open Finance)
+- FR66: Trader pode conectar múltiplas instituições financeiras simultaneamente
+- FR67: Dados de investimentos (posições, saldos, tipos, subtipos) e transações (aplicações, resgates) são sincronizados da Pluggy e exibidos no dashboard
+- FR68: Sync diário automático via Cloud Run scheduler atualiza posições e transações de todos os itens conectados
+- FR69: Trader pode solicitar sync manual ("atualizar agora") sob demanda
+- FR70: Dados de investimentos disponíveis para consumo pelos agentes e correlação com Klarifeed (FR57, FR60)
 
 ### Painel Administrativo
 
