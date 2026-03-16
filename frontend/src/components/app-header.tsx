@@ -12,6 +12,7 @@ import {
   ScrollText,
   Shield,
   User,
+  Wallet,
   Wrench,
   X,
 } from "lucide-react";
@@ -48,6 +49,7 @@ const DEFAULT_NAV: readonly NavItem[] = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/news", label: "Klarifeed", icon: Newspaper },
   { href: "/agents", label: "Agentes", icon: Brain },
+  { href: "/investments", label: "Investimentos", icon: Wallet },
   { href: "/education/live", label: "Capital School", icon: GraduationCap },
 ];
 

@@ -123,7 +123,7 @@ development_status:
   # Substitui Epic 6. Desbloqueia Story 9.3 (correlacao carteira-noticia)
   epic-10: in-progress
   10-1-backend-integracao-pluggy-api-e-gerenciamento-de-itens: review
-  10-2-frontend-pluggy-connect-widget-e-gestao-de-conexoes: backlog
+  10-2-frontend-pluggy-connect-widget-e-gestao-de-conexoes: review
   10-3-backend-sync-de-investimentos-e-transacoes: backlog
   10-4-frontend-dashboard-de-investimentos-e-carteira: backlog
   10-5-integracao-dashboard-existente-e-correlacao-klarifeed: backlog
