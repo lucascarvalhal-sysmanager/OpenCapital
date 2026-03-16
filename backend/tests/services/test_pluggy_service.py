@@ -8,7 +8,6 @@ import pytest
 from app.core.config import Settings
 from app.services.pluggy_service import PluggyError, PluggyService, PluggyTransientError
 
-
 # ---------------------------------------------------------------------------
 # Fake Firestore helpers
 # ---------------------------------------------------------------------------
@@ -19,8 +18,11 @@ class _FakeDocRef:
         self._store = store
         self._doc_id = doc_id
 
-    def set(self, data: dict) -> None:
-        self._store[self._doc_id] = dict(data)
+    def set(self, data: dict, merge: bool = False) -> None:
+        if merge and self._doc_id in self._store:
+            self._store[self._doc_id].update(data)
+        else:
+            self._store[self._doc_id] = dict(data)
 
     def update(self, data: dict) -> None:
         if self._doc_id not in self._store:
@@ -402,7 +404,7 @@ class TestItemManagement:
         assert stored["status"] == "disconnected"
         assert stored["disconnected_at"] is not None
 
-    def test_disconnect_item_continues_on_api_4xx(self) -> None:
+    def test_disconnect_item_continues_on_api_4xx(self) -> None:  # noqa: E501
         """If Pluggy API returns 404 (item already gone), we still soft-delete locally."""
         svc, db = self._make_svc_with_db()
 
@@ -448,7 +450,10 @@ class TestPluggyRouter:
             mock_patch("app.api.v1.pluggy_router._get_pluggy_service") as mock_svc_fn,
             mock_patch("app.api.deps.verify_access_token") as mock_verify,
         ):
-            mock_verify.return_value = MagicMock(uid="user-1", email="u@x.com", role="trader", subscription="active", must_change_password=False, claims={})
+            mock_verify.return_value = MagicMock(
+                uid="user-1", email="u@x.com", role="trader",
+                subscription="active", must_change_password=False, claims={},
+            )
             mock_svc = MagicMock()
             mock_svc.create_connect_token.return_value = "test-access-token"
             mock_svc_fn.return_value = mock_svc
@@ -475,7 +480,10 @@ class TestPluggyRouter:
             mock_patch("app.api.v1.pluggy_router._get_pluggy_service") as mock_svc_fn,
             mock_patch("app.api.deps.verify_access_token") as mock_verify,
         ):
-            mock_verify.return_value = MagicMock(uid="user-1", email="u@x.com", role="trader", subscription="active", must_change_password=False, claims={})
+            mock_verify.return_value = MagicMock(
+                uid="user-1", email="u@x.com", role="trader",
+                subscription="active", must_change_password=False, claims={},
+            )
             mock_svc = MagicMock()
             mock_svc.list_items.return_value = [
                 {
@@ -517,7 +525,10 @@ class TestPluggyRouter:
             mock_patch("app.api.v1.pluggy_router._get_audit_service") as mock_audit_fn,
             mock_patch("app.api.deps.verify_access_token") as mock_verify,
         ):
-            mock_verify.return_value = MagicMock(uid="user-1", email="u@x.com", role="trader", subscription="active", must_change_password=False, claims={})
+            mock_verify.return_value = MagicMock(
+                uid="user-1", email="u@x.com", role="trader",
+                subscription="active", must_change_password=False, claims={},
+            )
             mock_svc = MagicMock()
             mock_svc.register_item.return_value = {
                 "item_id": "item-new",
@@ -557,7 +568,10 @@ class TestPluggyRouter:
             mock_patch("app.api.v1.pluggy_router._get_audit_service") as mock_audit_fn,
             mock_patch("app.api.deps.verify_access_token") as mock_verify,
         ):
-            mock_verify.return_value = MagicMock(uid="user-1", email="u@x.com", role="trader", subscription="active", must_change_password=False, claims={})
+            mock_verify.return_value = MagicMock(
+                uid="user-1", email="u@x.com", role="trader",
+                subscription="active", must_change_password=False, claims={},
+            )
             mock_svc = MagicMock()
             mock_svc_fn.return_value = mock_svc
             mock_audit_fn.return_value = MagicMock()
@@ -569,3 +583,361 @@ class TestPluggyRouter:
 
         assert resp.status_code == 200
         assert "desconectada" in resp.json()["data"]["message"]
+
+
+# ---------------------------------------------------------------------------
+# Pagination tests
+# ---------------------------------------------------------------------------
+
+
+class TestFetchPaginated:
+    def _make_svc(self) -> PluggyService:
+        svc = _make_service()
+        svc._api_key = "valid-key-12345678"
+        svc._api_key_expires_at = float("inf")
+        return svc
+
+    def test_single_page(self) -> None:
+        svc = self._make_svc()
+        resp = _mock_response(200, {
+            "results": [{"id": "inv-1"}],
+            "totalPages": 1,
+        })
+
+        with _patch_httpx() as MockClient:
+            client = MagicMock()
+            MockClient.return_value.__enter__ = MagicMock(return_value=client)
+            MockClient.return_value.__exit__ = MagicMock(return_value=False)
+            client.request.return_value = resp
+
+            result = svc.fetch_investments("item-abc")
+
+        assert len(result) == 1
+        assert result[0]["id"] == "inv-1"
+
+    def test_multiple_pages(self) -> None:
+        svc = self._make_svc()
+        page1 = _mock_response(200, {
+            "results": [{"id": "inv-1"}],
+            "totalPages": 2,
+        })
+        page2 = _mock_response(200, {
+            "results": [{"id": "inv-2"}],
+            "totalPages": 2,
+        })
+
+        with _patch_httpx() as MockClient:
+            client = MagicMock()
+            MockClient.return_value.__enter__ = MagicMock(return_value=client)
+            MockClient.return_value.__exit__ = MagicMock(return_value=False)
+            client.request.side_effect = [page1, page2]
+
+            result = svc.fetch_investments("item-abc")
+
+        assert len(result) == 2
+        assert result[0]["id"] == "inv-1"
+        assert result[1]["id"] == "inv-2"
+
+
+# ---------------------------------------------------------------------------
+# Sync Item Investments tests
+# ---------------------------------------------------------------------------
+
+
+class TestSyncItemInvestments:
+    def _make_svc_with_db(self) -> tuple[PluggyService, _FakeDB]:
+        db = _FakeDB()
+        svc = PluggyService(settings=_settings(), db=db)
+        svc._api_key = "valid-key-12345678"
+        svc._api_key_expires_at = float("inf")
+        return svc, db
+
+    def test_sync_item_success(self) -> None:
+        svc, db = self._make_svc_with_db()
+
+        # Seed pluggy_items
+        db._collections["users/user-1/pluggy_items"] = {
+            "item-1": {"item_id": "item-1", "status": "connected"},
+        }
+
+        # Mock API calls: GET /items/item-1, GET /investments, GET /investments/inv-1/transactions
+        item_resp = _mock_response(200, {"id": "item-1", "status": "UPDATED"})
+        inv_resp = _mock_response(200, {
+            "results": [{"id": "inv-1", "name": "CDB BB", "type": "FIXED_INCOME", "amount": 1000}],
+            "totalPages": 1,
+        })
+        txn_resp = _mock_response(200, {
+            "results": [{"id": "txn-1", "type": "BUY", "amount": 1000, "date": "2026-03-10"}],
+            "totalPages": 1,
+        })
+
+        call_count = 0
+
+        with _patch_httpx() as MockClient:
+            client = MagicMock()
+            MockClient.return_value.__enter__ = MagicMock(return_value=client)
+            MockClient.return_value.__exit__ = MagicMock(return_value=False)
+
+            def side_effect(method, path, **kwargs):
+                nonlocal call_count
+                call_count += 1
+                if call_count == 1:
+                    return item_resp
+                if call_count == 2:
+                    return inv_resp
+                return txn_resp
+
+            client.request.side_effect = side_effect
+
+            result = svc.sync_item_investments("user-1", "item-1")
+
+        assert result["status"] == "success"
+        assert result["investments_count"] == 1
+        assert result["transactions_count"] == 1
+
+        # Verify investment saved
+        inv_stored = db._collections.get("users/user-1/investments", {})
+        assert "inv-1" in inv_stored
+        assert inv_stored["inv-1"]["name"] == "CDB BB"
+
+        # Verify transaction saved
+        txn_stored = db._collections.get("users/user-1/investment_transactions", {})
+        assert "txn-1" in txn_stored
+
+    def test_sync_item_bad_status_skips(self) -> None:
+        svc, db = self._make_svc_with_db()
+
+        db._collections["users/user-1/pluggy_items"] = {
+            "item-1": {"item_id": "item-1", "status": "connected"},
+        }
+
+        item_resp = _mock_response(200, {"id": "item-1", "status": "LOGIN_ERROR"})
+
+        with _patch_httpx() as MockClient:
+            client = MagicMock()
+            MockClient.return_value.__enter__ = MagicMock(return_value=client)
+            MockClient.return_value.__exit__ = MagicMock(return_value=False)
+            client.request.return_value = item_resp
+
+            result = svc.sync_item_investments("user-1", "item-1")
+
+        assert result["status"] == "error"
+        assert result["investments_count"] == 0
+
+        # Verify item marked with error
+        stored = db._collections["users/user-1/pluggy_items"]["item-1"]
+        assert stored["status"] == "error"
+        assert "LOGIN_ERROR" in stored["error_message"]
+
+    def test_sync_item_api_error_marks_item(self) -> None:
+        svc, db = self._make_svc_with_db()
+
+        db._collections["users/user-1/pluggy_items"] = {
+            "item-1": {"item_id": "item-1", "status": "connected"},
+        }
+
+        error_resp = _mock_response(500, {})
+
+        with _patch_httpx() as MockClient:
+            client = MagicMock()
+            MockClient.return_value.__enter__ = MagicMock(return_value=client)
+            MockClient.return_value.__exit__ = MagicMock(return_value=False)
+            client.request.return_value = error_resp
+
+            result = svc.sync_item_investments("user-1", "item-1")
+
+        assert result["status"] == "error"
+
+
+# ---------------------------------------------------------------------------
+# Sync All Items tests
+# ---------------------------------------------------------------------------
+
+
+class TestSyncAllItems:
+    def test_sync_all_processes_users(self) -> None:
+        db = _FakeDB()
+        svc = PluggyService(settings=_settings(), db=db)
+        svc._api_key = "valid-key-12345678"
+        svc._api_key_expires_at = float("inf")
+
+        # Seed users
+        db._collections["users"] = {
+            "user-1": {"uid": "user-1"},
+            "user-2": {"uid": "user-2"},
+        }
+        db._collections["users/user-1/pluggy_items"] = {
+            "item-1": {"item_id": "item-1", "status": "connected"},
+        }
+        # user-2 has no items
+
+        item_resp = _mock_response(200, {"id": "item-1", "status": "UPDATED"})
+        inv_resp = _mock_response(200, {"results": [], "totalPages": 1})
+
+        call_count = 0
+
+        with _patch_httpx() as MockClient:
+            client = MagicMock()
+            MockClient.return_value.__enter__ = MagicMock(return_value=client)
+            MockClient.return_value.__exit__ = MagicMock(return_value=False)
+
+            def side_effect(method, path, **kwargs):
+                nonlocal call_count
+                call_count += 1
+                if call_count == 1:
+                    return item_resp
+                return inv_resp
+
+            client.request.side_effect = side_effect
+
+            result = svc.sync_all_items()
+
+        assert result["users_processed"] == 1
+        assert result["items_synced"] == 1
+        assert result["items_errored"] == 0
+
+
+# ---------------------------------------------------------------------------
+# Sync Router tests
+# ---------------------------------------------------------------------------
+
+
+class TestSyncRouter:
+    def test_sync_item_endpoint(self) -> None:
+        from unittest.mock import patch as mock_patch
+
+        from fastapi.testclient import TestClient
+
+        from app.main import app
+
+        client = TestClient(app, raise_server_exceptions=False)
+
+        with (
+            mock_patch("app.api.v1.pluggy_router._get_pluggy_service") as mock_svc_fn,
+            mock_patch("app.api.deps.verify_access_token") as mock_verify,
+        ):
+            mock_verify.return_value = MagicMock(
+                uid="user-1", email="u@x.com", role="trader",
+                subscription="active", must_change_password=False, claims={},
+            )
+            mock_svc = MagicMock()
+            # Mock _get_db to return a fake item
+            fake_doc = MagicMock()
+            fake_doc.exists = True
+            fake_doc.to_dict.return_value = {"item_id": "item-1", "status": "connected"}
+            fake_ref = MagicMock()
+            fake_ref.get.return_value = fake_doc
+            fake_db = MagicMock()
+            chain = fake_db.collection.return_value.document.return_value
+            chain.collection.return_value.document.return_value = fake_ref
+            mock_svc._get_db.return_value = fake_db
+            mock_svc.sync_item_investments.return_value = {
+                "investments_count": 3,
+                "transactions_count": 10,
+                "status": "success",
+            }
+            mock_svc_fn.return_value = mock_svc
+
+            resp = client.post(
+                "/api/v1/pluggy/items/item-1/sync",
+                headers={"Authorization": "Bearer fake-token", "Origin": "http://localhost:3000"},
+            )
+
+        assert resp.status_code == 200
+        data = resp.json()["data"]
+        assert data["investments_count"] == 3
+        assert data["status"] == "success"
+
+    def test_sync_all_requires_secret(self) -> None:
+        from unittest.mock import patch as mock_patch
+
+        from fastapi.testclient import TestClient
+
+        from app.main import app
+
+        client = TestClient(app, raise_server_exceptions=False)
+
+        with mock_patch("app.api.v1.pluggy_router.get_settings") as mock_settings:
+            mock_settings.return_value = MagicMock(pluggy_sync_secret="my-secret")
+
+            # No header → 401
+            resp = client.post(
+                "/api/v1/pluggy/sync-all",
+                headers={"Origin": "http://localhost:3000"},
+            )
+
+        assert resp.status_code == 401
+
+    def test_sync_all_with_valid_secret(self) -> None:
+        from unittest.mock import patch as mock_patch
+
+        from fastapi.testclient import TestClient
+
+        from app.main import app
+
+        client = TestClient(app, raise_server_exceptions=False)
+
+        with (
+            mock_patch("app.api.v1.pluggy_router._get_pluggy_service") as mock_svc_fn,
+            mock_patch("app.api.v1.pluggy_router.get_settings") as mock_settings,
+        ):
+            mock_settings.return_value = MagicMock(pluggy_sync_secret="my-secret")
+            mock_svc = MagicMock()
+            mock_svc.sync_all_items.return_value = {
+                "users_processed": 5,
+                "items_synced": 8,
+                "items_errored": 1,
+            }
+            mock_svc_fn.return_value = mock_svc
+
+            resp = client.post(
+                "/api/v1/pluggy/sync-all",
+                headers={"X-Sync-Secret": "my-secret", "Origin": "http://localhost:3000"},
+            )
+
+        assert resp.status_code == 200
+        data = resp.json()["data"]
+        assert data["users_processed"] == 5
+        assert data["items_synced"] == 8
+
+    def test_sync_item_rate_limited(self) -> None:
+        from datetime import UTC, datetime
+        from unittest.mock import patch as mock_patch
+
+        from fastapi.testclient import TestClient
+
+        from app.main import app
+
+        client = TestClient(app, raise_server_exceptions=False)
+
+        with (
+            mock_patch("app.api.v1.pluggy_router._get_pluggy_service") as mock_svc_fn,
+            mock_patch("app.api.deps.verify_access_token") as mock_verify,
+        ):
+            mock_verify.return_value = MagicMock(
+                uid="user-1", email="u@x.com", role="trader",
+                subscription="active", must_change_password=False, claims={},
+            )
+            mock_svc = MagicMock()
+            # Mock _get_db to return item with recent last_manual_sync_at
+            fake_doc = MagicMock()
+            fake_doc.exists = True
+            fake_doc.to_dict.return_value = {
+                "item_id": "item-1",
+                "status": "connected",
+                "last_manual_sync_at": datetime.now(UTC).isoformat(),
+            }
+            fake_ref = MagicMock()
+            fake_ref.get.return_value = fake_doc
+            fake_db = MagicMock()
+            chain = fake_db.collection.return_value.document.return_value
+            chain.collection.return_value.document.return_value = fake_ref
+            mock_svc._get_db.return_value = fake_db
+            mock_svc_fn.return_value = mock_svc
+
+            resp = client.post(
+                "/api/v1/pluggy/items/item-1/sync",
+                headers={"Authorization": "Bearer fake-token", "Origin": "http://localhost:3000"},
+            )
+
+        assert resp.status_code == 429

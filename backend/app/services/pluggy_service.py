@@ -193,6 +193,196 @@ class PluggyService:
         logger.info("pluggy_item_disconnected", user_id=user_id, item_id=item_id)
 
     # ------------------------------------------------------------------
+    # Investments & Transactions
+    # ------------------------------------------------------------------
+
+    def _fetch_paginated(self, path: str, params: dict | None = None) -> list[dict]:
+        """Fetch all pages from a paginated Pluggy endpoint."""
+        all_results: list[dict] = []
+        page = 1
+        while True:
+            p = {**(params or {}), "page": page, "pageSize": 100}
+            data = self._request("GET", path, params=p)
+            results = data.get("results", [])
+            all_results.extend(results)
+            total_pages = data.get("totalPages", 1)
+            if page >= total_pages:
+                break
+            page += 1
+        return all_results
+
+    def fetch_investments(self, item_id: str) -> list[dict]:
+        """Fetch all investments for an item from Pluggy API."""
+        return self._fetch_paginated("/investments", params={"itemId": item_id})
+
+    def fetch_investment_transactions(self, investment_id: str) -> list[dict]:
+        """Fetch all transactions for an investment from Pluggy API."""
+        return self._fetch_paginated(f"/investments/{investment_id}/transactions")
+
+    def sync_item_investments(self, user_id: str, item_id: str) -> dict:
+        """Sync investments and transactions for a single item."""
+        db = self._get_db()
+        now = datetime.now(UTC).isoformat()
+
+        # Check item status on Pluggy
+        try:
+            item_data = self._request("GET", f"/items/{item_id}")
+        except (PluggyError, PluggyTransientError) as exc:
+            logger.error("pluggy_sync_item_check_failed", user_id=user_id, item_id=item_id, error=str(exc))
+            self._mark_item_error(db, user_id, item_id, str(exc), now)
+            return {"investments_count": 0, "transactions_count": 0, "status": "error"}
+
+        pluggy_status = item_data.get("status", "")
+        error_statuses = {"LOGIN_ERROR", "OUTDATED", "WAITING_USER_INPUT"}
+        if pluggy_status in error_statuses:
+            msg = f"Item status: {pluggy_status}"
+            logger.warning("pluggy_sync_skipped_bad_status", user_id=user_id, item_id=item_id, status=pluggy_status)
+            self._mark_item_error(db, user_id, item_id, msg, now)
+            return {"investments_count": 0, "transactions_count": 0, "status": "error"}
+
+        # Fetch and save investments
+        try:
+            raw_investments = self.fetch_investments(item_id)
+        except (PluggyError, PluggyTransientError) as exc:
+            logger.error("pluggy_sync_fetch_investments_failed", user_id=user_id, item_id=item_id, error=str(exc))
+            self._mark_item_error(db, user_id, item_id, str(exc), now)
+            return {"investments_count": 0, "transactions_count": 0, "status": "error"}
+
+        total_transactions = 0
+        for inv in raw_investments:
+            inv_id = inv.get("id", "")
+            inv_doc = {
+                "investment_id": inv_id,
+                "item_id": item_id,
+                "name": inv.get("name", ""),
+                "type": inv.get("type", ""),
+                "subtype": inv.get("subtype"),
+                "amount": inv.get("amount", 0),
+                "balance": inv.get("balance", 0),
+                "amount_original": inv.get("amountOriginal"),
+                "amount_profit": inv.get("amountProfit"),
+                "currency_code": inv.get("currencyCode", "BRL"),
+                "value": inv.get("value"),
+                "quantity": inv.get("quantity"),
+                "rate": inv.get("rate"),
+                "rate_type": inv.get("rateType"),
+                "annual_rate": inv.get("annualRate"),
+                "status": inv.get("status", "ACTIVE"),
+                "due_date": inv.get("dueDate"),
+                "issuer": inv.get("issuer"),
+                "institution_name": (inv.get("institution") or {}).get("name"),
+                "last_sync_at": now,
+                "updated_at": now,
+            }
+            inv_ref = db.collection("users").document(user_id).collection("investments").document(inv_id)
+            # Merge to preserve created_at on updates
+            existing = inv_ref.get()
+            if not existing.exists:
+                inv_doc["created_at"] = now
+            inv_ref.set(inv_doc, merge=True)
+
+            # Fetch and save transactions for this investment
+            try:
+                raw_txns = self.fetch_investment_transactions(inv_id)
+            except (PluggyError, PluggyTransientError):
+                logger.warning("pluggy_sync_txn_fetch_failed", investment_id=inv_id)
+                continue
+
+            for txn in raw_txns:
+                txn_id = txn.get("id") or f"{inv_id}_{txn.get('date', '')}_{txn.get('type', '')}"
+                txn_doc = {
+                    "investment_id": inv_id,
+                    "item_id": item_id,
+                    "type": txn.get("type", ""),
+                    "amount": txn.get("amount", 0),
+                    "date": txn.get("date", ""),
+                    "trade_date": txn.get("tradeDate"),
+                    "quantity": txn.get("quantity"),
+                    "value": txn.get("value"),
+                    "description": txn.get("description"),
+                    "created_at": now,
+                }
+                (
+                    db.collection("users").document(user_id)
+                    .collection("investment_transactions").document(txn_id)
+                    .set(txn_doc, merge=True)
+                )
+                total_transactions += 1
+
+        # Update item last_sync_at
+        (
+            db.collection("users").document(user_id)
+            .collection("pluggy_items").document(item_id)
+            .update({"last_sync_at": now, "status": "connected", "error_message": None, "updated_at": now})
+        )
+
+        logger.info(
+            "pluggy_sync_item_success",
+            user_id=user_id,
+            item_id=item_id,
+            investments=len(raw_investments),
+            transactions=total_transactions,
+        )
+        return {
+            "investments_count": len(raw_investments),
+            "transactions_count": total_transactions,
+            "status": "success",
+        }
+
+    def sync_all_items(self) -> dict:
+        """Sync investments for all active items across all users."""
+        db = self._get_db()
+        users_processed = 0
+        items_synced = 0
+        items_errored = 0
+
+        for user_doc in db.collection("users").stream():
+            user_id = user_doc.id
+            items = list(
+                db.collection("users").document(user_id)
+                .collection("pluggy_items")
+                .where("status", "!=", "disconnected")
+                .stream()
+            )
+            if not items:
+                continue
+
+            users_processed += 1
+            for item_doc in items:
+                item = item_doc.to_dict()
+                item_id = item.get("item_id", item_doc.id)
+                try:
+                    result = self.sync_item_investments(user_id, item_id)
+                    if result["status"] == "success":
+                        items_synced += 1
+                    else:
+                        items_errored += 1
+                except Exception:
+                    items_errored += 1
+                    logger.exception("pluggy_sync_all_item_error", user_id=user_id, item_id=item_id)
+
+        logger.info(
+            "pluggy_sync_all_complete",
+            users=users_processed,
+            synced=items_synced,
+            errored=items_errored,
+        )
+        return {
+            "users_processed": users_processed,
+            "items_synced": items_synced,
+            "items_errored": items_errored,
+        }
+
+    @staticmethod
+    def _mark_item_error(db: Any, user_id: str, item_id: str, error_msg: str, now: str) -> None:
+        """Mark item with error status in Firestore."""
+        (
+            db.collection("users").document(user_id)
+            .collection("pluggy_items").document(item_id)
+            .update({"status": "error", "error_message": error_msg, "updated_at": now})
+        )
+
+    # ------------------------------------------------------------------
     # Internal
     # ------------------------------------------------------------------
 

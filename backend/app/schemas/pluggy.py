@@ -26,3 +26,15 @@ class PluggyItemResponse(BaseModel):
 
 class PluggyItemListResponse(BaseModel):
     items: list[PluggyItemResponse]
+
+
+class SyncResultResponse(BaseModel):
+    investments_count: int
+    transactions_count: int
+    status: str
+
+
+class SyncAllResultResponse(BaseModel):
+    users_processed: int
+    items_synced: int
+    items_errored: int

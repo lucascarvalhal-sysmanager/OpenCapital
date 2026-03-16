@@ -1,13 +1,23 @@
 from __future__ import annotations
 
+from datetime import UTC, datetime
+
 import structlog
-from fastapi import APIRouter
+from fastapi import APIRouter, Header
 
 from app.api.deps import CURRENT_USER_DEP
+from app.core.config import get_settings
 from app.core.exceptions import AppException
 from app.core.response import success_response
 from app.core.security import UserContext
-from app.schemas.pluggy import ConnectTokenResponse, PluggyItemListResponse, PluggyItemResponse, RegisterItemRequest
+from app.schemas.pluggy import (
+    ConnectTokenResponse,
+    PluggyItemListResponse,
+    PluggyItemResponse,
+    RegisterItemRequest,
+    SyncAllResultResponse,
+    SyncResultResponse,
+)
 from app.services.audit_service import AuditService
 from app.services.pluggy_service import PluggyError, PluggyService, PluggyTransientError
 
@@ -135,3 +145,69 @@ def disconnect_item(
             detail="Erro ao desconectar item Pluggy.",
             status_code=502,
         ) from exc
+
+
+SYNC_COOLDOWN_SECONDS = 15 * 60  # 15 minutes
+
+
+@router.post("/items/{item_id}/sync")
+def sync_item(
+    item_id: str,
+    user: UserContext = CURRENT_USER_DEP,
+) -> dict:
+    """Trigger manual sync for a specific Pluggy item."""
+    svc = _get_pluggy_service()
+
+    # Rate limit: check last_manual_sync_at
+    db = svc._get_db()
+    item_ref = (
+        db.collection("users").document(user.uid)
+        .collection("pluggy_items").document(item_id)
+    )
+    item_doc = item_ref.get()
+    if not item_doc.exists:
+        raise AppException(code="NOT_FOUND", detail="Item nao encontrado.", status_code=404)
+
+    item_data = item_doc.to_dict()
+    last_manual = item_data.get("last_manual_sync_at")
+    if last_manual:
+        try:
+            last_dt = datetime.fromisoformat(last_manual)
+            elapsed = (datetime.now(UTC) - last_dt).total_seconds()
+            if elapsed < SYNC_COOLDOWN_SECONDS:
+                remaining = int(SYNC_COOLDOWN_SECONDS - elapsed)
+                raise AppException(
+                    code="RATE_LIMITED",
+                    detail=f"Sync manual disponivel em {remaining} segundos.",
+                    status_code=429,
+                )
+        except (ValueError, TypeError):
+            pass  # Invalid date format — allow sync
+
+    try:
+        result = svc.sync_item_investments(user.uid, item_id)
+        # Update last_manual_sync_at
+        item_ref.update({"last_manual_sync_at": datetime.now(UTC).isoformat()})
+        return success_response(SyncResultResponse(**result).model_dump())
+    except (PluggyError, PluggyTransientError) as exc:
+        logger.error("pluggy_sync_item_error", user_id=user.uid, item_id=item_id, error=str(exc))
+        raise AppException(
+            code="PLUGGY_ERROR",
+            detail="Erro ao sincronizar item.",
+            status_code=502,
+        ) from exc
+
+
+@router.post("/sync-all")
+def sync_all(
+    x_sync_secret: str | None = Header(default=None, alias="X-Sync-Secret"),
+) -> dict:
+    """Batch sync all active items for all users. Called by Cloud Run Scheduler."""
+    settings = get_settings()
+    expected = settings.pluggy_sync_secret
+    if not expected or x_sync_secret != expected:
+        raise AppException(code="UNAUTHORIZED", detail="Invalid sync secret.", status_code=401)
+
+    svc = _get_pluggy_service()
+    result = svc.sync_all_items()
+    return success_response(SyncAllResultResponse(**result).model_dump())
