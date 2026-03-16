@@ -16,6 +16,8 @@ export type DashboardPerformanceData = {
   period: DashboardPeriod;
   emptyState: boolean;
   updatedAt: string;
+  pluggyBalanceCents: number | null;
+  lastPluggySyncAt: string | null;
 };
 
 export type DashboardHistoryFilters = {
@@ -33,6 +35,7 @@ export type DashboardHistoryItem = {
   exitPriceCents: number;
   volume: number;
   pnlCents: number;
+  source?: string;
 };
 
 export type DashboardHistoryData = {
@@ -77,6 +80,8 @@ type RawDashboardPayload = {
   period?: DashboardPeriod;
   empty_state?: boolean;
   updated_at?: string;
+  pluggy_balance_cents?: number | null;
+  last_pluggy_sync_at?: string | null;
 };
 
 type RawHistoryPayload = {
@@ -89,6 +94,7 @@ type RawHistoryPayload = {
     exit_price_cents?: number;
     volume?: number;
     pnl_cents?: number;
+    source?: string;
   }>;
   filters?: {
     period?: DashboardPeriod;
@@ -137,7 +143,9 @@ export function normalizeDashboardPayload(
     })),
     period: payload.period ?? selectedPeriod,
     emptyState: payload.empty_state ?? false,
-    updatedAt: payload.updated_at ?? new Date().toISOString()
+    updatedAt: payload.updated_at ?? new Date().toISOString(),
+    pluggyBalanceCents: payload.pluggy_balance_cents ?? null,
+    lastPluggySyncAt: payload.last_pluggy_sync_at ?? null,
   };
 }
 
@@ -166,6 +174,7 @@ export function normalizeHistoryPayload(
       exitPriceCents: item.exit_price_cents ?? 0,
       volume: item.volume ?? 0,
       pnlCents: item.pnl_cents ?? 0,
+      source: item.source,
     })),
     filters: {
       period: payload.filters?.period ?? selectedFilters.period,

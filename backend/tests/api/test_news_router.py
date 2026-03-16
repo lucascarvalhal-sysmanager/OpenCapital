@@ -90,6 +90,17 @@ class _DummyNewsService:
             return None
         return {"liked": True, "like_count": 1}
 
+    def get_recommended_news(self, **kwargs):
+        return {
+            "articles": _SAMPLE_NEWS_LIST["items"],
+            "correlated": True,
+        }
+
+
+class _DummyPluggyService:
+    def get_portfolio_macrothemes(self, user_id: str):
+        return ["equities", "fixed-income"]
+
 
 def test_news_list_requires_authentication(client: TestClient) -> None:
     response = client.get("/api/v1/news")
@@ -259,3 +270,27 @@ def test_toggle_like_not_found(
     resp = client.post("/api/v1/news/not-found/like", headers=auth_headers)
     assert resp.status_code == 404
     assert resp.json()["error"]["code"] == "NEWS_NOT_FOUND"
+
+
+def test_recommended_news_returns_articles(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    auth_headers: dict[str, str],
+) -> None:
+    from app.api.v1 import news_router as module
+
+    _patch_auth(monkeypatch, role="trader")
+    monkeypatch.setattr(module, "get_news_service", lambda: _DummyNewsService())
+    monkeypatch.setattr(module, "_get_pluggy_service", lambda: _DummyPluggyService())
+
+    resp = client.get("/api/v1/news/recommended", headers=auth_headers)
+    assert resp.status_code == 200
+    data = resp.json()["data"]
+    assert "articles" in data
+    assert data["correlated"] is True
+    assert len(data["articles"]) >= 1
+
+
+def test_recommended_news_requires_auth(client: TestClient) -> None:
+    resp = client.get("/api/v1/news/recommended")
+    assert resp.status_code == 401

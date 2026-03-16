@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 
 import { AgentAccuracyCard } from "@/components/dashboard/AgentAccuracyCard";
+import { DataUpdateStatus } from "@/components/dashboard/DataUpdateStatus";
 import { KlarifeedSection } from "@/components/dashboard/KlarifeedSection";
 import { OperationsHistoryTable } from "@/components/dashboard/OperationsHistoryTable";
 import { PerformanceDashboard } from "@/components/dashboard/PerformanceDashboard";
@@ -333,6 +334,15 @@ export default function DashboardPage() {
                   </div>
                 )}
               </div>
+
+              <DataUpdateStatus
+                lastDataUpdateAt={accuracyStatus?.lastDataUpdateAt ?? null}
+                staleData={accuracyStatus?.staleData ?? false}
+                staleThresholdHours={accuracyStatus?.staleThresholdHours ?? 24}
+                lastPluggySyncAt={data?.lastPluggySyncAt ?? null}
+                isLoading={isAccuracyLoading}
+                error={accuracyError ? "Falha ao carregar status" : null}
+              />
 
               <AgentAccuracyCard
                 data={accuracyStatus}

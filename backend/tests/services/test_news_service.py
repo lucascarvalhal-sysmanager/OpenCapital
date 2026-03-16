@@ -408,6 +408,49 @@ class TestToggleLike:
         assert result is None
 
 
+class TestGetRecommendedNews:
+    def test_no_macrothemes_returns_fallback(self) -> None:
+        docs = [_make_news_doc(doc_id="n1"), _make_news_doc(doc_id="n2")]
+        db = _create_mock_db(docs=docs)
+        service = NewsService(db_client=db)
+        result = service.get_recommended_news(user_id="u1", macrothemes=None)
+
+        assert result["correlated"] is False
+        assert len(result["articles"]) == 2
+
+    def test_with_macrothemes_returns_correlated(self) -> None:
+        docs = [_make_news_doc(doc_id="n1", macrotheme="equities")]
+        db = _create_mock_db(docs=docs)
+        service = NewsService(db_client=db)
+        result = service.get_recommended_news(
+            user_id="u1", macrothemes=["equities"], limit=4,
+        )
+
+        assert result["correlated"] is True
+        assert len(result["articles"]) >= 1
+
+    def test_first_article_marked_featured(self) -> None:
+        docs = [_make_news_doc(doc_id="n1")]
+        db = _create_mock_db(docs=docs)
+        service = NewsService(db_client=db)
+        result = service.get_recommended_news(
+            user_id="u1", macrothemes=["equities"], limit=4,
+        )
+
+        if result["articles"]:
+            assert result["articles"][0].get("featured") is True
+
+    def test_empty_macrothemes_returns_correlated_false(self) -> None:
+        docs = [_make_news_doc(doc_id="n1")]
+        db = _create_mock_db(docs=docs)
+        service = NewsService(db_client=db)
+        result = service.get_recommended_news(
+            user_id="u1", macrothemes=[], limit=4,
+        )
+
+        assert result["correlated"] is False
+
+
 class TestCheckUserLiked:
     def test_returns_true_when_like_exists(self) -> None:
         db = _create_like_mock_db(like_exists=True)

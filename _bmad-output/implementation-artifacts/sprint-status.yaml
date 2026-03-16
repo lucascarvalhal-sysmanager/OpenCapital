@@ -111,7 +111,7 @@ development_status:
   epic-9: in-progress
   9-1-backend-api-de-noticias-e-paginacao: done
   9-2-backend-like-em-noticias: review
-  9-3-backend-noticias-correlacionadas-a-carteira: blocked  # aguardando definicao da fonte de dados de carteira
+  9-3-backend-noticias-correlacionadas-a-carteira: backlog  # desbloqueada por Story 10.5 (mapeamento portfolio→macrothemas)
   9-4-frontend-pagina-dedicada-klarifeed: review
   9-5-frontend-pagina-de-artigo-individual: review
   9-6-frontend-secao-klarifeed-no-dashboard: review
@@ -126,7 +126,7 @@ development_status:
   10-2-frontend-pluggy-connect-widget-e-gestao-de-conexoes: review
   10-3-backend-sync-de-investimentos-e-transacoes: review
   10-4-frontend-dashboard-de-investimentos-e-carteira: review
-  10-5-integracao-dashboard-existente-e-correlacao-klarifeed: backlog
+  10-5-integracao-dashboard-existente-e-correlacao-klarifeed: review
   epic-10-retrospective: optional
 
   # Epic 8: Suporte, LGPD & Compliance

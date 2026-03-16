@@ -240,7 +240,14 @@ export function OperationsHistoryTable({
                         {formatDateTime(item.timestamp)}
                       </td>
                       <td className="px-4 py-2.5 text-[12px] font-semibold text-foreground/80">
-                        {item.asset || "-"}
+                        <span className="flex items-center gap-1.5">
+                          {item.asset || "-"}
+                          {item.source === "pluggy" && (
+                            <span className="rounded bg-info/10 px-1 py-[1px] text-[7px] font-bold uppercase tracking-wider text-info/50">
+                              Pluggy
+                            </span>
+                          )}
+                        </span>
                       </td>
                       <td className="px-4 py-2.5 font-mono text-[11px] uppercase text-muted-foreground/50">
                         {item.market.toUpperCase()}

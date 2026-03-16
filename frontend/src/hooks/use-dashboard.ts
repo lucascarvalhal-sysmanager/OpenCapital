@@ -77,7 +77,9 @@ export function applyRealtimePayload(
       currentBalanceCents: payload.kpis?.current_balance_cents ?? current.kpis.currentBalanceCents
     },
     series: mergedSeries,
-    updatedAt: payload.updated_at ?? current.updatedAt
+    updatedAt: payload.updated_at ?? current.updatedAt,
+    pluggyBalanceCents: current.pluggyBalanceCents,
+    lastPluggySyncAt: current.lastPluggySyncAt,
   };
 }
 
@@ -121,6 +123,8 @@ export function useDashboard() {
         period?: DashboardPeriod;
         empty_state?: boolean;
         updated_at?: string;
+        pluggy_balance_cents?: number | null;
+        last_pluggy_sync_at?: string | null;
       }>(`/api/v1/dashboard/performance?period=${selectedPeriod}`);
 
       setData(normalizeDashboardPayload(payload, selectedPeriod));
@@ -154,6 +158,7 @@ export function useDashboard() {
             exit_price_cents?: number;
             volume?: number;
             pnl_cents?: number;
+            source?: string;
           }>;
           filters?: {
             period?: DashboardPeriod;

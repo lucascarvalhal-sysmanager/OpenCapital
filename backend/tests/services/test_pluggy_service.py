@@ -1154,3 +1154,54 @@ class TestReadOnlyRouter:
         assert data["total_balance"] == 5000
         assert len(data["by_type"]) == 2
         assert data["institutions_count"] == 2
+
+
+class TestPortfolioMacrothemes:
+    def _make_service(self, investments: list[dict]) -> PluggyService:
+        fake_db = _FakeDB()
+        inv_store = fake_db._collections.setdefault("users/user-1/investments", {})
+        for i, inv in enumerate(investments):
+            inv_store[f"inv-{i}"] = inv
+        return PluggyService(settings=_settings(), db=fake_db)
+
+    def test_returns_macrothemes_from_investments(self) -> None:
+        svc = self._make_service([
+            {"type": "EQUITY", "status": "ACTIVE", "balance": 1000},
+            {"type": "FIXED_INCOME", "status": "ACTIVE", "balance": 2000},
+        ])
+        result = svc.get_portfolio_macrothemes("user-1")
+        assert set(result) == {"equities", "fixed-income"}
+
+    def test_returns_empty_when_no_investments(self) -> None:
+        svc = self._make_service([])
+        result = svc.get_portfolio_macrothemes("user-1")
+        assert result == []
+
+    def test_ignores_unknown_types(self) -> None:
+        svc = self._make_service([
+            {"type": "UNKNOWN_TYPE", "status": "ACTIVE", "balance": 500},
+        ])
+        result = svc.get_portfolio_macrothemes("user-1")
+        assert result == []
+
+
+class TestPluggyBalanceCents:
+    def _make_service(self, investments: list[dict]) -> PluggyService:
+        fake_db = _FakeDB()
+        inv_store = fake_db._collections.setdefault("users/user-1/investments", {})
+        for i, inv in enumerate(investments):
+            inv_store[f"inv-{i}"] = inv
+        return PluggyService(settings=_settings(), db=fake_db)
+
+    def test_returns_balance_in_cents(self) -> None:
+        svc = self._make_service([
+            {"type": "EQUITY", "status": "ACTIVE", "balance": 1000.50},
+            {"type": "FIXED_INCOME", "status": "ACTIVE", "balance": 2000},
+        ])
+        result = svc.get_pluggy_balance_cents("user-1")
+        assert result == 300050
+
+    def test_returns_none_when_no_investments(self) -> None:
+        svc = self._make_service([])
+        result = svc.get_pluggy_balance_cents("user-1")
+        assert result is None

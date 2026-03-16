@@ -6,6 +6,7 @@ type DataUpdateStatusProps = {
   lastDataUpdateAt: string | null;
   staleData: boolean;
   staleThresholdHours: number;
+  lastPluggySyncAt?: string | null;
   isLoading?: boolean;
   error?: string | null;
 };
@@ -25,6 +26,7 @@ export function DataUpdateStatus({
   lastDataUpdateAt,
   staleData,
   staleThresholdHours,
+  lastPluggySyncAt,
   isLoading = false,
   error = null,
 }: DataUpdateStatusProps) {
@@ -74,6 +76,15 @@ export function DataUpdateStatus({
         <p className="mt-2 font-mono text-[11px] text-muted-foreground/50">
           {formatDateTime(lastDataUpdateAt)}
         </p>
+      )}
+
+      {lastPluggySyncAt && (
+        <div className="mt-2 flex items-center gap-1.5">
+          <span className="inline-block size-[5px] rounded-full bg-info/50" />
+          <span className="font-mono text-[10px] text-muted-foreground/40">
+            Pluggy: {formatDateTime(lastPluggySyncAt)}
+          </span>
+        </div>
       )}
     </div>
   );

@@ -1,9 +1,11 @@
-import { useCallback, useState } from "react";
-import { Clock, Loader2, RefreshCw } from "lucide-react";
+"use client";
 
-import { Button } from "../ui/button";
+import { useState } from "react";
+import { Loader2, RefreshCw, Wifi } from "lucide-react";
+
 import { apiRequest, ApiError } from "../../lib/api-client";
 import { formatDateTime } from "../../lib/investments";
+import { cn } from "../../lib/utils";
 
 type PluggyItem = {
   item_id: string;
@@ -27,7 +29,7 @@ export function SyncIndicator({ items, onSyncComplete }: SyncIndicatorProps) {
     return item.last_sync_at > latest ? item.last_sync_at : latest;
   }, null);
 
-  const handleSyncAll = useCallback(async () => {
+  async function handleSyncAll() {
     setSyncing(true);
     setSyncError(null);
     let hasError = false;
@@ -40,7 +42,6 @@ export function SyncIndicator({ items, onSyncComplete }: SyncIndicatorProps) {
         });
       } catch (err) {
         if (err instanceof ApiError && err.status === 429) {
-          // Rate limited — skip silently
           continue;
         }
         hasError = true;
@@ -53,38 +54,42 @@ export function SyncIndicator({ items, onSyncComplete }: SyncIndicatorProps) {
 
     setSyncing(false);
     onSyncComplete();
-  }, [items, onSyncComplete]);
+  }
 
   if (items.length === 0) return null;
 
   return (
-    <div className="flex flex-wrap items-center gap-3">
-      <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-        <Clock className="size-3" />
-        <span>
+    <div className="flex flex-wrap items-center gap-4 rounded-xl border border-border/8 bg-card/50 px-4 py-2.5">
+      <div className="flex items-center gap-2">
+        <div className="relative">
+          <Wifi className="size-3.5 text-profit/50" />
+          <span className="absolute -right-0.5 -top-0.5 size-1.5 rounded-full bg-profit animate-pulse-green" />
+        </div>
+        <span className="text-[11px] text-muted-foreground/50">
           {latestSync
-            ? `Atualizado em ${formatDateTime(latestSync)}`
+            ? formatDateTime(latestSync)
             : "Nunca sincronizado"}
         </span>
       </div>
 
-      <Button
-        variant="outline"
-        size="sm"
+      <button
+        type="button"
         disabled={syncing}
         onClick={handleSyncAll}
-        className="h-7 gap-1.5 text-xs"
+        className={cn(
+          "flex items-center gap-1.5 rounded-lg border border-border/15 bg-card px-3 py-1.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground/50 transition-all hover:border-primary/20 hover:text-primary/70 disabled:opacity-40",
+        )}
       >
         {syncing ? (
           <Loader2 className="size-3 animate-spin" />
         ) : (
           <RefreshCw className="size-3" />
         )}
-        Atualizar agora
-      </Button>
+        Sincronizar
+      </button>
 
       {syncError && (
-        <span className="text-xs text-destructive">{syncError}</span>
+        <span className="text-[10px] text-loss/60">{syncError}</span>
       )}
     </div>
   );

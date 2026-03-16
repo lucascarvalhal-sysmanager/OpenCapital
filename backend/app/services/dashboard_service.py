@@ -10,6 +10,7 @@ from google.cloud.firestore_v1.base_query import FieldFilter
 
 from app.core.exceptions import AppException
 from app.core.firebase import get_firebase_app
+from app.services.pluggy_service import PluggyService
 
 DEFAULT_BASE_CAPITAL_CENTS = 10_000_000  # R$ 100.000,00
 DEFAULT_CDI_DAILY_RATE = 0.0004
@@ -23,8 +24,9 @@ class OperationPoint:
 
 
 class DashboardService:
-    def __init__(self, db_client=None) -> None:
+    def __init__(self, db_client=None, pluggy_service: PluggyService | None = None) -> None:
         self.db = db_client or firestore.client(app=get_firebase_app())
+        self._pluggy = pluggy_service
 
     @staticmethod
     def _now() -> datetime:
@@ -158,12 +160,24 @@ class DashboardService:
             total_days = MAX_SERIES_DAYS
         return [start_date + timedelta(days=offset) for offset in range(total_days)]
 
+    def _pluggy_extras(self, uid: str) -> dict[str, Any]:
+        """Fetch Pluggy balance and last sync; returns empty dict when unavailable."""
+        if not self._pluggy:
+            return {}
+        balance = self._pluggy.get_pluggy_balance_cents(uid)
+        sync_at = self._pluggy.get_last_sync_at(uid)
+        return {
+            "pluggy_balance_cents": balance,
+            "last_pluggy_sync_at": sync_at,
+        }
+
     def get_performance(self, *, uid: str, period: str) -> dict[str, Any]:
         now = self._now()
         period_start = self._resolve_period_start(period, now)
 
         operations = self._fetch_operations(uid=uid)
         points = self._normalize_operations(operations=operations, period_start=period_start)
+        pluggy = self._pluggy_extras(uid)
         if not points:
             return {
                 "kpis": {
@@ -175,6 +189,7 @@ class DashboardService:
                 "period": period,
                 "empty_state": True,
                 "updated_at": now.isoformat(),
+                **pluggy,
             }
 
         pnl_by_day: dict[date, int] = defaultdict(int)
@@ -217,7 +232,40 @@ class DashboardService:
             "period": period,
             "empty_state": False,
             "updated_at": now.isoformat(),
+            **pluggy,
         }
+
+    def _fetch_pluggy_transactions_as_history(
+        self,
+        uid: str,
+        period_start: date | None,
+    ) -> list[dict[str, Any]]:
+        """Convert Pluggy investment transactions into history items."""
+        if not self._pluggy:
+            return []
+        txns = self._pluggy.list_transactions(uid)
+        items: list[dict[str, Any]] = []
+        _PLUGGY_MARKET = {"BUY": "b3", "SELL": "b3", "TAX": "b3", "TRANSFER": "b3"}
+        for txn in txns:
+            raw_date = txn.get("date") or txn.get("trade_date")
+            parsed = self._to_datetime(raw_date)
+            if not parsed:
+                continue
+            if period_start and parsed.date() < period_start:
+                continue
+            amount = txn.get("amount", 0) or 0
+            items.append({
+                "operation_id": txn.get("id", ""),
+                "timestamp": parsed.isoformat(),
+                "asset": str(txn.get("description") or "").strip().upper(),
+                "market": _PLUGGY_MARKET.get(txn.get("type", ""), "b3"),
+                "entry_price_cents": 0,
+                "exit_price_cents": 0,
+                "volume": float(txn.get("quantity", 0) or 0),
+                "pnl_cents": self._to_cents(amount),
+                "source": "pluggy",
+            })
+        return items
 
     def get_history(
         self,
@@ -254,6 +302,15 @@ class DashboardService:
                 continue
 
             items.append(normalized)
+
+        # Merge Pluggy transactions
+        pluggy_items = self._fetch_pluggy_transactions_as_history(uid, period_start)
+        for pi in pluggy_items:
+            if normalized_market and pi["market"] != normalized_market:
+                continue
+            if normalized_asset and normalized_asset not in self._normalize_text(pi["asset"]):
+                continue
+            items.append(pi)
 
         items.sort(key=lambda item: item["timestamp"], reverse=True)
 

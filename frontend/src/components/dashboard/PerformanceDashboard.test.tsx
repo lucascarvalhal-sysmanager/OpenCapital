@@ -32,7 +32,9 @@ describe("PerformanceDashboard", () => {
           series: [],
           period: "30d",
           emptyState: true,
-          updatedAt: "2026-03-07T00:00:00+00:00"
+          updatedAt: "2026-03-07T00:00:00+00:00",
+          pluggyBalanceCents: null,
+          lastPluggySyncAt: null
         }}
         period="30d"
         isLoading={false}
@@ -63,7 +65,9 @@ describe("PerformanceDashboard", () => {
           ],
           period: "30d",
           emptyState: false,
-          updatedAt: "2026-03-07T00:00:00+00:00"
+          updatedAt: "2026-03-07T00:00:00+00:00",
+          pluggyBalanceCents: null,
+          lastPluggySyncAt: null
         }}
         period="30d"
         isLoading={false}
