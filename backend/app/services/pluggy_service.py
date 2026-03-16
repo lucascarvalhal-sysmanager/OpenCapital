@@ -479,6 +479,55 @@ class PluggyService:
             return datetime(now.year, 1, 1, tzinfo=UTC).isoformat()
         return None  # "all"
 
+    # ------------------------------------------------------------------
+    # Portfolio macrotheme mapping (for Klarifeed correlation)
+    # ------------------------------------------------------------------
+
+    _TYPE_TO_MACROTHEME: dict[str, str] = {
+        "EQUITY": "equities",
+        "ETF": "equities",
+        "FIXED_INCOME": "fixed-income",
+        "SECURITY": "fixed-income",
+        "MUTUAL_FUND": "macro",
+        "COE": "macro",
+    }
+
+    def get_portfolio_macrothemes(self, user_id: str) -> list[str]:
+        """Return unique macrothemes derived from the user's investment types."""
+        investments = self.list_investments(user_id)
+        themes: set[str] = set()
+        for inv in investments:
+            inv_type = inv.get("type", "")
+            macro = self._TYPE_TO_MACROTHEME.get(inv_type)
+            if macro:
+                themes.add(macro)
+        return sorted(themes)
+
+    def get_pluggy_balance_cents(self, user_id: str) -> int | None:
+        """Return total Pluggy balance in cents, or None if no investments."""
+        investments = self.list_investments(user_id)
+        if not investments:
+            return None
+        total = sum(inv.get("balance", 0) or 0 for inv in investments)
+        return int(round(total * 100))
+
+    def get_last_sync_at(self, user_id: str) -> str | None:
+        """Return the most recent last_sync_at across all pluggy items."""
+        db = self._get_db()
+        docs = (
+            db.collection("users").document(user_id)
+            .collection("pluggy_items")
+            .where("status", "!=", "disconnected")
+            .stream()
+        )
+        latest: str | None = None
+        for doc in docs:
+            data = doc.to_dict()
+            sync_at = data.get("last_sync_at")
+            if sync_at and (not latest or sync_at > latest):
+                latest = sync_at
+        return latest
+
     @staticmethod
     def _mark_item_error(db: Any, user_id: str, item_id: str, error_msg: str, now: str) -> None:
         """Mark item with error status in Firestore."""

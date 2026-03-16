@@ -151,6 +151,54 @@ class NewsService:
             current_count = (news_data.get("like_count", 0) or 0) + 1
             return {"liked": True, "like_count": current_count}
 
+    def get_recommended_news(
+        self,
+        *,
+        user_id: str,
+        macrothemes: list[str] | None = None,
+        limit: int = 4,
+    ) -> dict[str, Any]:
+        """Return news prioritized by user's portfolio macrothemes."""
+        if not macrothemes:
+            # Fallback: return most recent news
+            result = self.list_news(limit=limit, user_id=user_id)
+            return {
+                "articles": result["items"],
+                "correlated": False,
+            }
+
+        # Fetch correlated news (matching portfolio macrothemes)
+        correlated: list[dict[str, Any]] = []
+        seen_ids: set[str] = set()
+
+        for theme in macrothemes:
+            if len(correlated) >= limit:
+                break
+            result = self.list_news(
+                limit=limit, macrotheme=theme, user_id=user_id,
+            )
+            for item in result["items"]:
+                if item["id"] not in seen_ids and len(correlated) < limit:
+                    seen_ids.add(item["id"])
+                    correlated.append(item)
+
+        # Fill remaining slots with recent news
+        if len(correlated) < limit:
+            result = self.list_news(limit=limit * 2, user_id=user_id)
+            for item in result["items"]:
+                if item["id"] not in seen_ids and len(correlated) < limit:
+                    seen_ids.add(item["id"])
+                    correlated.append(item)
+
+        # Mark first article as featured
+        if correlated:
+            correlated[0]["featured"] = True
+
+        return {
+            "articles": correlated,
+            "correlated": bool(macrothemes),
+        }
+
     def _check_user_liked(self, news_id: str, user_id: str) -> bool:
         like_ref = (
             self.db.collection("news")
