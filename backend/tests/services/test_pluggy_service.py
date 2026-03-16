@@ -48,10 +48,14 @@ class _FakeCollection:
         return _FakeDocRef(self._store, doc_id)
 
     def where(self, field: str, op: str, value: str) -> _FakeCollection:
-        # Simple filter for != "disconnected"
-        filtered = {
-            k: v for k, v in self._store.items() if v.get(field) != value
-        }
+        if op == "==":
+            filtered = {
+                k: v for k, v in self._store.items() if v.get(field) == value
+            }
+        else:  # != filter
+            filtered = {
+                k: v for k, v in self._store.items() if v.get(field) != value
+            }
         return _FakeCollection(filtered)
 
     def stream(self) -> list:
@@ -941,3 +945,212 @@ class TestSyncRouter:
             )
 
         assert resp.status_code == 429
+
+
+# ---------------------------------------------------------------------------
+# Read-only query tests (Story 10.4)
+# ---------------------------------------------------------------------------
+
+
+class TestListInvestments:
+    def test_list_active_investments(self) -> None:
+        db = _FakeDB()
+        svc = PluggyService(settings=_settings(), db=db)
+
+        db._collections["users/user-1/investments"] = {
+            "inv-1": {"investment_id": "inv-1", "name": "CDB", "status": "ACTIVE", "balance": 1000},
+            "inv-2": {"investment_id": "inv-2", "name": "LCI", "status": "TOTAL_WITHDRAWAL", "balance": 0},
+        }
+
+        # _FakeCollection.where filters by == not !=, so let's test the method directly
+        # The service uses .where("status", "==", "ACTIVE")
+        result = svc.list_investments("user-1")
+        assert len(result) == 1
+        assert result[0]["name"] == "CDB"
+
+    def test_list_investments_empty(self) -> None:
+        db = _FakeDB()
+        svc = PluggyService(settings=_settings(), db=db)
+        result = svc.list_investments("user-1")
+        assert result == []
+
+
+class TestListTransactions:
+    def test_list_all_transactions(self) -> None:
+        db = _FakeDB()
+        svc = PluggyService(settings=_settings(), db=db)
+
+        db._collections["users/user-1/investment_transactions"] = {
+            "txn-1": {"type": "BUY", "amount": 500, "date": "2026-03-10", "item_id": "item-1"},
+            "txn-2": {"type": "SELL", "amount": 200, "date": "2026-03-12", "item_id": "item-2"},
+        }
+
+        result = svc.list_transactions("user-1")
+        assert len(result) == 2
+        # Should be sorted by date desc
+        assert result[0]["date"] == "2026-03-12"
+
+    def test_list_transactions_filter_by_item(self) -> None:
+        db = _FakeDB()
+        svc = PluggyService(settings=_settings(), db=db)
+
+        db._collections["users/user-1/investment_transactions"] = {
+            "txn-1": {"type": "BUY", "amount": 500, "date": "2026-03-10", "item_id": "item-1"},
+            "txn-2": {"type": "SELL", "amount": 200, "date": "2026-03-12", "item_id": "item-2"},
+        }
+
+        result = svc.list_transactions("user-1", item_id="item-1")
+        assert len(result) == 1
+        assert result[0]["item_id"] == "item-1"
+
+
+class TestPortfolioSummary:
+    def test_summary_with_investments(self) -> None:
+        db = _FakeDB()
+        svc = PluggyService(settings=_settings(), db=db)
+
+        db._collections["users/user-1/investments"] = {
+            "inv-1": {
+                "investment_id": "inv-1", "name": "CDB", "type": "FIXED_INCOME",
+                "status": "ACTIVE", "balance": 1000, "institution_name": "BB",
+            },
+            "inv-2": {
+                "investment_id": "inv-2", "name": "Acoes", "type": "EQUITY",
+                "status": "ACTIVE", "balance": 2000, "institution_name": "XP",
+            },
+        }
+
+        result = svc.get_portfolio_summary("user-1")
+        assert result["total_balance"] == 3000
+        assert result["institutions_count"] == 2
+        assert result["investments_count"] == 2
+        assert len(result["by_type"]) == 2
+
+    def test_summary_empty(self) -> None:
+        db = _FakeDB()
+        svc = PluggyService(settings=_settings(), db=db)
+
+        result = svc.get_portfolio_summary("user-1")
+        assert result["total_balance"] == 0
+        assert result["investments_count"] == 0
+
+
+# ---------------------------------------------------------------------------
+# Read-only Router tests (Story 10.4)
+# ---------------------------------------------------------------------------
+
+
+class TestReadOnlyRouter:
+    def test_list_investments_endpoint(self) -> None:
+        from unittest.mock import patch as mock_patch
+
+        from fastapi.testclient import TestClient
+
+        from app.main import app
+
+        client = TestClient(app, raise_server_exceptions=False)
+
+        with (
+            mock_patch("app.api.v1.pluggy_router._get_pluggy_service") as mock_svc_fn,
+            mock_patch("app.api.deps.verify_access_token") as mock_verify,
+        ):
+            mock_verify.return_value = MagicMock(
+                uid="user-1", email="u@x.com", role="trader",
+                subscription="active", must_change_password=False, claims={},
+            )
+            mock_svc = MagicMock()
+            mock_svc.list_investments.return_value = [
+                {
+                    "investment_id": "inv-1", "item_id": "item-1",
+                    "name": "CDB BB", "type": "FIXED_INCOME",
+                    "balance": 1000, "amount": 900,
+                },
+            ]
+            mock_svc_fn.return_value = mock_svc
+
+            resp = client.get(
+                "/api/v1/pluggy/investments",
+                headers={"Authorization": "Bearer fake-token"},
+            )
+
+        assert resp.status_code == 200
+        invs = resp.json()["data"]["investments"]
+        assert len(invs) == 1
+        assert invs[0]["name"] == "CDB BB"
+
+    def test_list_transactions_endpoint(self) -> None:
+        from unittest.mock import patch as mock_patch
+
+        from fastapi.testclient import TestClient
+
+        from app.main import app
+
+        client = TestClient(app, raise_server_exceptions=False)
+
+        with (
+            mock_patch("app.api.v1.pluggy_router._get_pluggy_service") as mock_svc_fn,
+            mock_patch("app.api.deps.verify_access_token") as mock_verify,
+        ):
+            mock_verify.return_value = MagicMock(
+                uid="user-1", email="u@x.com", role="trader",
+                subscription="active", must_change_password=False, claims={},
+            )
+            mock_svc = MagicMock()
+            mock_svc.list_transactions.return_value = [
+                {
+                    "transaction_id": "txn-1", "investment_id": "inv-1",
+                    "item_id": "item-1", "type": "BUY",
+                    "amount": 500, "date": "2026-03-10",
+                },
+            ]
+            mock_svc_fn.return_value = mock_svc
+
+            resp = client.get(
+                "/api/v1/pluggy/transactions?period=30d",
+                headers={"Authorization": "Bearer fake-token"},
+            )
+
+        assert resp.status_code == 200
+        txns = resp.json()["data"]["transactions"]
+        assert len(txns) == 1
+        assert txns[0]["type"] == "BUY"
+
+    def test_portfolio_summary_endpoint(self) -> None:
+        from unittest.mock import patch as mock_patch
+
+        from fastapi.testclient import TestClient
+
+        from app.main import app
+
+        client = TestClient(app, raise_server_exceptions=False)
+
+        with (
+            mock_patch("app.api.v1.pluggy_router._get_pluggy_service") as mock_svc_fn,
+            mock_patch("app.api.deps.verify_access_token") as mock_verify,
+        ):
+            mock_verify.return_value = MagicMock(
+                uid="user-1", email="u@x.com", role="trader",
+                subscription="active", must_change_password=False, claims={},
+            )
+            mock_svc = MagicMock()
+            mock_svc.get_portfolio_summary.return_value = {
+                "total_balance": 5000,
+                "by_type": [
+                    {"type": "FIXED_INCOME", "label": "Renda Fixa", "balance": 3000, "count": 2},
+                    {"type": "EQUITY", "label": "Acoes", "balance": 2000, "count": 1},
+                ],
+                "institutions_count": 2,
+                "investments_count": 3,
+            }
+            mock_svc_fn.return_value = mock_svc
+
+            resp = client.get(
+                "/api/v1/pluggy/portfolio/summary",
+                headers={"Authorization": "Bearer fake-token"},
+            )
+
+        assert resp.status_code == 200
+        data = resp.json()["data"]
+        assert data["total_balance"] == 5000
+        assert len(data["by_type"]) == 2
+        assert data["institutions_count"] == 2

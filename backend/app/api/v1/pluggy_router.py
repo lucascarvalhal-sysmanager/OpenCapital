@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 import structlog
-from fastapi import APIRouter, Header
+from fastapi import APIRouter, Header, Query
 
 from app.api.deps import CURRENT_USER_DEP
 from app.core.config import get_settings
@@ -12,11 +12,17 @@ from app.core.response import success_response
 from app.core.security import UserContext
 from app.schemas.pluggy import (
     ConnectTokenResponse,
+    InvestmentListResponse,
+    InvestmentResponse,
     PluggyItemListResponse,
     PluggyItemResponse,
+    PortfolioSummaryResponse,
+    PortfolioTypeBreakdown,
     RegisterItemRequest,
     SyncAllResultResponse,
     SyncResultResponse,
+    TransactionListResponse,
+    TransactionResponse,
 )
 from app.services.audit_service import AuditService
 from app.services.pluggy_service import PluggyError, PluggyService, PluggyTransientError
@@ -211,3 +217,49 @@ def sync_all(
     svc = _get_pluggy_service()
     result = svc.sync_all_items()
     return success_response(SyncAllResultResponse(**result).model_dump())
+
+
+@router.get("/investments")
+def list_investments(user: UserContext = CURRENT_USER_DEP) -> dict:
+    """List all active investments for the authenticated trader."""
+    svc = _get_pluggy_service()
+    investments = svc.list_investments(user.uid)
+    return success_response(
+        InvestmentListResponse(
+            investments=[InvestmentResponse(**i) for i in investments],
+        ).model_dump()
+    )
+
+
+@router.get("/transactions")
+def list_transactions(
+    period: str = Query(default="all"),
+    item_id: str | None = Query(default=None),
+    user: UserContext = CURRENT_USER_DEP,
+) -> dict:
+    """List investment transactions with optional filters."""
+    svc = _get_pluggy_service()
+    txns = svc.list_transactions(
+        user.uid, period=period, item_id=item_id,
+    )
+    return success_response(
+        TransactionListResponse(
+            transactions=[TransactionResponse(**t) for t in txns],
+        ).model_dump()
+    )
+
+
+@router.get("/portfolio/summary")
+def portfolio_summary(user: UserContext = CURRENT_USER_DEP) -> dict:
+    """Get consolidated portfolio summary."""
+    svc = _get_pluggy_service()
+    summary = svc.get_portfolio_summary(user.uid)
+    by_type = [PortfolioTypeBreakdown(**b) for b in summary["by_type"]]
+    return success_response(
+        PortfolioSummaryResponse(
+            total_balance=summary["total_balance"],
+            by_type=by_type,
+            institutions_count=summary["institutions_count"],
+            investments_count=summary["investments_count"],
+        ).model_dump()
+    )

@@ -373,6 +373,112 @@ class PluggyService:
             "items_errored": items_errored,
         }
 
+    # ------------------------------------------------------------------
+    # Read-only queries (for frontend)
+    # ------------------------------------------------------------------
+
+    def list_investments(self, user_id: str) -> list[dict]:
+        """List all active investments for a user."""
+        db = self._get_db()
+        docs = (
+            db.collection("users").document(user_id)
+            .collection("investments")
+            .where("status", "==", "ACTIVE")
+            .stream()
+        )
+        return [{"investment_id": doc.id, **doc.to_dict()} for doc in docs]
+
+    def list_transactions(
+        self,
+        user_id: str,
+        *,
+        period: str = "all",
+        item_id: str | None = None,
+    ) -> list[dict]:
+        """List investment transactions with optional filters."""
+        db = self._get_db()
+        ref = (
+            db.collection("users").document(user_id)
+            .collection("investment_transactions")
+        )
+        docs = list(ref.stream())
+
+        results = []
+        cutoff = self._period_cutoff(period)
+        for doc in docs:
+            data = doc.to_dict()
+            data["transaction_id"] = doc.id
+            if item_id and data.get("item_id") != item_id:
+                continue
+            if cutoff and data.get("date", "") < cutoff:
+                continue
+            results.append(data)
+
+        results.sort(key=lambda t: t.get("date", ""), reverse=True)
+        return results
+
+    def get_portfolio_summary(self, user_id: str) -> dict:
+        """Get consolidated portfolio summary."""
+        investments = self.list_investments(user_id)
+        total_balance = 0.0
+        type_map: dict[str, dict] = {}
+        institutions: set[str] = set()
+
+        for inv in investments:
+            balance = inv.get("balance", 0) or 0
+            total_balance += balance
+            inv_type = inv.get("type", "OTHER")
+            if inv_type not in type_map:
+                type_map[inv_type] = {"balance": 0.0, "count": 0}
+            type_map[inv_type]["balance"] += balance
+            type_map[inv_type]["count"] += 1
+            inst = inv.get("institution_name")
+            if inst:
+                institutions.add(inst)
+
+        type_labels = {
+            "FIXED_INCOME": "Renda Fixa",
+            "SECURITY": "Titulos",
+            "MUTUAL_FUND": "Fundos",
+            "EQUITY": "Acoes",
+            "ETF": "ETFs",
+            "COE": "COE",
+        }
+        by_type = [
+            {
+                "type": t,
+                "label": type_labels.get(t, t),
+                "balance": info["balance"],
+                "count": info["count"],
+            }
+            for t, info in sorted(
+                type_map.items(),
+                key=lambda x: x[1]["balance"],
+                reverse=True,
+            )
+        ]
+
+        return {
+            "total_balance": total_balance,
+            "by_type": by_type,
+            "institutions_count": len(institutions),
+            "investments_count": len(investments),
+        }
+
+    @staticmethod
+    def _period_cutoff(period: str) -> str | None:
+        """Return ISO date string cutoff for a period filter."""
+        from datetime import timedelta  # noqa: PLC0415
+
+        now = datetime.now(UTC)
+        mapping = {"7d": 7, "30d": 30, "90d": 90}
+        if period in mapping:
+            dt = now - timedelta(days=mapping[period])
+            return dt.isoformat()
+        if period == "ytd":
+            return datetime(now.year, 1, 1, tzinfo=UTC).isoformat()
+        return None  # "all"
+
     @staticmethod
     def _mark_item_error(db: Any, user_id: str, item_id: str, error_msg: str, now: str) -> None:
         """Mark item with error status in Firestore."""
