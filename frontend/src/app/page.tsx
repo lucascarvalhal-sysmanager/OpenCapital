@@ -3,44 +3,44 @@ import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
-  ArrowUpRight,
+  ArrowRight,
   BarChart3,
   Brain,
-  CandlestickChart,
-  CircleDollarSign,
-  Globe,
+  Camera,
   Layers,
-  LineChart,
-  Link2,
-  PieChart,
+  Newspaper,
   Shield,
-  Target,
   TrendingUp,
   Zap,
 } from "lucide-react";
 
 import { OpenCapitalLogo } from "@/components/brand/open-capital-logo";
+import { HeroSearch } from "@/components/landing/HeroSearch";
+import { MarketChart } from "@/components/landing/MarketChart";
+import { MarketIndices } from "@/components/landing/MarketIndices";
+import { MarketMovers } from "@/components/landing/MarketMovers";
+import { TickerTape } from "@/components/landing/TickerTape";
 import { PublicKlarifeedSection } from "@/components/news/PublicKlarifeedSection";
 import { Button } from "@/components/ui/button";
 
 /* ─── SEO Metadata ─── */
 
 export const metadata: Metadata = {
-  title: "OpenCapital — A infraestrutura para a nova inteligencia financeira",
+  title: "OpenCapital — Infraestrutura de Inteligencia Financeira",
   description:
-    "Agentes de IA que analisam, decidem e executam operacoes em tempo real. Acompanhe performance, gestao de risco e noticias financeiras.",
+    "Agentes de IA para analise de mercado, cotacoes em tempo real, noticias financeiras e ferramentas de investimento. Ibovespa, dolar, cripto e acoes.",
   openGraph: {
-    title: "OpenCapital — A infraestrutura para a nova inteligencia financeira",
+    title: "OpenCapital — Infraestrutura de Inteligencia Financeira",
     description:
-      "Agentes de IA que analisam, decidem e executam operacoes em tempo real. Acompanhe performance, gestao de risco e noticias financeiras.",
+      "Agentes de IA para analise de mercado, cotacoes em tempo real, noticias financeiras e ferramentas de investimento.",
     type: "website",
     images: ["/open-capital-mark.png"],
   },
   twitter: {
     card: "summary_large_image",
-    title: "OpenCapital — A infraestrutura para a nova inteligencia financeira",
+    title: "OpenCapital — Infraestrutura de Inteligencia Financeira",
     description:
-      "Agentes de IA que analisam, decidem e executam operacoes em tempo real.",
+      "Agentes de IA para analise de mercado e cotacoes em tempo real.",
     images: ["/open-capital-mark.png"],
   },
 };
@@ -49,80 +49,78 @@ export const metadata: Metadata = {
 
 const HOTMART_URL = "https://pay.hotmart.com/PLACEHOLDER";
 
-const STATS = [
-  { value: "99.9%", label: "Uptime" },
-  { value: "<50ms", label: "Latencia" },
-  { value: "24/7", label: "Operacao" },
-  { value: "3", label: "Agentes IA" },
-];
-
-const MARKETS = [
-  { icon: CandlestickChart, title: "B3", description: "Acoes, opcoes e futuros da bolsa brasileira" },
-  { icon: LineChart, title: "Indices", description: "Ibovespa, S&P 500 e indices globais" },
-  { icon: CircleDollarSign, title: "Cripto", description: "Bitcoin, Ethereum e principais criptomoedas" },
-  { icon: Shield, title: "Renda Fixa", description: "CDB, LCI, LCA, Tesouro Direto e debentures" },
-  { icon: PieChart, title: "Fundos", description: "Fundos multimercado, acoes e renda fixa" },
-  { icon: BarChart3, title: "ETFs", description: "Fundos de indice negociados em bolsa" },
-];
-
-const FEATURES = [
+const AGENTS = [
   {
-    icon: Brain,
-    title: "Inteligencia Artificial",
-    description: "Agentes autonomos que analisam, decidem e executam operacoes em tempo real.",
+    icon: Camera,
+    name: "Print & Trade",
+    slug: "print-and-trade",
+    description:
+      "Envie um print de grafico e receba analise tecnica com pontos de entrada, stop loss e alvos. Leitura automatica de padroes, suportes e resistencias.",
+    tags: ["Analise Tecnica", "Imagem", "Recomendacao"],
+    color: "text-profit",
+    bgColor: "bg-profit/10",
+    borderColor: "border-profit/20",
   },
   {
+    icon: Brain,
+    name: "Image Analysis",
+    slug: "image-analysis",
+    description:
+      "Analise avancada de graficos e documentos financeiros via IA multimodal. Suporte a texto e imagem combinados para contexto completo.",
+    tags: ["Multimodal", "Graficos", "Documentos"],
+    color: "text-info",
+    bgColor: "bg-info/10",
+    borderColor: "border-info/20",
+  },
+  {
+    icon: Newspaper,
+    name: "Klarifeed Assistant",
+    slug: "klarifeed-assistant",
+    description:
+      "Assistente conversacional integrado ao feed de noticias. Pergunte sobre qualquer artigo e receba contexto, analise e correlacoes com o mercado.",
+    tags: ["Noticias", "Conversacional", "Contexto"],
+    color: "text-caution",
+    bgColor: "bg-caution/10",
+    borderColor: "border-caution/20",
+  },
+];
+
+const CAPABILITIES = [
+  {
     icon: TrendingUp,
-    title: "Performance vs CDI",
-    description: "Acompanhe sua rentabilidade comparada ao benchmark em qualquer periodo.",
+    label: "Performance vs CDI",
+    detail: "Rentabilidade comparada ao benchmark",
   },
   {
     icon: Shield,
-    title: "Gestao de Risco",
-    description: "Monitoramento continuo de exposicao, drawdown e limites operacionais.",
+    label: "Gestao de Risco",
+    detail: "Exposicao, drawdown e limites",
   },
   {
-    icon: Zap,
-    title: "Baixa Latencia",
-    description: "Infraestrutura otimizada para execucao em menos de 50ms.",
+    icon: Layers,
+    label: "Open Finance",
+    detail: "Conexao via Pluggy",
   },
   {
     icon: BarChart3,
-    title: "Dados em Tempo Real",
-    description: "Integracao direta com B3, indices e cripto com atualizacao continua.",
+    label: "Dados ao Vivo",
+    detail: "Cotacoes e indices em tempo real",
   },
   {
-    icon: Target,
-    title: "Acertividade Medida",
-    description: "Metricas transparentes de acertos sobre recomendacoes finalizadas.",
-  },
-];
-
-const STEPS = [
-  {
-    num: "01",
-    title: "Conecte",
-    description: "Vincule suas contas de investimento via Open Finance. Seus dados chegam em segundos.",
-    icon: Link2,
-  },
-  {
-    num: "02",
-    title: "Acompanhe",
-    description: "Dashboard em tempo real com performance, historico e noticias correlacionadas a sua carteira.",
-    icon: LineChart,
-  },
-  {
-    num: "03",
-    title: "Otimize",
-    description: "Agentes de IA analisam seus ativos e entregam recomendacoes baseadas em dados.",
     icon: Zap,
+    label: "Latencia < 50ms",
+    detail: "Infraestrutura otimizada",
+  },
+  {
+    icon: Brain,
+    label: "Agentes de IA",
+    detail: "Analise e execucao autonoma",
   },
 ];
 
 /* ─── Page ─── */
 
 export default async function HomePage() {
-  // Redirect authenticated users to their home
   const cookieStore = await cookies();
   const authToken = cookieStore.get("auth_token")?.value;
   if (authToken) {
@@ -134,297 +132,325 @@ export default async function HomePage() {
 
   return (
     <main className="min-h-screen bg-background">
+      {/* ═══ TICKER TAPE ═══ */}
+      <TickerTape />
+
       {/* ═══ NAV ═══ */}
       <nav className="sticky top-0 z-[200] border-b border-border bg-background/80 backdrop-blur-md">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-6">
+        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4 sm:px-6">
           <OpenCapitalLogo
             className="inline-flex items-center gap-2"
             textClassName="text-base font-semibold tracking-tight text-foreground"
             markClassName="size-5 text-signal-green"
           />
-          <div className="flex items-center gap-3">
-            <Link href="/faq" className="hidden text-data text-muted-foreground transition-colors hover:text-foreground sm:block">
+
+          <div className="hidden items-center gap-6 sm:flex">
+            <a
+              href="#mercado"
+              className="text-data text-muted-foreground transition-colors hover:text-foreground"
+            >
+              Mercado
+            </a>
+            <a
+              href="#agentes"
+              className="text-data text-muted-foreground transition-colors hover:text-foreground"
+            >
+              Agentes
+            </a>
+            <a
+              href="#noticias"
+              className="text-data text-muted-foreground transition-colors hover:text-foreground"
+            >
+              Noticias
+            </a>
+            <Link
+              href="/faq"
+              className="text-data text-muted-foreground transition-colors hover:text-foreground"
+            >
               FAQ
             </Link>
+          </div>
+
+          <div className="flex items-center gap-3">
             <Link href="/login">
-              <Button variant="ghost" size="sm">Entrar</Button>
+              <Button variant="ghost" size="sm">
+                Entrar
+              </Button>
             </Link>
             <a href={HOTMART_URL} target="_blank" rel="noopener noreferrer">
-              <Button size="sm">Assinar</Button>
+              <Button size="sm">Acessar plataforma</Button>
             </a>
           </div>
         </div>
       </nav>
 
       {/* ═══ HERO ═══ */}
-      <section className="relative overflow-hidden">
+      <section className="relative overflow-hidden border-b border-border/50">
         <div className="absolute inset-0 texture-dot-grid" />
-        <div
-          className="absolute inset-0 opacity-30"
-          style={{ background: "var(--gradient-surface)" }}
-        />
 
-        <div className="relative mx-auto max-w-6xl px-6 pb-20 pt-24 text-center">
+        <div className="relative mx-auto max-w-7xl px-4 pb-12 pt-14 sm:px-6 sm:pb-14 sm:pt-16">
           <div className="animate-capital-reveal">
-            <OpenCapitalLogo
-              className="inline-flex items-center justify-center gap-3"
-              textClassName="text-display font-bold tracking-tight text-foreground sm:text-hero"
-              markClassName="size-8 text-signal-green sm:size-10"
-            />
+            <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
+              <div className="max-w-2xl">
+                <p className="font-mono text-overline uppercase tracking-widest text-primary">
+                  Infraestrutura Financeira
+                </p>
+                <h1 className="mt-3 text-h1 leading-tight text-foreground sm:text-display">
+                  Agentes de IA para
+                  <br />
+                  analise de mercado
+                </h1>
+                <p className="mt-4 max-w-lg text-[15px] leading-relaxed text-muted-foreground">
+                  Ferramentas de inteligencia artificial integradas a dados de
+                  mercado em tempo real. Analise tecnica, gestao de risco e
+                  noticias financeiras em uma unica plataforma.
+                </p>
+              </div>
 
-            <p className="mx-auto mt-6 max-w-2xl text-body-lg text-muted-foreground">
-              A infraestrutura para a nova inteligencia financeira. Agentes de IA que analisam,
-              decidem e executam — enquanto voce acompanha tudo em tempo real.
-            </p>
-
-            <div className="mt-8 flex items-center justify-center gap-4">
-              <a href={HOTMART_URL} target="_blank" rel="noopener noreferrer">
-                <Button size="lg" className="gap-2">
-                  Comecar agora
-                  <ArrowUpRight className="size-4" />
-                </Button>
-              </a>
-              <Link href="#mercados">
-                <Button variant="outline" size="lg">
-                  Saiba mais
-                </Button>
-              </Link>
+              <div className="w-full max-w-xl shrink-0 lg:w-[420px]">
+                <HeroSearch />
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {["IBOV", "S&P 500", "BTC", "USD/BRL", "PETR4", "VALE3"].map(
+                    (label) => (
+                      <span
+                        key={label}
+                        className="rounded border border-border/50 px-2 py-0.5 font-mono text-[10px] text-muted-foreground/25"
+                      >
+                        {label}
+                      </span>
+                    ),
+                  )}
+                </div>
+              </div>
             </div>
           </div>
 
-          {/* Stats bar */}
-          <div className="stagger-children mx-auto mt-16 grid max-w-2xl grid-cols-2 gap-6 sm:grid-cols-4">
-            {STATS.map((stat) => (
-              <div key={stat.label} className="space-y-1">
-                <p className="font-mono text-h1 text-foreground sm:text-display">
-                  {stat.value}
-                </p>
-                <p className="text-data text-muted-foreground">{stat.label}</p>
+          {/* Capabilities bar */}
+          <div className="mt-10 grid grid-cols-2 gap-x-6 gap-y-3 border-t border-border/50 pt-6 sm:grid-cols-3 lg:grid-cols-6">
+            {CAPABILITIES.map((cap) => (
+              <div key={cap.label} className="flex items-center gap-2.5">
+                <cap.icon className="size-3.5 shrink-0 text-primary/60" />
+                <div>
+                  <p className="text-[12px] font-medium text-foreground/70">
+                    {cap.label}
+                  </p>
+                  <p className="text-[10px] text-muted-foreground/30">
+                    {cap.detail}
+                  </p>
+                </div>
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      <div className="mx-auto max-w-6xl px-6">
+      {/* ═══ INDICES ═══ */}
+      <section id="mercado" className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
+        <MarketIndices />
+      </section>
+
+      {/* ═══ CHART + MOVERS ═══ */}
+      <section className="mx-auto max-w-7xl px-4 pb-12 sm:px-6">
+        <div className="mb-6 flex items-end justify-between">
+          <div>
+            <p className="text-overline uppercase tracking-wider text-primary">
+              Mercado Hoje
+            </p>
+            <h2 className="mt-1 text-h3 text-foreground">Visao geral</h2>
+          </div>
+          <span className="hidden font-mono text-[10px] text-muted-foreground/20 sm:block">
+            Dados demonstrativos
+          </span>
+        </div>
+
+        <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
+          <MarketChart />
+          <MarketMovers />
+        </div>
+      </section>
+
+      <div className="mx-auto max-w-7xl px-4 sm:px-6">
         <div className="divider-gradient" />
       </div>
 
-      {/* ═══ MERCADOS SUPORTADOS ═══ */}
-      <section id="mercados" className="mx-auto max-w-6xl px-6 py-20">
-        <div className="text-center">
-          <p className="text-overline uppercase tracking-wider text-primary">Mercados</p>
-          <h2 className="mt-2 text-h1 text-foreground">
-            Cobertura completa dos mercados
+      {/* ═══ AGENTES DE IA ═══ */}
+      <section id="agentes" className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
+        <div className="mb-10 max-w-2xl">
+          <p className="text-overline uppercase tracking-wider text-primary">
+            Agentes
+          </p>
+          <h2 className="mt-2 text-h2 text-foreground">
+            Ferramentas de IA disponiveis
           </h2>
-          <p className="mx-auto mt-3 max-w-xl text-muted-foreground">
-            Dados em tempo real e analises de IA para os principais mercados financeiros.
+          <p className="mt-3 text-[15px] text-muted-foreground">
+            Cada agente e especializado em um tipo de analise. Envie dados,
+            receba recomendacoes estruturadas. Acesso disponivel para
+            assinantes.
           </p>
         </div>
 
-        <div className="stagger-children mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {MARKETS.map((market) => (
+        <div className="grid gap-4 lg:grid-cols-3">
+          {AGENTS.map((agent) => (
             <div
-              key={market.title}
-              className="group flex items-start gap-4 rounded-xl border border-border bg-card p-5 transition-all hover:border-border-hover hover:shadow-glow"
+              key={agent.slug}
+              className={`group rounded-xl border ${agent.borderColor} bg-card/30 p-6 transition-all duration-300 hover:shadow-glow`}
             >
-              <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 transition-colors group-hover:bg-primary/20">
-                <market.icon className="size-5 text-primary" />
+              <div
+                className={`flex size-10 items-center justify-center rounded-lg ${agent.bgColor}`}
+              >
+                <agent.icon className={`size-5 ${agent.color}`} />
               </div>
-              <div>
-                <h3 className="text-base font-semibold text-foreground">{market.title}</h3>
-                <p className="mt-1 text-data text-muted-foreground">{market.description}</p>
+
+              <h3 className="mt-4 text-[16px] font-semibold text-foreground">
+                {agent.name}
+              </h3>
+
+              <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground/60">
+                {agent.description}
+              </p>
+
+              <div className="mt-4 flex flex-wrap gap-1.5">
+                {agent.tags.map((tag) => (
+                  <span
+                    key={tag}
+                    className="rounded border border-border/50 px-2 py-0.5 text-[10px] font-medium text-muted-foreground/35"
+                  >
+                    {tag}
+                  </span>
+                ))}
+              </div>
+
+              <div className="mt-5 border-t border-border/30 pt-4">
+                <Link
+                  href="/login"
+                  className="inline-flex items-center gap-1.5 text-[12px] font-medium text-primary/70 transition-colors hover:text-primary"
+                >
+                  Acessar agente
+                  <ArrowRight className="size-3" />
+                </Link>
               </div>
             </div>
           ))}
         </div>
       </section>
 
-      <div className="mx-auto max-w-6xl px-6">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6">
         <div className="divider-dashed" />
-      </div>
-
-      {/* ═══ DIFERENCIAIS ═══ */}
-      <section id="features" className="mx-auto max-w-6xl px-6 py-20">
-        <div className="text-center">
-          <p className="text-overline uppercase tracking-wider text-primary">Diferenciais</p>
-          <h2 className="mt-2 text-h1 text-foreground">
-            Tudo que voce precisa em uma plataforma
-          </h2>
-          <p className="mx-auto mt-3 max-w-xl text-muted-foreground">
-            Combinamos inteligencia artificial, dados em tempo real e gestao de risco para
-            oferecer uma experiencia completa de trading.
-          </p>
-        </div>
-
-        <div className="stagger-children mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {FEATURES.map((feature) => (
-            <div
-              key={feature.title}
-              className="group rounded-xl border border-border bg-card p-6 transition-all hover:border-border-hover hover:shadow-glow"
-            >
-              <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10 transition-colors group-hover:bg-primary/20">
-                <feature.icon className="size-5 text-primary" />
-              </div>
-              <h3 className="mt-4 text-base font-semibold text-foreground">{feature.title}</h3>
-              <p className="mt-2 text-data text-muted-foreground">{feature.description}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <div className="mx-auto max-w-6xl px-6">
-        <div className="divider-gradient" />
-      </div>
-
-      {/* ═══ COMO FUNCIONA ═══ */}
-      <section className="mx-auto max-w-6xl px-6 py-20">
-        <div className="text-center">
-          <p className="text-overline uppercase tracking-wider text-primary">Como funciona</p>
-          <h2 className="mt-2 text-h1 text-foreground">
-            Tres passos para comecar
-          </h2>
-        </div>
-
-        <div className="stagger-children mt-12 grid gap-8 lg:grid-cols-3">
-          {STEPS.map((step) => (
-            <div key={step.num} className="relative text-center">
-              <div className="mx-auto flex size-14 items-center justify-center rounded-2xl border border-primary/20 bg-primary/10">
-                <step.icon className="size-6 text-primary" />
-              </div>
-              <span className="mt-4 block font-mono text-overline text-primary/60">
-                Passo {step.num}
-              </span>
-              <h3 className="mt-1 text-h3 text-foreground">{step.title}</h3>
-              <p className="mt-2 text-data text-muted-foreground">{step.description}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <div className="mx-auto max-w-6xl px-6">
-        <div className="divider-dashed" />
-      </div>
-
-      {/* ═══ ECOSSISTEMA DE AGENTES ═══ */}
-      <section className="mx-auto max-w-6xl px-6 py-20">
-        <div className="text-center">
-          <p className="text-overline uppercase tracking-wider text-primary">Ecossistema</p>
-          <h2 className="mt-2 text-h1 text-foreground">
-            Tres agentes, uma estrategia
-          </h2>
-        </div>
-
-        <div className="stagger-children mt-12 grid gap-6 lg:grid-cols-3">
-          <div className="animate-shine-sweep rounded-xl border border-primary/20 bg-card p-6 shadow-glow">
-            <div className="flex size-12 items-center justify-center rounded-xl bg-primary/10">
-              <Layers className="size-6 text-primary" />
-            </div>
-            <h3 className="mt-4 text-h3 text-foreground">Trading Agent</h3>
-            <p className="mt-2 text-data text-muted-foreground">
-              Executa operacoes automaticas baseadas em sinais dos agentes de analise, respeitando
-              limites de risco pre-definidos.
-            </p>
-          </div>
-
-          <div className="animate-shine-sweep rounded-xl border border-info/20 bg-card p-6">
-            <div className="flex size-12 items-center justify-center rounded-xl bg-info/10">
-              <BarChart3 className="size-6 text-info" />
-            </div>
-            <h3 className="mt-4 text-h3 text-foreground">Analysis Agent</h3>
-            <p className="mt-2 text-data text-muted-foreground">
-              Analise tecnica e fundamentalista em tempo real. Identifica padroes, tendencias e
-              pontos de entrada/saida.
-            </p>
-          </div>
-
-          <div className="animate-shine-sweep rounded-xl border border-caution/20 bg-card p-6">
-            <div className="flex size-12 items-center justify-center rounded-xl bg-caution/10">
-              <Globe className="size-6 text-caution" />
-            </div>
-            <h3 className="mt-4 text-h3 text-foreground">Risk Agent</h3>
-            <p className="mt-2 text-data text-muted-foreground">
-              Monitora exposicao, correlacao e drawdown continuamente. Ajusta posicoes
-              automaticamente em cenarios de estresse.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      <div className="mx-auto max-w-6xl px-6">
-        <div className="divider-gradient" />
       </div>
 
       {/* ═══ KLARIFEED ═══ */}
-      <section className="mx-auto max-w-6xl px-6 py-20">
-        <div className="text-center">
-          <p className="text-overline uppercase tracking-wider text-primary">Klarifeed</p>
-          <h2 className="mt-2 text-h1 text-foreground">
+      <section id="noticias" className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
+        <div className="mb-2 max-w-2xl">
+          <p className="text-overline uppercase tracking-wider text-primary">
+            Klarifeed
+          </p>
+          <h2 className="mt-2 text-h2 text-foreground">
             Noticias financeiras por IA
           </h2>
-          <p className="mx-auto mt-3 max-w-xl text-muted-foreground">
-            Conteudo gerado por inteligencia artificial a partir de fontes oficiais,
-            correlacionado com sua carteira de investimentos.
+          <p className="mt-3 text-[15px] text-muted-foreground">
+            Feed gerado por inteligencia artificial a partir de fontes oficiais.
+            Artigos sintetizados com referencias e contexto de mercado.
           </p>
         </div>
 
         <PublicKlarifeedSection />
       </section>
 
-      {/* ═══ CTA FINAL ═══ */}
-      <section className="relative overflow-hidden border-t border-border">
-        <div className="absolute inset-0 texture-scanlines" />
-        <div
-          className="absolute inset-0 opacity-40"
-          style={{ background: "var(--gradient-surface)" }}
-        />
-        <div className="relative mx-auto max-w-6xl px-6 py-20 text-center">
-          <h2 className="text-h1 text-foreground">
-            Pronto para comecar?
-          </h2>
-          <p className="mx-auto mt-3 max-w-md text-muted-foreground">
-            Junte-se a plataforma que esta transformando a forma de investir com inteligencia artificial.
-          </p>
-          <div className="mt-8">
-            <a href={HOTMART_URL} target="_blank" rel="noopener noreferrer">
-              <Button size="lg" className="gap-2">
-                Assinar agora
-                <ArrowUpRight className="size-4" />
-              </Button>
-            </a>
-          </div>
-        </div>
-      </section>
-
       {/* ═══ FOOTER ═══ */}
-      <footer className="border-t border-border bg-card/50">
-        <div className="mx-auto max-w-6xl px-6 py-8">
-          <div className="flex flex-col items-center gap-6 sm:flex-row sm:justify-between">
-            <OpenCapitalLogo
-              className="inline-flex items-center gap-2"
-              textClassName="text-data font-semibold tracking-tight text-muted-foreground"
-              markClassName="size-4 text-muted-foreground"
-            />
-
-            <div className="flex items-center gap-6">
-              <Link href="/faq" className="text-caption text-muted-foreground transition-colors hover:text-foreground">
-                FAQ
-              </Link>
-              <Link href="/login" className="text-caption text-muted-foreground transition-colors hover:text-foreground">
-                Login
-              </Link>
-              <a
-                href={HOTMART_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-caption text-muted-foreground transition-colors hover:text-foreground"
-              >
-                Assinar
-              </a>
+      <footer className="border-t border-border bg-card/30">
+        <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
+          <div className="grid gap-8 sm:grid-cols-3">
+            {/* Brand */}
+            <div>
+              <OpenCapitalLogo
+                className="inline-flex items-center gap-2"
+                textClassName="text-[14px] font-semibold tracking-tight text-foreground"
+                markClassName="size-4 text-signal-green"
+              />
+              <p className="mt-3 max-w-xs text-[12px] leading-relaxed text-muted-foreground/40">
+                Infraestrutura de inteligencia artificial para analise e
+                operacao no mercado financeiro.
+              </p>
             </div>
 
-            <span className="font-mono text-caption text-muted-foreground">
-              LATENCY &lt;50ms &bull; UPTIME 99.9% &bull; 24/7
+            {/* Links */}
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <p className="mb-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/30">
+                  Plataforma
+                </p>
+                <div className="flex flex-col gap-2">
+                  <Link
+                    href="/login"
+                    className="text-[12px] text-muted-foreground/50 transition-colors hover:text-foreground"
+                  >
+                    Login
+                  </Link>
+                  <a
+                    href={HOTMART_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[12px] text-muted-foreground/50 transition-colors hover:text-foreground"
+                  >
+                    Assinar
+                  </a>
+                  <Link
+                    href="/faq"
+                    className="text-[12px] text-muted-foreground/50 transition-colors hover:text-foreground"
+                  >
+                    FAQ
+                  </Link>
+                </div>
+              </div>
+              <div>
+                <p className="mb-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/30">
+                  Recursos
+                </p>
+                <div className="flex flex-col gap-2">
+                  <a
+                    href="#mercado"
+                    className="text-[12px] text-muted-foreground/50 transition-colors hover:text-foreground"
+                  >
+                    Mercado
+                  </a>
+                  <a
+                    href="#agentes"
+                    className="text-[12px] text-muted-foreground/50 transition-colors hover:text-foreground"
+                  >
+                    Agentes de IA
+                  </a>
+                  <a
+                    href="#noticias"
+                    className="text-[12px] text-muted-foreground/50 transition-colors hover:text-foreground"
+                  >
+                    Klarifeed
+                  </a>
+                </div>
+              </div>
+            </div>
+
+            {/* Status */}
+            <div className="sm:text-right">
+              <p className="mb-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/30">
+                Status
+              </p>
+              <div className="flex flex-col gap-2 sm:items-end">
+                <div className="flex items-center gap-2">
+                  <span className="size-1.5 rounded-full bg-profit" />
+                  <span className="font-mono text-[11px] text-muted-foreground/40">
+                    Operacional
+                  </span>
+                </div>
+                <span className="font-mono text-[10px] text-muted-foreground/20">
+                  Uptime 99.9% &bull; Latencia &lt;50ms
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-8 border-t border-border/30 pt-6">
+            <span className="font-mono text-[10px] text-muted-foreground/20">
+              &copy; 2026 OpenCapital. Todos os direitos reservados.
             </span>
           </div>
         </div>
