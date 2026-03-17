@@ -4,8 +4,6 @@ from fastapi import APIRouter, Depends, Query, Request
 from starlette.responses import JSONResponse
 
 from app.api.deps import get_current_user, get_optional_user
-
-OPTIONAL_USER_DEP = Depends(get_optional_user)
 from app.core.exceptions import AppException
 from app.core.response import success_response
 from app.core.security import UserContext
@@ -14,6 +12,7 @@ from app.services.pluggy_service import PluggyService
 
 router = APIRouter(prefix="/api/v1/news", tags=["news"])
 AUTH_DEP = Depends(get_current_user)
+OPTIONAL_USER_DEP = Depends(get_optional_user)
 
 
 def get_news_service() -> NewsService:
