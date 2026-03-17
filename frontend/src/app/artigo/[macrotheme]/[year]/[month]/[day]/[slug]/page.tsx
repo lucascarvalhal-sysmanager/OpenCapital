@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ExternalLink, LogIn, MessageCircle } from "lucide-react";
 
+import { ShareButtons } from "@/components/news/ShareButtons";
 import { Button } from "@/components/ui/button";
 
 const MACROTHEME_LABELS: Record<string, string> = {
@@ -180,6 +181,17 @@ export default async function PublicArticlePage({
             <time dateTime={article.published_at}>
               {formatDate(article.published_at)}
             </time>
+
+            <span className="text-muted-foreground/15">&middot;</span>
+
+            <ShareButtons
+              title={article.title}
+              macrotheme={article.macrotheme}
+              year={Number(year)}
+              month={Number(month)}
+              day={Number(day)}
+              slug={slug}
+            />
           </div>
 
           {article.title_references?.length > 0 && (

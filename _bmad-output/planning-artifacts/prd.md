@@ -16,8 +16,10 @@ classification:
   billing: Hotmart (external) - webhooks for purchase/cancellation/expiration
   database: Firebase (Firestore)
   auth: Firebase Auth
-lastEdited: '2026-03-15'
+lastEdited: '2026-03-17'
 editHistory:
+  - date: '2026-03-17'
+    changes: 'Página Institucional pública (FR71-FR73) inspirada em Investing.com com integração Klarifeed. FAQ público (FR74-FR76) com conteúdo MD versionado, 9 categorias, URLs individuais para tracking. SEO atualizado para páginas públicas. Klarifeed SEO (FR77-FR78): artigos públicos indexáveis, meta tags dinâmicas, structured data NewsArticle, sitemap XML dinâmico. FR61 redefinido: leitura pública, agente exclusivo assinantes'
   - date: '2026-03-15'
     changes: 'Pluggy Open Finance: FR65-FR70 substituem FR39-FR42 (Nelogica cancelada). Epic 6 cancelado. Integration Requirements atualizado (Nelogica → Pluggy). Dados reais de carteira via Open Finance alimentam dashboard e desbloqueiam correlação Klarifeed'
   - date: '2026-03-11'
@@ -66,7 +68,7 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 | Autenticação | Firebase Auth |
 | Dados operacionais | Input manual de resultados do bot Nelogica via operador |
 | Timeline | 1 semana (desenvolvimento via agentes de IA) |
-| SEO | Não aplicável — produto fechado com login obrigatório |
+| SEO | Aplicável para páginas públicas: institucional (`/`), FAQ (`/faq`), notícias Klarifeed (futuro). Produto logado não indexado |
 
 ## Success Criteria
 
@@ -366,8 +368,23 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 - FR58: Página dedicada Klarifeed exibe todas as notícias do dia em formato editorial, com paginação para navegação do histórico
 - FR59: Trader pode dar like em notícias como validação de qualidade do conteúdo gerado
 - FR60: Lógica de correlação carteira-notícia cruza macrotheme/theme das notícias com os setores/ativos da carteira do usuário para priorizar exibição no dashboard
-- FR61: Klarifeed disponível apenas para usuários autenticados (fase 1). Exposição pública planejada para fase futura
-- FR62: Página de artigo individual exibe agente conversacional inline (estilo Perplexity "Ask follow-up") que responde perguntas sobre a notícia e assuntos correlacionados. Agente recebe state com perfil do usuário (nome, experiência, tolerância a risco, perfil de investimento) + conteúdo da notícia. Conversa efêmera. Agente cadastrado no registry (Epic 5) mas só ativa na página do artigo — no dashboard, click redireciona para `/news`
+- FR61: Klarifeed: artigos públicos acessíveis sem login para leitura. Agente conversacional exclusivo para assinantes (modal de cadastro para visitantes)
+- FR77: Páginas de artigo Klarifeed otimizadas para SEO: SSR/SSG, meta tags dinâmicas (title, description, og:image com thumbnail), structured data schema.org NewsArticle para rich snippets
+- FR78: Sitemap XML dinâmico incluindo artigos publicados do Klarifeed, atualizado automaticamente
+- FR79: Trader ou visitante pode compartilhar artigos do Klarifeed via link copiável, WhatsApp, X (Twitter) e LinkedIn. URL compartilhada é a URL pública do artigo (SEO-friendly)
+- FR62: Página de artigo individual exibe agente conversacional inline (estilo Perplexity "Ask follow-up") que responde perguntas sobre a notícia e assuntos correlacionados. Agente recebe state com perfil do usuário (nome, experiência, tolerância a risco, perfil de investimento) + conteúdo da notícia. Conversa efêmera. Agente cadastrado no registry (Epic 5) mas só ativa na página do artigo — no dashboard, click redireciona para `/news`. Em contexto público (visitante não autenticado), o campo de pergunta é exibido mas ao interagir abre modal de cadastro/login em vez de acionar o agente
+
+### Página Institucional (Pública)
+
+- FR71: Página institucional pública (sem login) acessível na raiz (`/`) com foco em credibilidade e informação sobre a plataforma. Inspirada no Investing.com
+- FR72: Página institucional integra notícias recentes do Klarifeed como vitrine de conteúdo gerado por IA, exibindo artigos públicos selecionados
+- FR73: Página institucional inclui seções informacionais sobre a plataforma, mercados suportados, diferenciais e CTA para aquisição via Hotmart
+
+### FAQ (Público)
+
+- FR74: FAQ público acessível em `/faq` com categorias navegáveis, cada categoria com URL própria (`/faq/:slug`) para tracking
+- FR75: Conteúdo do FAQ armazenado em arquivos Markdown versionados no repositório, renderizados no frontend
+- FR76: FAQ organizado em 9 categorias: Cancelamento e Reembolso, Pagamento e Cobrança, Meu Plano, Primeiros Passos, Programa de Indicação, Quem Somos, Área do Assinante, Dados e Segurança, Privacidade e LGPD
 
 ### Suporte & Acesso
 
