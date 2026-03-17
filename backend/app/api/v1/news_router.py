@@ -4,6 +4,8 @@ from fastapi import APIRouter, Depends, Query, Request
 from starlette.responses import JSONResponse
 
 from app.api.deps import get_current_user, get_optional_user
+
+OPTIONAL_USER_DEP = Depends(get_optional_user)
 from app.core.exceptions import AppException
 from app.core.response import success_response
 from app.core.security import UserContext
@@ -31,7 +33,7 @@ def list_news(
     day: int | None = Query(None, ge=1, le=31, description="Filter by day"),
     month: int | None = Query(None, ge=1, le=12, description="Filter by month"),
     year: int | None = Query(None, ge=2020, description="Filter by year"),
-    user: UserContext | None = Depends(get_optional_user),
+    user: UserContext | None = OPTIONAL_USER_DEP,
 ):
     request_id = getattr(request.state, "request_id", None)
     service = get_news_service()
@@ -72,7 +74,7 @@ def get_news_detail(
     day: int,
     slug: str,
     request: Request,
-    user: UserContext | None = Depends(get_optional_user),
+    user: UserContext | None = OPTIONAL_USER_DEP,
 ):
     request_id = getattr(request.state, "request_id", None)
     service = get_news_service()
