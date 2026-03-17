@@ -145,6 +145,18 @@ describe("getRedirectPath", () => {
     expect(getRedirectPath("/dashboard", { authToken: "token" })).toBeNull();
   });
 
+  it("allows unauthenticated user to access root page (institutional)", () => {
+    expect(getRedirectPath("/", {})).toBeNull();
+  });
+
+  it("redirects authenticated user from root to their home", () => {
+    expect(getRedirectPath("/", { authToken: "token", role: "trader" })).toBe("/dashboard");
+  });
+
+  it("redirects authenticated admin from root to admin home", () => {
+    expect(getRedirectPath("/", { authToken: "token", role: "admin" })).toBe("/admin");
+  });
+
   it("allows assessment redo when ?redo query param is present", () => {
     expect(
       getRedirectPath("/onboarding/assessment", {

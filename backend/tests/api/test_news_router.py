@@ -102,14 +102,43 @@ class _DummyPluggyService:
         return ["equities", "fixed-income"]
 
 
-def test_news_list_requires_authentication(client: TestClient) -> None:
-    response = client.get("/api/v1/news")
-    assert response.status_code == 401
+def test_list_news_works_without_auth(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.api.v1 import news_router as module
+
+    monkeypatch.setattr(module, "get_news_service", lambda: _DummyNewsService())
+
+    resp = client.get("/api/v1/news")
+    assert resp.status_code == 200
+    data = resp.json()["data"]
+    assert "items" in data
+    assert len(data["items"]) == 1
 
 
-def test_news_detail_requires_authentication(client: TestClient) -> None:
-    response = client.get("/api/v1/news/equities/2026/3/11/b3-sobe-25")
-    assert response.status_code == 401
+def test_news_detail_works_without_auth(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.api.v1 import news_router as module
+
+    monkeypatch.setattr(module, "get_news_service", lambda: _DummyNewsService())
+
+    resp = client.get("/api/v1/news/equities/2026/3/11/b3-sobe-25")
+    assert resp.status_code == 200
+    data = resp.json()["data"]
+    assert data["id"] == "news-1"
+
+
+def test_like_still_requires_auth(client: TestClient) -> None:
+    resp = client.post("/api/v1/news/news-1/like")
+    assert resp.status_code in (401, 403)
+
+
+def test_recommended_still_requires_auth(client: TestClient) -> None:
+    resp = client.get("/api/v1/news/recommended")
+    assert resp.status_code == 401
 
 
 def test_list_news_default(
@@ -215,9 +244,9 @@ def test_news_response_structure(
     assert "timestamp" in body["meta"]
 
 
-def test_toggle_like_requires_authentication(client: TestClient) -> None:
+def test_toggle_like_requires_auth(client: TestClient) -> None:
     response = client.post("/api/v1/news/news-1/like")
-    assert response.status_code == 403 or response.status_code == 401
+    assert response.status_code in (401, 403)
 
 
 def test_toggle_like_returns_201_when_liked(
@@ -291,6 +320,6 @@ def test_recommended_news_returns_articles(
     assert len(data["articles"]) >= 1
 
 
-def test_recommended_news_requires_auth(client: TestClient) -> None:
+def test_recommended_news_requires_auth_existing(client: TestClient) -> None:
     resp = client.get("/api/v1/news/recommended")
     assert resp.status_code == 401

@@ -24,6 +24,18 @@ def get_authenticated_user(authorization: str | None = Header(default=None, alia
 AUTHENTICATED_USER_DEP = Depends(get_authenticated_user)
 
 
+def get_optional_user(
+    authorization: str | None = Header(default=None, alias="Authorization"),
+) -> UserContext | None:
+    if not authorization:
+        return None
+    try:
+        token = extract_bearer_token(authorization)
+        return verify_access_token(token)
+    except Exception:
+        return None
+
+
 def require_role(*allowed_roles: str) -> Callable[[UserContext], UserContext]:
     normalized_roles = set(allowed_roles)
 

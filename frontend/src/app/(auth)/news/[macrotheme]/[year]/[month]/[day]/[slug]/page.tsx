@@ -8,6 +8,7 @@ import { useParams } from "next/navigation";
 import { ArrowLeft, ChevronDown, ChevronUp, ExternalLink, Heart } from "lucide-react";
 
 import { ArticleChat } from "@/components/news/ArticleChat";
+import { ShareButtons } from "@/components/news/ShareButtons";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useArticle } from "@/hooks/use-article";
@@ -274,6 +275,17 @@ export default function ArticlePage() {
                 />
                 {article.like_count > 0 && <span>{article.like_count}</span>}
               </button>
+
+              <span className="text-muted-foreground/15">&middot;</span>
+
+              <ShareButtons
+                title={article.title}
+                macrotheme={article.macrotheme}
+                year={article.year}
+                month={article.month}
+                day={article.day}
+                slug={article.slug}
+              />
             </div>
 
             {/* Title references — source pills */}

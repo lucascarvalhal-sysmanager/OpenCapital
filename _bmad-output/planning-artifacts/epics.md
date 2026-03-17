@@ -94,8 +94,21 @@ FR57: Dashboard exibe secao Klarifeed com 1 noticia de capa + 3 chamadas correla
 FR58: Pagina dedicada Klarifeed com editorial do dia e paginacao
 FR59: Trader pode dar like em noticias como validacao de qualidade
 FR60: Logica de correlacao carteira-noticia via macrotheme/theme dos ativos do usuario
-FR61: Klarifeed disponivel apenas para usuarios autenticados (fase 1)
+FR61: Klarifeed: artigos publicos para leitura. Agente conversacional exclusivo para assinantes (modal cadastro para visitantes)
 FR62: Agente conversacional inline na pagina do artigo (estilo Perplexity) com state do usuario + noticia
+FR77: Paginas de artigo Klarifeed otimizadas para SEO: SSR/SSG, meta tags dinamicas, structured data schema.org NewsArticle
+FR78: Sitemap XML dinamico com artigos publicados do Klarifeed
+FR79: Compartilhamento de artigos via link, WhatsApp, X (Twitter) e LinkedIn
+
+**Pagina Institucional (Publica):**
+FR71: Pagina institucional publica na raiz (`/`) com foco em credibilidade. Inspirada no Investing.com
+FR72: Integracao com noticias Klarifeed como vitrine de conteudo
+FR73: Secoes informacionais, mercados, diferenciais e CTA Hotmart
+
+**FAQ (Publico):**
+FR74: FAQ publico em `/faq` com categorias navegaveis e URLs individuais (`/faq/:slug`)
+FR75: Conteudo em arquivos Markdown versionados no repositorio
+FR76: 9 categorias: Cancelamento e Reembolso, Pagamento e Cobranca, Meu Plano, Primeiros Passos, Programa de Indicacao, Quem Somos, Area do Assinante, Dados e Seguranca, Privacidade e LGPD
 
 Nota: FR12-FR19 sao Phase 2 (requerem agentes operacionais) e NAO estao incluidos neste breakdown.
 
@@ -213,8 +226,17 @@ NFR24: Desktop experiencia primaria, tablet funcional, mobile desejavel
 | FR68 | Epic 10 | Sync diario Cloud Run scheduler |
 | FR69 | Epic 10 | Sync manual sob demanda |
 | FR70 | Epic 10 | Dados para agentes e correlacao Klarifeed |
+| FR71 | Epic 11 | Pagina institucional publica |
+| FR72 | Epic 11 | Integracao Klarifeed na institucional |
+| FR73 | Epic 11 | Secoes informacionais e CTA |
+| FR74 | Epic 12 | FAQ publico com URLs por categoria |
+| FR75 | Epic 12 | Conteudo FAQ em Markdown versionado |
+| FR76 | Epic 12 | 9 categorias de FAQ |
+| FR77 | Epic 9 | SEO artigos Klarifeed (SSR/SSG, meta tags, structured data) |
+| FR78 | Epic 9 | Sitemap XML dinamico Klarifeed |
+| FR79 | Epic 9 | Compartilhamento artigos (link, WhatsApp, X, LinkedIn) |
 
-Cobertura: 54/54 FRs mapeados (FR39-FR42 cancelados, substituidos por FR65-FR70).
+Cobertura: 63/63 FRs mapeados (FR39-FR42 cancelados, substituidos por FR65-FR70).
 
 ## Epic List
 
@@ -252,11 +274,19 @@ Traders acessam chat de suporte embeddado. Suporte visualiza historico do trader
 
 ### Epic 9: Klarifeed — Noticias Financeiras por IA
 Feed de noticias financeiras geradas por IA a partir de fontes oficiais. Dashboard exibe 1 noticia de capa + 3 chamadas correlacionadas a carteira do usuario. Area dedicada com editorial completo do dia e paginacao. Pagina de artigo individual com paragrafos, referencias e thumbnail. Like para validacao de qualidade. Referencia UX: Perplexity Discover.
-**FRs cobertos:** FR55, FR56, FR57, FR58, FR59, FR60, FR61, FR62
+**FRs cobertos:** FR55, FR56, FR57, FR58, FR59, FR60, FR61, FR62, FR77, FR78, FR79
 
 ### Epic 10: Pluggy Open Finance — Conexao de Investimentos
 Trader conecta suas contas de investimento de bancos e corretoras brasileiras via Pluggy Connect Widget (Open Finance). Multiplas instituicoes simultaneas. Dados de posicoes, saldos e transacoes sincronizados diariamente via Cloud Run scheduler + sync manual sob demanda. Dados alimentam o dashboard (carteira vs CDI) e desbloqueiam correlacao com Klarifeed (FR57, FR60). Substitui Epic 6 (Input Nelogica).
 **FRs cobertos:** FR65, FR66, FR67, FR68, FR69, FR70
+
+### Epic 11: Pagina Institucional (Publica)
+Pagina publica na raiz (`/`) com foco em credibilidade e informacao. Inspirada no Investing.com. Integra noticias do Klarifeed como vitrine de conteudo. Secoes sobre a plataforma, mercados suportados, diferenciais e CTA para Hotmart. SEO otimizado.
+**FRs cobertos:** FR71, FR72, FR73
+
+### Epic 12: FAQ Publico
+FAQ publico em `/faq` com 9 categorias, cada uma com URL propria (`/faq/:slug`) para tracking. Conteudo em arquivos Markdown versionados no repositorio, renderizados no frontend. Categorias: Cancelamento e Reembolso, Pagamento e Cobranca, Meu Plano, Primeiros Passos, Programa de Indicacao, Quem Somos, Area do Assinante, Dados e Seguranca, Privacidade e LGPD.
+**FRs cobertos:** FR74, FR75, FR76
 
 ---
 
@@ -1244,6 +1274,77 @@ So that eu aprofunde meu entendimento do cenario financeiro de forma personaliza
 **Then** mensagem de erro amigavel e exibida
 **And** resto da pagina do artigo continua funcional (degradacao graciosa)
 
+**Given** um visitante nao autenticado na pagina publica de um artigo
+**When** o visitante clica no campo de pergunta ou tenta interagir com o agente
+**Then** modal de cadastro/login e exibido (ex: "Cadastre-se agora para conversar com nossa IA")
+**And** agente NAO e acionado — nenhuma chamada ao endpoint
+**And** modal inclui CTA para cadastro (Hotmart) e link para login
+
+### Story 9.8: SEO e Indexacao Publica dos Artigos Klarifeed
+
+As a plataforma,
+I want que os artigos do Klarifeed sejam indexados por motores de busca,
+So that visitantes encontrem nosso conteudo via Google e sejam atraidos para a plataforma.
+
+**Acceptance Criteria:**
+
+**Given** um artigo publicado no Klarifeed
+**When** um crawler (Googlebot, Bingbot) acessa `/news/:macrotheme/:year/:month/:day/:slugname`
+**Then** pagina e renderizada via SSR ou SSG com HTML completo (nao depende de JS client-side para conteudo)
+**And** meta tags dinamicas sao geradas por artigo: `<title>` com titulo da noticia, `<meta description>` com primeiro paragrafo (truncado), `<meta og:image>` com thumbnail URL, `<meta og:title>`, `<meta og:type>` article
+**And** structured data schema.org `NewsArticle` e incluido com: headline, datePublished, author, image, publisher, articleBody (truncado)
+**And** canonical URL aponta para a URL limpa do artigo
+
+**Given** artigos publicados no Klarifeed
+**When** o sitemap e solicitado via `/sitemap.xml`
+**Then** sitemap XML dinamico inclui todos os artigos com status "published"
+**And** cada entry contem: `<loc>` (URL do artigo), `<lastmod>` (published_at), `<changefreq>` daily, `<priority>` 0.7
+**And** sitemap inclui tambem paginas estaticas: `/`, `/faq`, `/faq/:slug`
+**And** sitemap e atualizado automaticamente quando novos artigos sao publicados
+
+**Given** a pagina do artigo publico
+**When** um visitante nao autenticado acessa
+**Then** artigo completo e legivel (paragrafos, referencias, thumbnail)
+**And** campo do agente conversacional e visivel com placeholder convidativo
+**And** ao interagir com o campo, modal de cadastro/login e exibido
+**And** `robots.txt` permite indexacao de `/news/*` e `/faq/*`
+
+### Story 9.9: Compartilhamento de Artigos Klarifeed
+
+As a trader ou visitante,
+I want compartilhar artigos do Klarifeed nas redes sociais e por link,
+So that eu divulgue conteudo relevante e a plataforma ganhe visibilidade organica.
+
+**Acceptance Criteria:**
+
+**Given** um usuario (autenticado ou visitante) na pagina de um artigo
+**When** o usuario visualiza o artigo
+**Then** botoes de compartilhamento sao exibidos: copiar link, WhatsApp, X (Twitter), LinkedIn
+**And** botoes posicionados de forma visivel (topo ou lateral do artigo)
+
+**Given** o usuario clica em "Copiar link"
+**When** a acao e executada
+**Then** URL publica do artigo (`/news/:macrotheme/:year/:month/:day/:slugname`) e copiada para o clipboard
+**And** feedback visual confirma "Link copiado!"
+
+**Given** o usuario clica em "WhatsApp"
+**When** a acao e executada
+**Then** abre WhatsApp (web ou app) com mensagem pre-preenchida: titulo do artigo + URL publica
+
+**Given** o usuario clica em "X (Twitter)"
+**When** a acao e executada
+**Then** abre compose do X com texto pre-preenchido: titulo do artigo + URL publica
+
+**Given** o usuario clica em "LinkedIn"
+**When** a acao e executada
+**Then** abre share do LinkedIn com URL publica do artigo
+**And** og:title e og:image (FR77) garantem preview rico no LinkedIn
+
+**Given** os botoes de compartilhamento na pagina
+**When** a pagina e renderizada
+**Then** compartilhamento funciona tanto para usuarios autenticados quanto visitantes publicos
+**And** URLs compartilhadas sao sempre as URLs publicas SEO-friendly (nao URLs internas/autenticadas)
+
 ---
 
 ## Epic 10: Pluggy Open Finance — Conexao de Investimentos
@@ -1401,3 +1502,106 @@ So that toda a plataforma reflita minha carteira real.
 **When** o dashboard carrega
 **Then** secao de performance exibe estado vazio com CTA para conectar investimentos
 **And** Klarifeed exibe noticias sem correlacao personalizada (fallback: mais recentes)
+
+---
+
+## Epic 11: Pagina Institucional (Publica)
+
+Pagina publica na raiz (`/`) com foco em credibilidade e informacao. Inspirada no Investing.com. Integra noticias do Klarifeed como vitrine de conteudo. SEO otimizado.
+
+### Story 11.1: Estrutura e Layout da Pagina Institucional
+
+As a visitante,
+I want acessar uma pagina institucional que apresente a plataforma de forma profissional,
+So that eu entenda o que o produto oferece e ganhe confianca antes de assinar.
+
+**Acceptance Criteria:**
+
+**Given** um visitante (sem login) acessando `/`
+**When** a pagina carrega
+**Then** pagina publica e renderizada sem exigir autenticacao
+**And** layout responsivo com secoes: hero (proposta de valor principal), mercados suportados (B3, indice, cripto), diferenciais da plataforma, como funciona, secao de noticias Klarifeed, CTA para aquisicao via Hotmart
+**And** design inspirado no Investing.com — limpo, credivel, informacional
+**And** navegacao com links para FAQ (`/faq`), login (`/login`) e CTA Hotmart
+**And** meta tags SEO configuradas (title, description, og:image, og:title)
+**And** First Contentful Paint < 2s
+**And** pagina e server-side rendered (SSR) ou static (SSG) para SEO
+
+**Given** a pagina institucional carregada
+**When** o visitante visualiza a secao de CTA
+**Then** botao direciona para link de compra no Hotmart (externo)
+
+### Story 11.2: Integracao Klarifeed na Pagina Institucional
+
+As a visitante,
+I want ver noticias financeiras recentes na pagina institucional,
+So that eu perceba a qualidade do conteudo gerado pela plataforma.
+
+**Acceptance Criteria:**
+
+**Given** um visitante na pagina institucional
+**When** a secao de noticias carrega
+**Then** ate 3-5 noticias recentes do Klarifeed sao exibidas com: titulo, theme, thumbnail, fonte
+**And** noticias sao buscadas via endpoint publico (sem autenticacao) — `GET /api/v1/news/public`
+**And** endpoint publico retorna apenas noticias com status "published", campos limitados (sem paragraphs)
+**And** cards sao clicaveis e abrem a pagina publica do artigo completo (leitura livre)
+**And** na pagina do artigo publico, campo do agente conversacional e visivel mas ao interagir abre modal de cadastro/login
+**And** secao carrega de forma assincrona sem bloquear o render da pagina
+**And** fallback se nenhuma noticia disponivel: secao oculta graciosamente
+
+---
+
+## Epic 12: FAQ Publico
+
+FAQ publico com conteudo em Markdown versionado no repositorio. Cada categoria com URL propria para tracking.
+
+### Story 12.1: Estrutura do FAQ e Renderizacao de Markdown
+
+As a visitante ou usuario,
+I want acessar um FAQ organizado por categorias com URLs individuais,
+So that eu encontre respostas rapidas e a plataforma possa trackear quais categorias sao mais acessadas.
+
+**Acceptance Criteria:**
+
+**Given** um visitante acessando `/faq`
+**When** a pagina carrega
+**Then** pagina publica exibe lista de 9 categorias com titulo e descricao breve
+**And** cada categoria e um link para `/faq/:slug`
+**And** slugs das categorias: `cancelamento-e-reembolso`, `pagamento-e-cobranca`, `meu-plano`, `primeiros-passos`, `programa-de-indicacao`, `quem-somos`, `area-do-assinante`, `dados-e-seguranca`, `privacidade-e-lgpd`
+
+**Given** um visitante acessando `/faq/:slug` (ex: `/faq/cancelamento-e-reembolso`)
+**When** a pagina carrega
+**Then** conteudo da categoria e renderizado a partir de arquivo Markdown localizado no repositorio (ex: `content/faq/cancelamento-e-reembolso.md`)
+**And** Markdown e convertido para HTML com formatacao adequada (titulos, listas, links, negrito)
+**And** navegacao lateral ou breadcrumb permite voltar ao indice e navegar entre categorias
+**And** meta tags SEO configuradas por categoria (title, description)
+**And** pagina e SSR/SSG para SEO
+
+**Given** um slug invalido
+**When** o visitante acessa `/faq/:slug-inexistente`
+**Then** pagina 404 e exibida com link para o indice do FAQ
+
+### Story 12.2: Conteudo Markdown e Estrutura de Arquivos
+
+As a equipe,
+I want que o conteudo do FAQ seja versionado em arquivos Markdown no repositorio,
+So that mudancas passem por review e estejam sempre sincronizadas com o deploy.
+
+**Acceptance Criteria:**
+
+**Given** a estrutura do repositorio
+**When** os arquivos de FAQ sao criados
+**Then** diretorio `content/faq/` contem um arquivo `.md` por categoria:
+  - `cancelamento-e-reembolso.md`
+  - `pagamento-e-cobranca.md`
+  - `meu-plano.md`
+  - `primeiros-passos.md`
+  - `programa-de-indicacao.md`
+  - `quem-somos.md`
+  - `area-do-assinante.md`
+  - `dados-e-seguranca.md`
+  - `privacidade-e-lgpd.md`
+**And** cada arquivo contem frontmatter com: title, slug, description, order (para ordenacao no indice)
+**And** conteudo e escrito em Markdown padrao com perguntas como headings (`##`) e respostas como paragrafos
+**And** alteracoes no conteudo seguem o fluxo normal de git (branch, review, merge)
+**And** build do frontend processa os arquivos MD em tempo de build (SSG) ou em runtime (SSR)
