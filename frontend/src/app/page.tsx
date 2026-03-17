@@ -12,7 +12,6 @@ import {
   Layers,
   LineChart,
   Link2,
-  Newspaper,
   PieChart,
   Shield,
   Target,
@@ -21,6 +20,7 @@ import {
 } from "lucide-react";
 
 import { OpenCapitalLogo } from "@/components/brand/open-capital-logo";
+import { PublicKlarifeedSection } from "@/components/news/PublicKlarifeedSection";
 import { Button } from "@/components/ui/button";
 
 /* ─── SEO Metadata ─── */
@@ -355,7 +355,7 @@ export default async function HomePage() {
         <div className="divider-gradient" />
       </div>
 
-      {/* ═══ KLARIFEED PLACEHOLDER ═══ */}
+      {/* ═══ KLARIFEED ═══ */}
       <section className="mx-auto max-w-6xl px-6 py-20">
         <div className="text-center">
           <p className="text-overline uppercase tracking-wider text-primary">Klarifeed</p>
@@ -368,14 +368,7 @@ export default async function HomePage() {
           </p>
         </div>
 
-        <div className="mt-12 flex items-center justify-center">
-          <div className="flex items-center gap-3 rounded-xl border border-dashed border-border/50 bg-card/50 px-8 py-6">
-            <Newspaper className="size-5 text-muted-foreground/50" />
-            <span className="text-data text-muted-foreground/60">
-              Noticias em tempo real — em breve nesta pagina
-            </span>
-          </div>
-        </div>
+        <PublicKlarifeedSection />
       </section>
 
       {/* ═══ CTA FINAL ═══ */}

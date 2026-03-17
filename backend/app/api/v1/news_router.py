@@ -3,7 +3,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, Query, Request
 from starlette.responses import JSONResponse
 
-from app.api.deps import get_current_user
+from app.api.deps import get_current_user, get_optional_user
 from app.core.exceptions import AppException
 from app.core.response import success_response
 from app.core.security import UserContext
@@ -31,7 +31,7 @@ def list_news(
     day: int | None = Query(None, ge=1, le=31, description="Filter by day"),
     month: int | None = Query(None, ge=1, le=12, description="Filter by month"),
     year: int | None = Query(None, ge=2020, description="Filter by year"),
-    user: UserContext = AUTH_DEP,
+    user: UserContext | None = Depends(get_optional_user),
 ):
     request_id = getattr(request.state, "request_id", None)
     service = get_news_service()
@@ -42,7 +42,7 @@ def list_news(
         day=day,
         month=month,
         year=year,
-        user_id=user.uid,
+        user_id=user.uid if user else None,
     )
     return success_response(data, request_id=request_id)
 
@@ -72,13 +72,13 @@ def get_news_detail(
     day: int,
     slug: str,
     request: Request,
-    user: UserContext = AUTH_DEP,
+    user: UserContext | None = Depends(get_optional_user),
 ):
     request_id = getattr(request.state, "request_id", None)
     service = get_news_service()
     article = service.get_news_by_route(
         macrotheme=macrotheme, year=year, month=month, day=day, slug=slug,
-        user_id=user.uid,
+        user_id=user.uid if user else None,
     )
     if article is None:
         raise AppException(code="NEWS_NOT_FOUND", detail="Noticia nao encontrada", status_code=404)

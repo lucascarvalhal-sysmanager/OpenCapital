@@ -117,6 +117,7 @@ development_status:
   9-6-frontend-secao-klarifeed-no-dashboard: review
   9-7-agente-conversacional-na-pagina-do-artigo: review
   9-8-seo-e-indexacao-publica-dos-artigos-klarifeed: backlog
+  9-9-compartilhamento-de-artigos-klarifeed: backlog
   epic-9-retrospective: optional
 
   # Epic 10: Pluggy Open Finance — Conexao de Investimentos
@@ -140,7 +141,7 @@ development_status:
   # Epic 11: Pagina Institucional (Publica)
   epic-11: in-progress
   11-1-estrutura-e-layout-da-pagina-institucional: review
-  11-2-integracao-klarifeed-na-pagina-institucional: backlog
+  11-2-integracao-klarifeed-na-pagina-institucional: review
   epic-11-retrospective: optional
 
   # Epic 12: FAQ Publico
