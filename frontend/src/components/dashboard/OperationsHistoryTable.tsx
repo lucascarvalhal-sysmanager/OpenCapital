@@ -231,9 +231,9 @@ export function OperationsHistoryTable({
                   </tr>
                 </thead>
                 <tbody>
-                  {data.items.map((item) => (
+                  {data.items.map((item, idx) => (
                     <tr
-                      key={`${item.operationId}-${item.timestamp}`}
+                      key={`${item.operationId || idx}-${item.timestamp}`}
                       className="border-b border-border/6 transition-colors hover:bg-card"
                     >
                       <td className="px-4 py-2.5 font-mono text-[12px] text-muted-foreground/60">

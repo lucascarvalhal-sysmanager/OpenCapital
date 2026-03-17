@@ -21,7 +21,6 @@ export function getRedirectPath(pathname: string, cookies: GuardCookies, searchP
   const assessmentCompleted = cookies.assessmentCompleted;
 
   const isProtectedPath =
-    pathname === "/" ||
     pathname.startsWith("/dashboard") ||
     pathname.startsWith("/agents") ||
     pathname.startsWith("/education") ||

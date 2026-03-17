@@ -55,11 +55,11 @@ function AgentCardComponent({
       style={{ animationDelay: `${index * 80}ms` }}
     >
       <div className="relative h-full overflow-hidden rounded-xl border border-border/40 bg-card transition-all duration-300 hover:border-primary/20">
-        {/* Top gradient accent line */}
+        {/* Top gradient accent line — uses agent's own color */}
         <div
           className={cn(
-            "absolute inset-x-0 top-0 h-[2px] opacity-40 transition-opacity group-hover:opacity-80",
-            colors.bg,
+            "absolute inset-x-0 top-0 h-[2px] opacity-60 transition-opacity group-hover:opacity-100",
+            colors.text.replace("text-", "bg-"),
           )}
         />
 
