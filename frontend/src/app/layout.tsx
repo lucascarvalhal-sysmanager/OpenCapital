@@ -21,7 +21,10 @@ export const viewport: Viewport = {
   themeColor: "#0A0A0A",
 };
 
+const baseUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(baseUrl),
   title: "OpenCapital",
   description: "The infrastructure for the new financial intelligence.",
   manifest: "/manifest.json",
