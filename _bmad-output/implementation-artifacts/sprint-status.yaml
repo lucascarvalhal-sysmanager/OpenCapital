@@ -145,7 +145,7 @@ development_status:
   epic-11-retrospective: optional
 
   # Epic 12: FAQ Publico
-  epic-12: backlog
-  12-1-estrutura-do-faq-e-renderizacao-de-markdown: backlog
+  epic-12: in-progress
+  12-1-estrutura-do-faq-e-renderizacao-de-markdown: review
   12-2-conteudo-markdown-e-estrutura-de-arquivos: backlog
   epic-12-retrospective: optional
