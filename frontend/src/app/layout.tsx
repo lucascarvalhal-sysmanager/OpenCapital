@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import { AuthBootstrap } from "../components/auth-bootstrap";
 import { ThemeProvider } from "../components/theme-provider";
@@ -16,11 +16,14 @@ const jetbrainsMono = JetBrains_Mono({
   display: "swap",
 });
 
+export const viewport: Viewport = {
+  themeColor: "#0A0A0A",
+};
+
 export const metadata: Metadata = {
   title: "OpenCapital",
   description: "The infrastructure for the new financial intelligence.",
   manifest: "/manifest.json",
-  themeColor: "#0A0A0A",
   icons: {
     icon: "/icon.svg",
     shortcut: "/icon.svg",
