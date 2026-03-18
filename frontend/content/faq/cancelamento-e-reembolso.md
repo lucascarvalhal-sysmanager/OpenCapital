@@ -1,7 +1,7 @@
 ---
 title: "Cancelamento e Reembolso"
 slug: "cancelamento-e-reembolso"
-description: "Informacoes sobre como cancelar sua assinatura e solicitar reembolso."
+description: "Caso tenha duvidas sobre cancelamento e reembolso de uma assinatura, voce pode conferir os topicos a seguir."
 order: 1
 ---
 
