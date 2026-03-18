@@ -29,9 +29,17 @@ export function parseFaqItems(content: string): FaqItem[] {
   return items;
 }
 
-function AccordionItem({ item, index }: { item: FaqItem; index: number }) {
-  const [open, setOpen] = useState(false);
-
+function AccordionItem({
+  item,
+  index,
+  open,
+  onToggle,
+}: {
+  item: FaqItem;
+  index: number;
+  open: boolean;
+  onToggle: () => void;
+}) {
   return (
     <div
       className="border-b border-border/30 last:border-b-0"
@@ -39,7 +47,7 @@ function AccordionItem({ item, index }: { item: FaqItem; index: number }) {
     >
       <button
         type="button"
-        onClick={() => setOpen(!open)}
+        onClick={onToggle}
         className="flex w-full items-start justify-between gap-4 py-5 text-left transition-colors hover:text-primary"
       >
         <span className="text-[15px] font-medium leading-snug text-foreground sm:text-[16px]">
@@ -68,11 +76,18 @@ function AccordionItem({ item, index }: { item: FaqItem; index: number }) {
 
 export function FaqAccordion({ content }: { content: string }) {
   const items = parseFaqItems(content);
+  const [openIndex, setOpenIndex] = useState<number | null>(null);
 
   return (
     <div className="rounded-xl border border-border bg-card/30 px-5 sm:px-6">
       {items.map((item, i) => (
-        <AccordionItem key={i} item={item} index={i} />
+        <AccordionItem
+          key={i}
+          item={item}
+          index={i}
+          open={openIndex === i}
+          onToggle={() => setOpenIndex(openIndex === i ? null : i)}
+        />
       ))}
     </div>
   );
