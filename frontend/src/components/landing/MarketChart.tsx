@@ -65,7 +65,7 @@ export function MarketChart() {
   return (
     <div className="rounded-xl border border-border bg-card/30">
       {/* Header */}
-      <div className="flex items-center justify-between border-b border-border/50 px-4 py-3">
+      <div className="flex items-center justify-between border-b border-border/50 px-3 py-2">
         <div>
           <h3 className="font-mono text-[13px] font-semibold text-foreground">
             IBOV — Ibovespa
@@ -102,7 +102,7 @@ export function MarketChart() {
       </div>
 
       {/* Chart */}
-      <div className="px-2 py-4">
+      <div className="px-2 py-2">
         <svg
           viewBox={`0 0 ${w} ${h}`}
           className="w-full"
