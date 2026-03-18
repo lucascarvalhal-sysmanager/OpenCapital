@@ -151,7 +151,7 @@ development_status:
   epic-12-retrospective: optional
 
   # Epic 13: PWA (Progressive Web App)
-  epic-13: backlog
-  13-1-web-app-manifest-icones-e-splash-screen: backlog
+  epic-13: in-progress
+  13-1-web-app-manifest-icones-e-splash-screen: review
   13-2-service-worker-e-cache-de-app-shell: backlog
   epic-13-retrospective: optional

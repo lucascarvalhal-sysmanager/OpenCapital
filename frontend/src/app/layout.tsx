@@ -19,10 +19,17 @@ const jetbrainsMono = JetBrains_Mono({
 export const metadata: Metadata = {
   title: "OpenCapital",
   description: "The infrastructure for the new financial intelligence.",
+  manifest: "/manifest.json",
+  themeColor: "#0A0A0A",
   icons: {
     icon: "/icon.svg",
     shortcut: "/icon.svg",
-    apple: "/icon.svg",
+    apple: "/icons/apple-touch-icon.png",
+  },
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "OpenCapital",
   },
 };
 
