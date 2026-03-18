@@ -25,6 +25,7 @@ import { useAuthStore } from "@/stores/auth-store";
 import { cn } from "@/lib/utils";
 
 import { OpenCapitalLogo } from "./brand/open-capital-logo";
+import { PwaInstallButton } from "./pwa-install-button";
 import { ThemeToggle } from "./theme-toggle";
 
 type NavItem = {
@@ -151,6 +152,7 @@ export function AppHeader() {
               </Link>
             )}
 
+            <PwaInstallButton className="hidden sm:inline-flex" />
             <ThemeToggle />
 
             {/* Logout (desktop) */}
@@ -222,6 +224,7 @@ export function AppHeader() {
                   </div>
                 </div>
               )}
+              <PwaInstallButton className="mx-4 mb-2 w-fit" />
               <Link
                 href="/profile"
                 onClick={() => setMobileOpen(false)}

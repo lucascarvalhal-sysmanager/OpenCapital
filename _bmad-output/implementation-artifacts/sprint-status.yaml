@@ -145,7 +145,13 @@ development_status:
   epic-11-retrospective: optional
 
   # Epic 12: FAQ Publico
-  epic-12: backlog
-  12-1-estrutura-do-faq-e-renderizacao-de-markdown: backlog
-  12-2-conteudo-markdown-e-estrutura-de-arquivos: backlog
+  epic-12: in-progress
+  12-1-estrutura-do-faq-e-renderizacao-de-markdown: review
+  12-2-conteudo-markdown-e-estrutura-de-arquivos: review
   epic-12-retrospective: optional
+
+  # Epic 13: PWA (Progressive Web App)
+  epic-13: in-progress
+  13-1-web-app-manifest-icones-e-splash-screen: review
+  13-2-service-worker-e-cache-de-app-shell: backlog
+  epic-13-retrospective: optional
