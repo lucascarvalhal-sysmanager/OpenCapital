@@ -139,9 +139,13 @@ Claude Opus 4.6
 - Task 3: Layout atualizado com metadata.manifest, themeColor, appleWebApp (capable, black-translucent), apple icon apontando para PNG.
 - Task 4: Layout raiz envolve todas as rotas — manifest e global.
 - Task 5: 5 testes de integridade passando: campos obrigatorios, resolucoes, maskable, arquivos no disco, apple-touch-icon.
+- Task 6: Hook `usePwaInstall` intercepta `beforeinstallprompt`, detecta standalone e iOS. Componente `PwaInstallButton` exibe botao no header (desktop e mobile). Em iOS, modal com instrucoes manuais (Compartilhar > Adicionar a Tela de Inicio). Botao desaparece apos instalacao ou em modo standalone.
 
 ### File List
 
+- frontend/src/hooks/use-pwa-install.ts (new — PWA install hook)
+- frontend/src/components/pwa-install-button.tsx (new — install button with iOS guide)
+- frontend/src/components/app-header.tsx (modified — added PwaInstallButton)
 - frontend/public/manifest.json (new)
 - frontend/public/icons/icon-72x72.png (new)
 - frontend/public/icons/icon-96x96.png (new)
