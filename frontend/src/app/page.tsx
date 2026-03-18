@@ -1,5 +1,3 @@
-import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
@@ -123,16 +121,7 @@ const STATS = [
 
 /* ─── Page ─── */
 
-export default async function HomePage() {
-  const cookieStore = await cookies();
-  const authToken = cookieStore.get("auth_token")?.value;
-  if (authToken) {
-    const role = cookieStore.get("user_role")?.value;
-    if (role === "admin") redirect("/admin");
-    if (role === "operador") redirect("/operator");
-    redirect("/dashboard");
-  }
-
+export default function HomePage() {
   return (
     <main className="min-h-screen bg-background">
       {/* ═══ TICKER TAPE ═══ */}
