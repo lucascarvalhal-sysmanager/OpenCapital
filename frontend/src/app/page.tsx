@@ -1,5 +1,3 @@
-import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
@@ -7,15 +5,19 @@ import {
   BarChart3,
   Brain,
   Camera,
+  CheckCircle2,
   Layers,
+  Lock,
   Newspaper,
   Shield,
+  Sparkles,
   TrendingUp,
+  Users,
   Zap,
 } from "lucide-react";
 
 import { OpenCapitalLogo } from "@/components/brand/open-capital-logo";
-import { HeroSearch } from "@/components/landing/HeroSearch";
+import { LandingNav } from "@/components/landing/LandingNav";
 import { MarketChart } from "@/components/landing/MarketChart";
 import { MarketIndices } from "@/components/landing/MarketIndices";
 import { MarketMovers } from "@/components/landing/MarketMovers";
@@ -49,14 +51,22 @@ export const metadata: Metadata = {
 
 const HOTMART_URL = "https://pay.hotmart.com/PLACEHOLDER";
 
+/* Hero background images — Unsplash (free, no attribution required for hotlinking) */
+const HERO_IMAGES = {
+  main: "https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?w=1920&q=80&auto=format",
+  agents: "https://images.unsplash.com/photo-1677442136019-21780ecad995?w=1920&q=80&auto=format",
+  news: "https://images.unsplash.com/photo-1504711434969-e33886168d9c?w=1920&q=80&auto=format",
+  cta: "https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?w=1920&q=80&auto=format",
+};
+
 const AGENTS = [
   {
     icon: Camera,
     name: "Print & Trade",
     slug: "print-and-trade",
     description:
-      "Envie um print de grafico e receba analise tecnica com pontos de entrada, stop loss e alvos. Leitura automatica de padroes, suportes e resistencias.",
-    tags: ["Analise Tecnica", "Imagem", "Recomendacao"],
+      "Envie um print de grafico e receba analise tecnica com pontos de entrada, stop loss e alvos.",
+    tags: ["Analise Tecnica", "Imagem"],
     color: "text-profit",
     bgColor: "bg-profit/10",
     borderColor: "border-profit/20",
@@ -66,8 +76,8 @@ const AGENTS = [
     name: "Image Analysis",
     slug: "image-analysis",
     description:
-      "Analise avancada de graficos e documentos financeiros via IA multimodal. Suporte a texto e imagem combinados para contexto completo.",
-    tags: ["Multimodal", "Graficos", "Documentos"],
+      "Analise avancada de graficos e documentos financeiros via IA multimodal.",
+    tags: ["Multimodal", "Graficos"],
     color: "text-info",
     bgColor: "bg-info/10",
     borderColor: "border-info/20",
@@ -77,8 +87,8 @@ const AGENTS = [
     name: "Klarifeed Assistant",
     slug: "klarifeed-assistant",
     description:
-      "Assistente conversacional integrado ao feed de noticias. Pergunte sobre qualquer artigo e receba contexto, analise e correlacoes com o mercado.",
-    tags: ["Noticias", "Conversacional", "Contexto"],
+      "Assistente conversacional integrado ao feed de noticias. Contexto e correlacoes de mercado.",
+    tags: ["Noticias", "Conversacional"],
     color: "text-caution",
     bgColor: "bg-caution/10",
     borderColor: "border-caution/20",
@@ -86,303 +96,399 @@ const AGENTS = [
 ];
 
 const CAPABILITIES = [
-  {
-    icon: TrendingUp,
-    label: "Performance vs CDI",
-    detail: "Rentabilidade comparada ao benchmark",
-  },
-  {
-    icon: Shield,
-    label: "Gestao de Risco",
-    detail: "Exposicao, drawdown e limites",
-  },
-  {
-    icon: Layers,
-    label: "Open Finance",
-    detail: "Conexao via Pluggy",
-  },
-  {
-    icon: BarChart3,
-    label: "Dados ao Vivo",
-    detail: "Cotacoes e indices em tempo real",
-  },
-  {
-    icon: Zap,
-    label: "Latencia < 50ms",
-    detail: "Infraestrutura otimizada",
-  },
-  {
-    icon: Brain,
-    label: "Agentes de IA",
-    detail: "Analise e execucao autonoma",
-  },
+  { icon: TrendingUp, label: "Performance vs CDI" },
+  { icon: Shield, label: "Gestao de Risco" },
+  { icon: Layers, label: "Open Finance" },
+  { icon: BarChart3, label: "Dados ao Vivo" },
+  { icon: Zap, label: "Latencia < 50ms" },
+  { icon: Brain, label: "Agentes de IA" },
+];
+
+const PLAN_FEATURES = [
+  "Acesso a todos os agentes de IA",
+  "Dados de mercado em tempo real",
+  "Conexao via Open Finance",
+  "Feed de noticias Klarifeed ilimitado",
+  "Analise tecnica por imagem",
+];
+
+const STATS = [
+  { value: "3", label: "Agentes de IA", suffix: "" },
+  { value: "50", label: "Latencia media", suffix: "ms" },
+  { value: "24/7", label: "Monitoramento", suffix: "" },
+  { value: "100", label: "Fontes de noticias", suffix: "+" },
 ];
 
 /* ─── Page ─── */
 
-export default async function HomePage() {
-  const cookieStore = await cookies();
-  const authToken = cookieStore.get("auth_token")?.value;
-  if (authToken) {
-    const role = cookieStore.get("user_role")?.value;
-    if (role === "admin") redirect("/admin");
-    if (role === "operador") redirect("/operator");
-    redirect("/dashboard");
-  }
-
+export default function HomePage() {
   return (
     <main className="min-h-screen bg-background">
       {/* ═══ TICKER TAPE ═══ */}
       <TickerTape />
 
       {/* ═══ NAV ═══ */}
-      <nav className="sticky top-0 z-[200] border-b border-border bg-background/80 backdrop-blur-md">
-        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4 sm:px-6">
-          <OpenCapitalLogo
-            className="inline-flex items-center gap-2"
-            textClassName="text-base font-semibold tracking-tight text-foreground"
-            markClassName="size-5 text-signal-green"
-          />
+      <LandingNav />
 
-          <div className="hidden items-center gap-6 sm:flex">
-            <a
-              href="#mercado"
-              className="text-data text-muted-foreground transition-colors hover:text-foreground"
-            >
-              Mercado
-            </a>
-            <a
-              href="#agentes"
-              className="text-data text-muted-foreground transition-colors hover:text-foreground"
-            >
-              Agentes
-            </a>
-            <a
-              href="#noticias"
-              className="text-data text-muted-foreground transition-colors hover:text-foreground"
-            >
-              Noticias
-            </a>
-            <Link
-              href="/faq"
-              className="text-data text-muted-foreground transition-colors hover:text-foreground"
-            >
-              FAQ
-            </Link>
-          </div>
+      {/* ═══════════════════════════════════════════════════════════════
+          HERO — Trading screens background + commercial CTA
+      ═══════════════════════════════════════════════════════════════ */}
+      <section className="relative overflow-hidden">
+        {/* Background image */}
+        <div
+          className="absolute inset-0 bg-cover bg-center bg-no-repeat"
+          style={{ backgroundImage: `url("${HERO_IMAGES.main}")` }}
+        />
+        {/* Dark overlay with green tint */}
+        <div className="absolute inset-0 bg-gradient-to-b from-background/95 via-background/85 to-background" />
+        {/* Green radial accent */}
+        <div
+          className="pointer-events-none absolute -top-20 left-1/3 h-[500px] w-[800px]"
+          style={{
+            background: "radial-gradient(ellipse, rgba(28,124,84,0.1) 0%, transparent 70%)",
+          }}
+        />
 
-          <div className="flex items-center gap-3">
-            <Link href="/login">
-              <Button variant="ghost" size="sm">
-                Entrar
-              </Button>
-            </Link>
-            <a href={HOTMART_URL} target="_blank" rel="noopener noreferrer">
-              <Button size="sm">Acessar plataforma</Button>
-            </a>
-          </div>
-        </div>
-      </nav>
-
-      {/* ═══ HERO ═══ */}
-      <section className="relative overflow-hidden border-b border-border/50">
-        <div className="absolute inset-0 texture-dot-grid" />
-
-        <div className="relative mx-auto max-w-7xl px-4 pb-12 pt-14 sm:px-6 sm:pb-14 sm:pt-16">
+        <div className="relative mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16">
           <div className="animate-capital-reveal">
-            <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
-              <div className="max-w-2xl">
-                <p className="font-mono text-overline uppercase tracking-widest text-primary">
-                  Infraestrutura Financeira
-                </p>
-                <h1 className="mt-3 text-h1 leading-tight text-foreground sm:text-display">
-                  Agentes de IA para
+            <div className="grid gap-8 md:grid-cols-[1fr_360px] md:items-start">
+              {/* Left — headline */}
+              <div>
+                <div className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/5 px-3 py-1 backdrop-blur-sm">
+                  <Sparkles className="size-3 text-primary" />
+                  <span className="text-[11px] font-semibold text-primary">
+                    Tecnologia de ponta para investidores
+                  </span>
+                </div>
+
+                <h1 className="mt-4 text-[32px] font-bold leading-[1.08] text-foreground sm:text-[44px]">
+                  Invista com
                   <br />
-                  analise de mercado
+                  <span className="bg-gradient-to-r from-signal-green via-mint-glow to-signal-green bg-clip-text text-transparent">
+                    inteligencia artificial
+                  </span>
                 </h1>
-                <p className="mt-4 max-w-lg text-[15px] leading-relaxed text-muted-foreground">
-                  Ferramentas de inteligencia artificial integradas a dados de
-                  mercado em tempo real. Analise tecnica, gestao de risco e
-                  noticias financeiras em uma unica plataforma.
+                <p className="mt-4 max-w-lg text-[14px] leading-relaxed text-muted-foreground/70">
+                  Pare de operar no escuro. Nossa plataforma usa agentes de IA
+                  para analisar graficos, monitorar o mercado e gerar
+                  recomendacoes em tempo real — tudo em um so lugar.
                 </p>
+
+                {/* Capabilities */}
+                <div className="mt-5 flex flex-wrap gap-2">
+                  {CAPABILITIES.map((cap) => (
+                    <span
+                      key={cap.label}
+                      className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 text-[10px] font-medium text-foreground/50 backdrop-blur-sm"
+                    >
+                      <cap.icon className="size-3 text-primary/60" />
+                      {cap.label}
+                    </span>
+                  ))}
+                </div>
+
+                {/* Stats */}
+                <div className="mt-6 grid grid-cols-4 gap-4 border-t border-white/[0.06] pt-5">
+                  {STATS.map((stat) => (
+                    <div key={stat.label}>
+                      <p className="font-mono text-[20px] font-bold text-foreground">
+                        {stat.value}
+                        <span className="text-[12px] text-primary/60">{stat.suffix}</span>
+                      </p>
+                      <p className="text-[10px] text-muted-foreground/40">{stat.label}</p>
+                    </div>
+                  ))}
+                </div>
               </div>
 
-              <div className="w-full max-w-xl shrink-0 lg:w-[420px]">
-                <HeroSearch />
-                <div className="mt-3 flex flex-wrap gap-1.5">
-                  {["IBOV", "S&P 500", "BTC", "USD/BRL", "PETR4", "VALE3"].map(
-                    (label) => (
-                      <span
-                        key={label}
-                        className="rounded border border-border/50 px-2 py-0.5 font-mono text-[10px] text-muted-foreground/25"
+              {/* Right — CTA card */}
+              <div className="relative">
+                <div
+                  className="pointer-events-none absolute -inset-4 -z-10 rounded-3xl opacity-50"
+                  style={{
+                    background: "radial-gradient(ellipse at center, rgba(28,124,84,0.15) 0%, transparent 70%)",
+                  }}
+                />
+                <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-background/70 backdrop-blur-xl">
+                  <div className="h-1 bg-gradient-to-r from-transparent via-signal-green to-transparent" />
+                  <div className="p-6">
+                    <div className="mb-1 flex items-center gap-2">
+                      <Lock className="size-3.5 text-primary/60" />
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-primary/60">
+                        Acesso exclusivo
+                      </p>
+                    </div>
+                    <p className="text-[18px] font-bold text-foreground">
+                      Comece a investir com IA
+                    </p>
+                    <p className="mt-1 text-[12px] text-muted-foreground/50">
+                      Acesse agentes de IA, dados em tempo real e ferramentas
+                      profissionais de analise.
+                    </p>
+
+                    <div className="mt-5 space-y-2.5">
+                      {PLAN_FEATURES.map((feature) => (
+                        <div key={feature} className="flex items-center gap-2.5">
+                          <CheckCircle2 className="size-3.5 shrink-0 text-profit/60" />
+                          <span className="text-[12px] text-muted-foreground/70">{feature}</span>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="mt-6 space-y-2.5">
+                      <a
+                        href={HOTMART_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="block"
                       >
-                        {label}
-                      </span>
-                    ),
-                  )}
+                        <Button size="default" className="w-full gap-2 text-[13px] font-bold shadow-[0_4px_24px_rgba(28,124,84,0.35)]">
+                          Quero acessar a plataforma
+                          <ArrowRight className="size-4" />
+                        </Button>
+                      </a>
+                      <Link href="/login" className="block">
+                        <Button variant="ghost" size="sm" className="w-full text-[12px] text-muted-foreground/40">
+                          Ja sou assinante — Entrar
+                        </Button>
+                      </Link>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
-
-          {/* Capabilities bar */}
-          <div className="mt-10 grid grid-cols-2 gap-x-6 gap-y-3 border-t border-border/50 pt-6 sm:grid-cols-3 lg:grid-cols-6">
-            {CAPABILITIES.map((cap) => (
-              <div key={cap.label} className="flex items-center gap-2.5">
-                <cap.icon className="size-3.5 shrink-0 text-primary/60" />
-                <div>
-                  <p className="text-[12px] font-medium text-foreground/70">
-                    {cap.label}
-                  </p>
-                  <p className="text-[10px] text-muted-foreground/30">
-                    {cap.detail}
-                  </p>
-                </div>
-              </div>
-            ))}
-          </div>
         </div>
       </section>
 
-      {/* ═══ INDICES ═══ */}
-      <section id="mercado" className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
+      {/* ═══════════════════════════════════════════════════════════════
+          MARKET DATA — clean section, no hero bg needed
+      ═══════════════════════════════════════════════════════════════ */}
+      <section id="mercado" className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
         <MarketIndices />
-      </section>
 
-      {/* ═══ CHART + MOVERS ═══ */}
-      <section className="mx-auto max-w-7xl px-4 pb-12 sm:px-6">
-        <div className="mb-6 flex items-end justify-between">
+        <div className="mt-4 flex items-end justify-between">
           <div>
-            <p className="text-overline uppercase tracking-wider text-primary">
+            <p className="font-mono text-[10px] uppercase tracking-wider text-primary">
               Mercado Hoje
             </p>
-            <h2 className="mt-1 text-h3 text-foreground">Visao geral</h2>
+            <h2 className="mt-0.5 text-[18px] font-semibold text-foreground">
+              Visao geral
+            </h2>
           </div>
           <span className="hidden font-mono text-[10px] text-muted-foreground/20 sm:block">
             Dados demonstrativos
           </span>
         </div>
 
-        <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
+        <div className="mt-3 grid gap-3 lg:grid-cols-[1.4fr_1fr]">
           <MarketChart />
           <MarketMovers />
         </div>
       </section>
 
-      <div className="mx-auto max-w-7xl px-4 sm:px-6">
-        <div className="divider-gradient" />
-      </div>
+      {/* ═══════════════════════════════════════════════════════════════
+          AGENTES DE IA — AI/technology hero background
+      ═══════════════════════════════════════════════════════════════ */}
+      <section id="agentes" className="relative overflow-hidden">
+        {/* Background image — AI/circuit theme */}
+        <div
+          className="absolute inset-0 bg-cover bg-center bg-no-repeat"
+          style={{ backgroundImage: `url("${HERO_IMAGES.agents}")` }}
+        />
+        <div className="absolute inset-0 bg-gradient-to-b from-background via-background/90 to-background" />
 
-      {/* ═══ AGENTES DE IA ═══ */}
-      <section id="agentes" className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
-        <div className="mb-10 max-w-2xl">
-          <p className="text-overline uppercase tracking-wider text-primary">
-            Agentes
-          </p>
-          <h2 className="mt-2 text-h2 text-foreground">
-            Ferramentas de IA disponiveis
-          </h2>
-          <p className="mt-3 text-[15px] text-muted-foreground">
-            Cada agente e especializado em um tipo de analise. Envie dados,
-            receba recomendacoes estruturadas. Acesso disponivel para
-            assinantes.
-          </p>
-        </div>
+        <div className="relative mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-14">
+          <div className="mb-6 max-w-xl">
+            <p className="font-mono text-[10px] uppercase tracking-wider text-primary">
+              Agentes
+            </p>
+            <h2 className="mt-1 text-[24px] font-bold text-foreground sm:text-[28px]">
+              IA que trabalha por voce
+            </h2>
+            <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground/50">
+              Cada agente e especializado em um tipo de analise. Envie dados,
+              receba recomendacoes estruturadas — sem precisar de experiencia.
+            </p>
+          </div>
 
-        <div className="grid gap-4 lg:grid-cols-3">
-          {AGENTS.map((agent) => (
-            <div
-              key={agent.slug}
-              className={`group rounded-xl border ${agent.borderColor} bg-card/30 p-6 transition-all duration-300 hover:shadow-glow`}
-            >
+          <div className="grid gap-3 sm:grid-cols-3">
+            {AGENTS.map((agent) => (
               <div
-                className={`flex size-10 items-center justify-center rounded-lg ${agent.bgColor}`}
+                key={agent.slug}
+                className={`group rounded-xl border ${agent.borderColor} bg-background/60 p-4 backdrop-blur-md transition-all duration-200 hover:bg-background/80 hover:shadow-glow`}
               >
-                <agent.icon className={`size-5 ${agent.color}`} />
-              </div>
-
-              <h3 className="mt-4 text-[16px] font-semibold text-foreground">
-                {agent.name}
-              </h3>
-
-              <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground/60">
-                {agent.description}
-              </p>
-
-              <div className="mt-4 flex flex-wrap gap-1.5">
-                {agent.tags.map((tag) => (
-                  <span
-                    key={tag}
-                    className="rounded border border-border/50 px-2 py-0.5 text-[10px] font-medium text-muted-foreground/35"
+                <div className="flex items-center gap-3">
+                  <div
+                    className={`flex size-8 items-center justify-center rounded-lg ${agent.bgColor}`}
                   >
-                    {tag}
+                    <agent.icon className={`size-4 ${agent.color}`} />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <h3 className="text-[14px] font-semibold text-foreground">
+                      {agent.name}
+                    </h3>
+                    <div className="flex gap-1">
+                      {agent.tags.map((tag) => (
+                        <span
+                          key={tag}
+                          className="text-[9px] font-medium text-muted-foreground/30"
+                        >
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                  <Lock className="size-3.5 text-muted-foreground/15" />
+                </div>
+                <p className="mt-2.5 text-[12px] leading-relaxed text-muted-foreground/50">
+                  {agent.description}
+                </p>
+                <div className="mt-3 border-t border-border/20 pt-2.5">
+                  <span className="text-[10px] font-medium text-primary/40">
+                    Disponivel para assinantes
                   </span>
-                ))}
+                </div>
               </div>
+            ))}
+          </div>
 
-              <div className="mt-5 border-t border-border/30 pt-4">
-                <Link
-                  href="/login"
-                  className="inline-flex items-center gap-1.5 text-[12px] font-medium text-primary/70 transition-colors hover:text-primary"
-                >
-                  Acessar agente
-                  <ArrowRight className="size-3" />
-                </Link>
-              </div>
-            </div>
-          ))}
+          {/* Mini CTA */}
+          <div className="mt-6 text-center">
+            <a href={HOTMART_URL} target="_blank" rel="noopener noreferrer">
+              <Button variant="outline" size="sm" className="gap-2 border-primary/20 text-[12px] backdrop-blur-sm">
+                Desbloquear todos os agentes
+                <ArrowRight className="size-3.5" />
+              </Button>
+            </a>
+          </div>
         </div>
       </section>
 
-      <div className="mx-auto max-w-7xl px-4 sm:px-6">
-        <div className="divider-dashed" />
-      </div>
+      {/* ═══════════════════════════════════════════════════════════════
+          KLARIFEED — newsroom hero background
+      ═══════════════════════════════════════════════════════════════ */}
+      <section id="noticias" className="relative overflow-hidden">
+        {/* Background image — newsroom/digital journalism */}
+        <div
+          className="absolute inset-0 bg-cover bg-center bg-no-repeat"
+          style={{ backgroundImage: `url("${HERO_IMAGES.news}")` }}
+        />
+        <div className="absolute inset-0 bg-gradient-to-b from-background via-background/92 to-background" />
 
-      {/* ═══ KLARIFEED ═══ */}
-      <section id="noticias" className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
-        <div className="mb-2 max-w-2xl">
-          <p className="text-overline uppercase tracking-wider text-primary">
-            Klarifeed
-          </p>
-          <h2 className="mt-2 text-h2 text-foreground">
-            Noticias financeiras por IA
-          </h2>
-          <p className="mt-3 text-[15px] text-muted-foreground">
-            Feed gerado por inteligencia artificial a partir de fontes oficiais.
-            Artigos sintetizados com referencias e contexto de mercado.
-          </p>
+        <div className="relative mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-14">
+          <div className="mb-2 max-w-xl">
+            <p className="font-mono text-[10px] uppercase tracking-wider text-primary">
+              Klarifeed
+            </p>
+            <h2 className="mt-1 text-[24px] font-bold text-foreground sm:text-[28px]">
+              Noticias financeiras por IA
+            </h2>
+            <p className="mt-2 text-[13px] text-muted-foreground/50">
+              Feed gerado por IA a partir de fontes oficiais. Artigos sintetizados
+              com referencias e contexto de mercado.
+            </p>
+          </div>
+
+          <PublicKlarifeedSection />
         </div>
+      </section>
 
-        <PublicKlarifeedSection />
+      {/* ═══════════════════════════════════════════════════════════════
+          FINAL CTA — city skyline hero background
+      ═══════════════════════════════════════════════════════════════ */}
+      <section className="relative overflow-hidden">
+        {/* Background image — corporate skyline */}
+        <div
+          className="absolute inset-0 bg-cover bg-center bg-no-repeat"
+          style={{ backgroundImage: `url("${HERO_IMAGES.cta}")` }}
+        />
+        <div className="absolute inset-0 bg-gradient-to-b from-background/90 via-background/80 to-background/95" />
+        {/* Green accent glow */}
+        <div
+          className="pointer-events-none absolute bottom-0 left-1/2 h-[300px] w-[600px] -translate-x-1/2"
+          style={{
+            background: "radial-gradient(ellipse, rgba(28,124,84,0.12) 0%, transparent 70%)",
+          }}
+        />
+
+        <div className="relative mx-auto max-w-7xl px-4 py-16 text-center sm:px-6 sm:py-20">
+          <div className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/5 px-3 py-1 backdrop-blur-sm">
+            <Users className="size-3 text-primary" />
+            <span className="text-[11px] font-semibold text-primary">
+              Junte-se aos investidores inteligentes
+            </span>
+          </div>
+
+          <h2 className="mx-auto mt-4 max-w-xl text-[28px] font-bold leading-tight text-foreground sm:text-[36px]">
+            Pare de perder oportunidades.
+            <br />
+            <span className="bg-gradient-to-r from-signal-green via-mint-glow to-signal-green bg-clip-text text-transparent">
+              Comece agora.
+            </span>
+          </h2>
+          <p className="mx-auto mt-3 max-w-md text-[13px] text-muted-foreground/60">
+            Acesso completo a agentes de IA, dados em tempo real, analise tecnica
+            automatizada e feed de noticias financeiras.
+          </p>
+
+          <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
+            <a href={HOTMART_URL} target="_blank" rel="noopener noreferrer">
+              <Button size="lg" className="gap-2 text-[14px] font-bold shadow-[0_4px_24px_rgba(28,124,84,0.4)]">
+                Quero acessar a plataforma
+                <ArrowRight className="size-4" />
+              </Button>
+            </a>
+            <Link href="/login">
+              <Button variant="ghost" size="sm" className="text-[12px] text-muted-foreground/50">
+                Ja sou assinante
+              </Button>
+            </Link>
+          </div>
+
+          {/* Trust signals */}
+          <div className="mx-auto mt-10 flex flex-wrap items-center justify-center gap-5 sm:gap-8">
+            <div className="flex items-center gap-1.5">
+              <Shield className="size-3.5 text-primary/50" />
+              <span className="text-[10px] text-muted-foreground/40">Dados criptografados</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <Lock className="size-3.5 text-primary/50" />
+              <span className="text-[10px] text-muted-foreground/40">Pagamento seguro via Hotmart</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <Zap className="size-3.5 text-primary/50" />
+              <span className="text-[10px] text-muted-foreground/40">Acesso imediato</span>
+            </div>
+          </div>
+        </div>
       </section>
 
       {/* ═══ FOOTER ═══ */}
-      <footer className="border-t border-border bg-card/30">
-        <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
-          <div className="grid gap-8 sm:grid-cols-3">
-            {/* Brand */}
+      <footer className="border-t border-border bg-card/20">
+        <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+          <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
             <div>
               <OpenCapitalLogo
-                className="inline-flex items-center gap-2"
-                textClassName="text-[14px] font-semibold tracking-tight text-foreground"
-                markClassName="size-4 text-signal-green"
+                className="inline-flex items-center gap-1.5"
+                textClassName="text-[13px] font-semibold tracking-tight text-foreground"
+                markClassName="size-3.5 text-signal-green"
               />
-              <p className="mt-3 max-w-xs text-[12px] leading-relaxed text-muted-foreground/40">
-                Infraestrutura de inteligencia artificial para analise e
-                operacao no mercado financeiro.
+              <p className="mt-2 max-w-xs text-[11px] leading-relaxed text-muted-foreground/35">
+                Infraestrutura de IA para analise e operacao no mercado
+                financeiro.
               </p>
             </div>
 
-            {/* Links */}
-            <div className="grid grid-cols-2 gap-4">
+            <div className="flex gap-10">
               <div>
-                <p className="mb-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/30">
+                <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/25">
                   Plataforma
                 </p>
-                <div className="flex flex-col gap-2">
+                <div className="flex flex-col gap-1.5">
                   <Link
                     href="/login"
-                    className="text-[12px] text-muted-foreground/50 transition-colors hover:text-foreground"
+                    className="text-[11px] text-muted-foreground/45 transition-colors hover:text-foreground"
                   >
                     Login
                   </Link>
@@ -390,38 +496,38 @@ export default async function HomePage() {
                     href={HOTMART_URL}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-[12px] text-muted-foreground/50 transition-colors hover:text-foreground"
+                    className="text-[11px] text-muted-foreground/45 transition-colors hover:text-foreground"
                   >
                     Assinar
                   </a>
                   <Link
                     href="/faq"
-                    className="text-[12px] text-muted-foreground/50 transition-colors hover:text-foreground"
+                    className="text-[11px] text-muted-foreground/45 transition-colors hover:text-foreground"
                   >
                     FAQ
                   </Link>
                 </div>
               </div>
               <div>
-                <p className="mb-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/30">
+                <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/25">
                   Recursos
                 </p>
-                <div className="flex flex-col gap-2">
+                <div className="flex flex-col gap-1.5">
                   <a
                     href="#mercado"
-                    className="text-[12px] text-muted-foreground/50 transition-colors hover:text-foreground"
+                    className="text-[11px] text-muted-foreground/45 transition-colors hover:text-foreground"
                   >
                     Mercado
                   </a>
                   <a
                     href="#agentes"
-                    className="text-[12px] text-muted-foreground/50 transition-colors hover:text-foreground"
+                    className="text-[11px] text-muted-foreground/45 transition-colors hover:text-foreground"
                   >
                     Agentes de IA
                   </a>
                   <a
                     href="#noticias"
-                    className="text-[12px] text-muted-foreground/50 transition-colors hover:text-foreground"
+                    className="text-[11px] text-muted-foreground/45 transition-colors hover:text-foreground"
                   >
                     Klarifeed
                   </a>
@@ -429,27 +535,21 @@ export default async function HomePage() {
               </div>
             </div>
 
-            {/* Status */}
             <div className="sm:text-right">
-              <p className="mb-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/30">
-                Status
-              </p>
-              <div className="flex flex-col gap-2 sm:items-end">
-                <div className="flex items-center gap-2">
-                  <span className="size-1.5 rounded-full bg-profit" />
-                  <span className="font-mono text-[11px] text-muted-foreground/40">
-                    Operacional
-                  </span>
-                </div>
-                <span className="font-mono text-[10px] text-muted-foreground/20">
-                  Uptime 99.9% &bull; Latencia &lt;50ms
+              <div className="flex items-center gap-2 sm:justify-end">
+                <span className="size-1.5 rounded-full bg-profit" />
+                <span className="font-mono text-[10px] text-muted-foreground/40">
+                  Operacional
                 </span>
               </div>
+              <span className="font-mono text-[9px] text-muted-foreground/20">
+                Uptime 99.9%
+              </span>
             </div>
           </div>
 
-          <div className="mt-8 border-t border-border/30 pt-6">
-            <span className="font-mono text-[10px] text-muted-foreground/20">
+          <div className="mt-5 border-t border-border/20 pt-4">
+            <span className="font-mono text-[9px] text-muted-foreground/20">
               &copy; 2026 OpenCapital. Todos os direitos reservados.
             </span>
           </div>

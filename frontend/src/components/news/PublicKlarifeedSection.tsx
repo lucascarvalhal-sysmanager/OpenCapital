@@ -220,7 +220,7 @@ export function PublicKlarifeedSection() {
   const [featured, ...rest] = items;
 
   return (
-    <div className="mt-12 grid gap-4 lg:grid-cols-[1fr_1fr]">
+    <div className="mt-6 grid gap-3 lg:grid-cols-[1fr_1fr]">
       {/* Featured card — first item */}
       <FeaturedCard item={featured} />
 

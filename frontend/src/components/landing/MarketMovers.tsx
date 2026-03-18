@@ -29,7 +29,7 @@ const LOSERS: Mover[] = [
 function MoverRow({ mover, isGainer }: { mover: Mover; isGainer: boolean }) {
   return (
     <tr className="border-b border-border/30 transition-colors hover:bg-card/30">
-      <td className="py-2.5 pr-3">
+      <td className="py-1.5 pr-3">
         <span className="font-mono text-[13px] font-semibold text-foreground">
           {mover.symbol}
         </span>
@@ -37,7 +37,7 @@ function MoverRow({ mover, isGainer }: { mover: Mover; isGainer: boolean }) {
           {mover.name}
         </span>
       </td>
-      <td className="py-2.5 pr-3 text-right font-mono text-[13px] text-foreground/70">
+      <td className="py-1.5 pr-3 text-right font-mono text-[13px] text-foreground/70">
         {mover.price}
       </td>
       <td
@@ -47,7 +47,7 @@ function MoverRow({ mover, isGainer }: { mover: Mover; isGainer: boolean }) {
       >
         {mover.change}
       </td>
-      <td className="hidden py-2.5 text-right font-mono text-[11px] text-muted-foreground/30 sm:table-cell">
+      <td className="hidden py-1.5 text-right font-mono text-[11px] text-muted-foreground/30 sm:table-cell">
         {mover.volume}
       </td>
     </tr>
@@ -65,7 +65,7 @@ export function MarketMovers() {
         <button
           type="button"
           onClick={() => setActiveTab("gainers")}
-          className={`flex-1 px-4 py-3 text-center font-mono text-[12px] font-semibold uppercase tracking-wider transition-colors ${
+          className={`flex-1 px-3 py-2 text-center font-mono text-[11px] font-semibold uppercase tracking-wider transition-colors ${
             activeTab === "gainers"
               ? "border-b-2 border-profit text-profit"
               : "text-muted-foreground/40 hover:text-muted-foreground/60"
@@ -76,7 +76,7 @@ export function MarketMovers() {
         <button
           type="button"
           onClick={() => setActiveTab("losers")}
-          className={`flex-1 px-4 py-3 text-center font-mono text-[12px] font-semibold uppercase tracking-wider transition-colors ${
+          className={`flex-1 px-3 py-2 text-center font-mono text-[11px] font-semibold uppercase tracking-wider transition-colors ${
             activeTab === "losers"
               ? "border-b-2 border-loss text-loss"
               : "text-muted-foreground/40 hover:text-muted-foreground/60"

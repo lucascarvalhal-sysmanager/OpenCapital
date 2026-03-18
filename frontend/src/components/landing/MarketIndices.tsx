@@ -79,39 +79,31 @@ function MiniSparkline({ data, up }: { data: number[]; up: boolean }) {
 
 export function MarketIndices() {
   return (
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
       {INDICES.map((idx) => (
         <div
           key={idx.symbol}
-          className="group rounded-xl border border-border bg-card/50 p-4 transition-all duration-300 hover:border-border-hover hover:shadow-glow"
+          className="group rounded-lg border border-border bg-card/40 px-3 py-2.5 transition-all duration-200 hover:border-border-hover hover:shadow-glow"
         >
-          <div className="flex items-start justify-between">
-            <div>
-              <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/60">
-                {idx.symbol}
-              </p>
-              <p className="mt-0.5 text-[11px] text-muted-foreground/30">
-                {idx.name}
+          <div className="flex items-center justify-between">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <p className="font-mono text-[11px] font-bold text-foreground/80">
+                  {idx.symbol}
+                </p>
+                <span
+                  className={`font-mono text-[11px] font-semibold ${
+                    idx.up ? "text-profit" : "text-loss"
+                  }`}
+                >
+                  {idx.up ? "▲" : "▼"} {idx.changePercent}
+                </span>
+              </div>
+              <p className="font-mono text-[14px] font-semibold text-foreground">
+                {idx.value}
               </p>
             </div>
             <MiniSparkline data={idx.sparkline} up={idx.up} />
-          </div>
-          <div className="mt-3">
-            <p className="font-mono text-price text-foreground">
-              {idx.value}
-            </p>
-            <div className="mt-1 flex items-center gap-2">
-              <span
-                className={`font-mono text-[12px] font-medium ${
-                  idx.up ? "text-profit" : "text-loss"
-                }`}
-              >
-                {idx.up ? "▲" : "▼"} {idx.changePercent}
-              </span>
-              <span className="font-mono text-[11px] text-muted-foreground/30">
-                {idx.change}
-              </span>
-            </div>
           </div>
         </div>
       ))}
