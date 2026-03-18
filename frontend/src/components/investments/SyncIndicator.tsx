@@ -35,7 +35,7 @@ export function SyncIndicator({ items, onSyncComplete }: SyncIndicatorProps) {
     let hasError = false;
 
     for (const item of items) {
-      if (item.status !== "connected") continue;
+      if (item.status === "disconnected" || item.status === "updating") continue;
       try {
         await apiRequest(`/api/v1/pluggy/items/${item.item_id}/sync`, {
           method: "POST",
