@@ -4,10 +4,10 @@ set -euo pipefail
 usage() {
   cat <<'EOF'
 Uso:
-  ./deploy_cloud_run_job.sh <agent_dir>
+  ./deploy_cloud_run_workflow.sh <agent_dir>
 
 Exemplo:
-  ./deploy_cloud_run_job.sh financial_news_curator
+  ./deploy_cloud_run_workflow.sh klarifeed_curator
 
 Variaveis de ambiente opcionais:
   PROJECT_ID            Projeto GCP. Default: gcloud config get-value project

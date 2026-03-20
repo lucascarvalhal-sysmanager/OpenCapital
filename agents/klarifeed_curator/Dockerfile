@@ -17,13 +17,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Instala apenas dependências do próprio agente.
-COPY requirements.txt /app/requirements.txt
+COPY klarifeed_curator/requirements.txt /app/requirements.txt
 RUN pip install --upgrade pip && \
     pip install --no-cache-dir -r /app/requirements.txt
 
 # Copia o código fonte do agente para a pasta /app/agents/klarifeed_curator
 # Isso respeita a regra do ADK de buscar agentes dentro de uma pasta base (ex: /app/agents)
-COPY . /app/agents/klarifeed_curator
+COPY klarifeed_curator /app/agents/klarifeed_curator
 RUN touch /app/agents/__init__.py
 
 # O Cloud Run Jobs espera que o processo termine após a execução
