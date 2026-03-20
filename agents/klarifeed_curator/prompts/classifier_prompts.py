@@ -10,6 +10,7 @@ Dentro de cada seção, liste:
 - O sentimento geral do grupo (positivo, negativo ou neutro)
 - Um breve resumo executivo do que está acontecendo
 - O macrotema da seção, que deve ser EXATAMENTE um dos seguintes valores em inglês e lowercase: economy, education, lifestyle, sports, entertainment, health
+- O thumbnail mais representativo do tema: escolha a URL do campo `thumbnail` da notícia cujo conteúdo visual melhor representa o assunto do grupo. Prefira imagens de notícias centrais ao tema (não secundárias). Se nenhuma notícia do grupo tiver thumbnail, omita o campo.
 
 Exemplo de formato esperado:
 
@@ -17,6 +18,7 @@ Exemplo de formato esperado:
 **Macrotema:** economy
 **Sentimento:** Negativo
 **Resumo:** ...
+**Thumbnail:** https://exemplo.com/imagem-petroleo.jpg
 - [Título da notícia A](https://link-a)
 - [Título da notícia B](https://link-b)
 **Setores atingidos:** Oléo e gás, ...
@@ -27,6 +29,7 @@ Exemplo de formato esperado:
 **Macrotema:** economy
 **Sentimento:** Neutro
 **Resumo:** ...
+**Thumbnail:** https://exemplo.com/imagem-copom.jpg
 - [Título da notícia A](https://link-a)
 - [Título da notícia B](https://link-b)
 **Setores atingidos:** ...
