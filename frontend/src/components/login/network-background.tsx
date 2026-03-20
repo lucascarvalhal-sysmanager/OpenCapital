@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
+import { useCallback, useEffect, useRef } from "react";
 
 interface Particle {
   x: number;
@@ -31,18 +32,13 @@ const PARTICLE_COUNT = 120;
 const CONNECTION_DISTANCE = 180;
 const MOUSE_RADIUS = 250;
 
-export function NetworkBackground() {
-  const [mounted, setMounted] = useState(false);
+function NetworkBackgroundCanvas() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const animationRef = useRef<number>(0);
   const mouseRef = useRef({ x: -1000, y: -1000 });
   const particlesRef = useRef<Particle[]>([]);
   const wavesRef = useRef<Wave[]>([]);
   const dimensionsRef = useRef({ w: 0, h: 0 });
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   const initParticles = useCallback((w: number, h: number) => {
     const particles: Particle[] = [];
@@ -377,8 +373,6 @@ export function NetworkBackground() {
     };
   }, [initParticles]);
 
-  if (!mounted) return null;
-
   return (
     <canvas
       ref={canvasRef}
@@ -387,3 +381,8 @@ export function NetworkBackground() {
     />
   );
 }
+
+export const NetworkBackground = dynamic(
+  () => Promise.resolve(NetworkBackgroundCanvas),
+  { ssr: false },
+);
