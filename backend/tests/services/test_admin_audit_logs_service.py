@@ -47,10 +47,17 @@ class _FakeGetSnapshot:
 
 
 class _FakeDB:
-    def __init__(self, docs: dict[str, dict], users: dict[str, dict] | None = None, agents: dict[str, dict] | None = None) -> None:
+    def __init__(
+        self,
+        docs: dict[str, dict],
+        users: dict[str, dict] | None = None,
+        agents: dict[str, dict] | None = None,
+        flow_results: dict[str, dict] | None = None,
+    ) -> None:
         self._docs = docs
         self._users = users or {}
         self._agents = agents or {}
+        self._flow_results = flow_results or {}
 
     def collection(self, name: str):
         if name == "audit_logs":
@@ -60,6 +67,10 @@ class _FakeDB:
         if name == "agent_configs":
             return _FakeCollection(self._agents)
         if name == "agent_registry":
+            return _FakeCollection({})
+        if name == "flow_results":
+            return _FakeCollection(self._flow_results)
+        if name == "news":
             return _FakeCollection({})
         raise AssertionError(f"unexpected collection {name}")
 
@@ -248,6 +259,54 @@ def test_get_metrics_uses_correct_cost_formula() -> None:
     assert abs(metrics["summary"]["estimated_cost_usd"] - expected_cost) < 1e-12
     assert abs(metrics["calls_by_agent"][0]["estimated_cost_usd"] - expected_cost) < 1e-12
     assert abs(metrics["top_users"][0]["estimated_cost_usd"] - expected_cost) < 1e-12
+
+
+def test_get_top_assets_aggregates_by_symbol() -> None:
+    service = AdminAuditLogsService(
+        db_client=_FakeDB(
+            docs={},
+            flow_results={
+                "fr1": {
+                    "agentSlug": "print-and-trade",
+                    "resultData": {
+                        "signal": {"decision": "compra", "confidence": 85},
+                        "market": {"symbol": "PETR4"},
+                    },
+                },
+                "fr2": {
+                    "agentSlug": "print-and-trade",
+                    "resultData": {
+                        "signal": {"decision": "venda", "confidence": 70},
+                        "market": {"symbol": "PETR4"},
+                    },
+                },
+                "fr3": {
+                    "agentSlug": "print-and-trade",
+                    "resultData": {
+                        "signal": {"decision": "compra", "confidence": 90},
+                        "market": {"symbol": "VALE3"},
+                    },
+                },
+                "fr4": {
+                    "agentSlug": "klarifeed-assistant",
+                    "resultData": {"summary": "news"},
+                },
+            },
+        )
+    )
+    result = service.get_top_assets()
+    assert result["total_unique"] == 2
+    assets = result["assets"]
+    assert len(assets) == 2
+    # PETR4 has 2 analyses, should be first
+    assert assets[0]["symbol"] == "PETR4"
+    assert assets[0]["count"] == 2
+    assert assets[0]["decisions"]["compra"] == 1
+    assert assets[0]["decisions"]["venda"] == 1
+    # VALE3 has 1
+    assert assets[1]["symbol"] == "VALE3"
+    assert assets[1]["count"] == 1
+    assert assets[1]["decisions"]["compra"] == 1
 
 
 def test_list_logs_enriches_agent_and_user_names() -> None:

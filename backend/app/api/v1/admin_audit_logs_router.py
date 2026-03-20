@@ -32,6 +32,17 @@ def get_audit_logs_metrics(
     return success_response(data, request_id=request_ctx_id)
 
 
+@router.get("/top-assets")
+def get_top_assets(
+    request: Request,
+    limit: int = Query(default=20, ge=1, le=100),
+    _: UserContext = ADMIN_USER_DEP,
+):
+    request_ctx_id = getattr(request.state, "request_id", None)
+    data = get_admin_audit_logs_service().get_top_assets(limit=limit)
+    return success_response(data, request_id=request_ctx_id)
+
+
 @router.get("/accuracy")
 def get_audit_logs_accuracy(
     request: Request,

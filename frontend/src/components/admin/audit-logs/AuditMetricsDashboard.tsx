@@ -19,7 +19,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import type { AuditMetricsResponse } from "@/components/admin/audit-logs/types";
+import type { AuditMetricsResponse, TopAssetsResponse } from "@/components/admin/audit-logs/types";
 import { apiRequest } from "@/lib/api-client";
 
 function getMonthStart(): string {
@@ -73,6 +73,7 @@ export function AuditMetricsDashboard() {
   const [agentSlug, setAgentSlug] = useState("");
 
   const [data, setData] = useState<AuditMetricsResponse | null>(null);
+  const [topAssets, setTopAssets] = useState<TopAssetsResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -87,10 +88,14 @@ export function AuditMetricsDashboard() {
       if (toIso) params.set("date_to", toIso);
       if (agentSlug.trim()) params.set("agent_slug", agentSlug.trim());
 
-      const res = await apiRequest<AuditMetricsResponse>(
-        `/api/v1/admin/audit-logs/metrics?${params.toString()}`
-      );
-      setData(res);
+      const [metricsRes, assetsRes] = await Promise.all([
+        apiRequest<AuditMetricsResponse>(
+          `/api/v1/admin/audit-logs/metrics?${params.toString()}`
+        ),
+        apiRequest<TopAssetsResponse>(`/api/v1/admin/audit-logs/top-assets`),
+      ]);
+      setData(metricsRes);
+      setTopAssets(assetsRes);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Falha ao carregar metricas");
     } finally {
@@ -368,6 +373,24 @@ export function AuditMetricsDashboard() {
           </Card>
         </div>
       )}
+
+      {/* Top Assets */}
+      {!isEmpty && (
+        <Card className="border-border/40 bg-card/60 backdrop-blur-sm">
+          <CardHeader>
+            <CardTitle>Ativos Mais Analisados (Print &amp; Trade)</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {isLoading ? (
+              <ChartSkeleton />
+            ) : topAssets?.assets && topAssets.assets.length > 0 ? (
+              <TopAssetsTable assets={topAssets.assets} />
+            ) : (
+              <EmptyChart />
+            )}
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }
@@ -493,6 +516,7 @@ function AgentCostTable({
             <th className="pb-2 pr-2 font-medium">Agente</th>
             <th className="pb-2 pr-2 font-medium text-right">Chamadas</th>
             <th className="pb-2 pr-2 font-medium text-right">Tokens</th>
+            <th className="pb-2 pr-2 font-medium text-right">Média Resp.</th>
             <th className="pb-2 font-medium text-right">Custo Est.</th>
           </tr>
         </thead>
@@ -524,6 +548,11 @@ function AgentCostTable({
               <td className="py-2 pr-2 text-right tabular-nums">
                 {numFmt.format(agent.tokens)}
               </td>
+              <td className="py-2 pr-2 text-right tabular-nums">
+                {agent.avg_duration_ms > 0
+                  ? `${(agent.avg_duration_ms / 1000).toFixed(1)}s`
+                  : "—"}
+              </td>
               <td className="py-2 text-right tabular-nums font-medium">
                 {currFmt.format(agent.estimated_cost_usd)}
               </td>
@@ -531,6 +560,82 @@ function AgentCostTable({
           ))}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+const DECISION_DOT: Record<string, string> = {
+  compra: "bg-emerald-400",
+  venda: "bg-red-400",
+  neutro: "bg-amber-400",
+  ficar_de_fora: "bg-zinc-400",
+};
+
+function TopAssetsTable({
+  assets,
+}: {
+  assets: TopAssetsResponse["assets"];
+}) {
+  const maxCount = Math.max(...assets.map((a) => a.count), 1);
+
+  return (
+    <div className="space-y-3">
+      {/* Stacked bar legend */}
+      <div className="flex items-center gap-3 text-[10px] text-muted-foreground/60">
+        {(["compra", "venda", "neutro", "ficar_de_fora"] as const).map((d) => (
+          <span key={d} className="flex items-center gap-1">
+            <span className={`inline-block size-1.5 rounded-full ${DECISION_DOT[d]}`} />
+            {d === "compra" ? "Compra" : d === "venda" ? "Venda" : d === "neutro" ? "Neutro" : "Fora"}
+          </span>
+        ))}
+      </div>
+
+      {/* Asset grid */}
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        {assets.map((asset, idx) => {
+          const total = asset.count;
+          const segments = Object.entries(asset.decisions).sort(
+            ([, a], [, b]) => b - a,
+          );
+
+          return (
+            <div
+              key={asset.symbol}
+              className="group relative overflow-hidden rounded-lg border border-border/30 bg-white/[0.02] p-3 transition-colors hover:border-border/50 hover:bg-white/[0.04]"
+            >
+              {/* Rank dot */}
+              {idx < 3 && (
+                <span className="absolute right-2 top-2 flex size-4 items-center justify-center rounded-full bg-primary/10 text-[9px] font-bold text-primary/60">
+                  {idx + 1}
+                </span>
+              )}
+
+              {/* Ticker + count */}
+              <div className="flex items-baseline gap-2">
+                <span className="font-mono text-sm font-bold tracking-tight text-foreground">
+                  {asset.symbol}
+                </span>
+                <span className="font-mono text-[10px] tabular-nums text-muted-foreground/50">
+                  {numFmt.format(total)}x
+                </span>
+              </div>
+
+              {/* Decision breakdown */}
+              <div className="mt-1.5 flex gap-2">
+                {segments.map(([decision, count]) => (
+                  <span
+                    key={decision}
+                    className="flex items-center gap-1 text-[10px] tabular-nums text-muted-foreground/50"
+                  >
+                    <span className={`inline-block size-1.5 rounded-full ${DECISION_DOT[decision] ?? "bg-zinc-400"}`} />
+                    {count}
+                  </span>
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }

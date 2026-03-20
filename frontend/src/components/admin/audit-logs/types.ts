@@ -15,6 +15,7 @@ export type AuditMetricsResponse = {
     error: number;
     tokens: number;
     estimated_cost_usd: number;
+    avg_duration_ms: number;
   }>;
   tokens_by_day: Array<{
     date: string;
@@ -33,6 +34,15 @@ export type AuditMetricsResponse = {
     total_calls: number;
     estimated_cost_usd: number;
   }>;
+};
+
+export type TopAssetsResponse = {
+  assets: Array<{
+    symbol: string;
+    count: number;
+    decisions: Record<string, number>;
+  }>;
+  total_unique: number;
 };
 
 export type AdminAuditLog = {

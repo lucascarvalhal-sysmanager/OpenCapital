@@ -339,6 +339,7 @@ class AdminAuditLogsService:
             lambda: {
                 "agent_name": "", "total": 0, "success": 0, "error": 0,
                 "tokens": 0, "prompt_tokens": 0, "candidates_tokens": 0, "thoughts_tokens": 0,
+                "durations": [],
             }
         )
         tokens_by_day: dict[str, int] = defaultdict(int)
@@ -419,6 +420,8 @@ class AdminAuditLogsService:
 
             # calls_by_agent
             if slug:
+                if duration is not None:
+                    agent_stats[slug]["durations"].append(float(duration))
                 agent_stats[slug]["total"] += 1
                 if is_error:
                     agent_stats[slug]["error"] += 1
@@ -468,6 +471,11 @@ class AdminAuditLogsService:
                     "tokens": info["tokens"],
                     "estimated_cost_usd": self._calculate_cost_usd(
                         info["prompt_tokens"], info["candidates_tokens"], info["thoughts_tokens"],
+                    ),
+                    "avg_duration_ms": (
+                        sum(info["durations"]) / len(info["durations"])
+                        if info["durations"]
+                        else 0.0
                     ),
                 }
                 for slug, info in agent_stats.items()
@@ -529,6 +537,67 @@ class AdminAuditLogsService:
                 "date_to": date_to,
                 "agent_slug": agent_slug,
             },
+            "updated_at": datetime.now(UTC).isoformat(),
+        }
+
+    def get_top_assets(self, *, limit: int = 20) -> dict[str, Any]:
+        """Aggregate most analyzed assets from print-and-trade flow_results."""
+        asset_stats: dict[str, dict[str, Any]] = defaultdict(
+            lambda: {"count": 0, "decisions": defaultdict(int)}
+        )
+
+        for snapshot in self.db.collection("flow_results").stream():
+            raw = snapshot.to_dict() if hasattr(snapshot, "to_dict") else {}
+            if not isinstance(raw, dict):
+                continue
+            slug = self._normalize_text(raw.get("agentSlug") or raw.get("agent_slug")) or ""
+            if slug != "print-and-trade":
+                continue
+
+            result_data = raw.get("resultData")
+            if not isinstance(result_data, dict):
+                continue
+
+            # New contract: result_data.market.symbol
+            market = result_data.get("market")
+            symbol = None
+            if isinstance(market, dict):
+                symbol = self._normalize_text(market.get("symbol"))
+            # Legacy: result_data.symbol
+            if not symbol:
+                symbol = self._normalize_text(result_data.get("symbol"))
+            if not symbol:
+                continue
+
+            symbol = symbol.upper()
+            asset_stats[symbol]["count"] += 1
+
+            # Extract decision
+            signal = result_data.get("signal")
+            decision = None
+            if isinstance(signal, dict):
+                decision = self._normalize_text(signal.get("decision"))
+            if not decision:
+                decision = self._normalize_text(result_data.get("decision"))
+            if decision:
+                asset_stats[symbol]["decisions"][decision.lower()] += 1
+
+        assets_list = sorted(
+            [
+                {
+                    "symbol": symbol,
+                    "count": info["count"],
+                    "decisions": dict(info["decisions"]),
+                }
+                for symbol, info in asset_stats.items()
+            ],
+            key=lambda x: x["count"],
+            reverse=True,
+        )[:limit]
+
+        return {
+            "assets": assets_list,
+            "total_unique": len(asset_stats),
             "updated_at": datetime.now(UTC).isoformat(),
         }
 
