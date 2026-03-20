@@ -9,8 +9,9 @@ Dentro de cada seção, liste:
 - As notícias do grupo (título + link original)
 - O sentimento geral do grupo (positivo, negativo ou neutro)
 - Um breve resumo executivo do que está acontecendo
-- O macrotema da seção, que deve ser EXATAMENTE um dos seguintes valores em inglês e lowercase: economy, education, lifestyle, sports, entertainment, health
+- O macrotema da seção, que deve ser EXATAMENTE um dos seguintes valores em inglês e lowercase: economy, education, lifestyle, sports, entertainment, health, politics
 - O thumbnail mais representativo do tema: escolha a URL do campo `thumbnail` da notícia cujo conteúdo visual melhor representa o assunto do grupo. Prefira imagens de notícias centrais ao tema (não secundárias). Se nenhuma notícia do grupo tiver thumbnail, omita o campo.
+    - **NUNCA** escolha uma thumbnail que contenha apenas a logo de algum veículo de notícia (ex.: logo do "G1", logo da "Folha")
 
 Exemplo de formato esperado:
 

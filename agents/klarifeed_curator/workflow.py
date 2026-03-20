@@ -367,7 +367,7 @@ async def run_workflow():
     article_files: list[tuple[str, str, str, dict | None]] = []  # (file_path, theme, macrotheme, thumbnail)
     published_at = datetime.now(timezone.utc).isoformat()
 
-    valid_macrothemes = {"economy", "education", "lifestyle", "sports", "entertainment", "health"}
+    valid_macrothemes = {"economy", "education", "lifestyle", "sports", "entertainment", "health", "politics"}
 
     for i, section in enumerate(sections):
         # Extrai o nome do tema do header ## da seção
