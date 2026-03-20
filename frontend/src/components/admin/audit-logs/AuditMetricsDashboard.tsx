@@ -77,16 +77,16 @@ export function AuditMetricsDashboard() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
+  const loadRef = useCallback(async (from: string, to: string, slug: string) => {
     setIsLoading(true);
     setError(null);
     try {
       const params = new URLSearchParams();
-      const fromIso = toIsoOrEmpty(dateFrom);
-      const toIso = toIsoOrEmpty(dateTo);
+      const fromIso = toIsoOrEmpty(from);
+      const toIso = toIsoOrEmpty(to);
       if (fromIso) params.set("date_from", fromIso);
       if (toIso) params.set("date_to", toIso);
-      if (agentSlug.trim()) params.set("agent_slug", agentSlug.trim());
+      if (slug.trim()) params.set("agent_slug", slug.trim());
 
       const [metricsRes, assetsRes] = await Promise.all([
         apiRequest<AuditMetricsResponse>(
@@ -101,16 +101,22 @@ export function AuditMetricsDashboard() {
     } finally {
       setIsLoading(false);
     }
-  }, [dateFrom, dateTo, agentSlug]);
+  }, []);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    void loadRef(dateFrom, dateTo, agentSlug);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleApply = () => void loadRef(dateFrom, dateTo, agentSlug);
 
   const handleReset = () => {
-    setDateFrom(getMonthStart());
-    setDateTo(getNow());
+    const from = getMonthStart();
+    const to = getNow();
+    setDateFrom(from);
+    setDateTo(to);
     setAgentSlug("");
+    void loadRef(from, to, "");
   };
 
   const summary = data?.summary;
@@ -136,7 +142,7 @@ export function AuditMetricsDashboard() {
           onChange={(e) => setAgentSlug(e.target.value)}
         />
         <div className="flex gap-2">
-          <Button type="button" onClick={() => void load()} disabled={isLoading}>
+          <Button type="button" onClick={handleApply} disabled={isLoading}>
             <Search className="mr-1.5 size-3.5" />
             Aplicar
           </Button>

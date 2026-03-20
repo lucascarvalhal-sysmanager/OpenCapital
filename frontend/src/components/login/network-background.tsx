@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 interface Particle {
   x: number;
@@ -32,12 +32,17 @@ const CONNECTION_DISTANCE = 180;
 const MOUSE_RADIUS = 250;
 
 export function NetworkBackground() {
+  const [mounted, setMounted] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const animationRef = useRef<number>(0);
   const mouseRef = useRef({ x: -1000, y: -1000 });
   const particlesRef = useRef<Particle[]>([]);
   const wavesRef = useRef<Wave[]>([]);
   const dimensionsRef = useRef({ w: 0, h: 0 });
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const initParticles = useCallback((w: number, h: number) => {
     const particles: Particle[] = [];
@@ -371,6 +376,8 @@ export function NetworkBackground() {
       window.removeEventListener("mouseleave", onMouseLeave);
     };
   }, [initParticles]);
+
+  if (!mounted) return null;
 
   return (
     <canvas
