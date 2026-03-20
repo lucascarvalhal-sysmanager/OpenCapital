@@ -133,6 +133,46 @@ class AdminAuditLogsService:
             return total
         return 0
 
+    @staticmethod
+    def _extract_token_components(value: Any) -> dict[str, int]:
+        """Extract individual token components (prompt, candidates, thoughts) from token data."""
+        result = {"prompt": 0, "candidates": 0, "thoughts": 0}
+        if not isinstance(value, dict):
+            return result
+        for key, target in [("prompt", "prompt"), ("candidates", "candidates"), ("thoughts", "thoughts")]:
+            raw = value.get(key, 0)
+            if isinstance(raw, (int, float)):
+                result[target] = int(raw)
+            elif isinstance(raw, str):
+                try:
+                    result[target] = int(raw)
+                except (ValueError, TypeError):
+                    pass
+        return result
+
+    @staticmethod
+    def _calculate_cost_usd(prompt_tokens: int, candidates_tokens: int, thoughts_tokens: int) -> float:
+        """Calculate cost in USD using Gemini 2.5 Flash pricing (March/2026).
+
+        Short context (prompt <= 128k tokens):
+          Input: $0.30 / 1M tokens
+          Output+Thoughts: $2.50 / 1M tokens
+
+        Long context (prompt > 128k tokens):
+          Input: $0.60 / 1M tokens
+          Output+Thoughts: $5.00 / 1M tokens
+        """
+        if prompt_tokens <= 128_000:
+            price_input = 0.30
+            price_output = 2.50
+        else:
+            price_input = 0.60
+            price_output = 5.00
+
+        cost_input = (prompt_tokens / 1_000_000) * price_input
+        cost_output = ((candidates_tokens + thoughts_tokens) / 1_000_000) * price_output
+        return cost_input + cost_output
+
     def _resolve_agent_name(self, agent_id: str) -> str:
         normalized = self._normalize_text(agent_id)
         if not normalized:
@@ -289,18 +329,27 @@ class AdminAuditLogsService:
         success_calls = 0
         error_calls = 0
         total_tokens = 0
+        total_prompt_tokens = 0
+        total_candidates_tokens = 0
+        total_thoughts_tokens = 0
         durations: list[float] = []
 
         # grouping accumulators
         agent_stats: dict[str, dict[str, Any]] = defaultdict(
-            lambda: {"agent_name": "", "total": 0, "success": 0, "error": 0, "tokens": 0}
+            lambda: {
+                "agent_name": "", "total": 0, "success": 0, "error": 0,
+                "tokens": 0, "prompt_tokens": 0, "candidates_tokens": 0, "thoughts_tokens": 0,
+            }
         )
         tokens_by_day: dict[str, int] = defaultdict(int)
         calls_by_day: dict[str, dict[str, int]] = defaultdict(
             lambda: {"total": 0, "success": 0, "error": 0}
         )
         user_stats: dict[str, dict[str, Any]] = defaultdict(
-            lambda: {"user_name": "", "total_tokens": 0, "total_calls": 0}
+            lambda: {
+                "user_name": "", "total_tokens": 0, "total_calls": 0,
+                "prompt_tokens": 0, "candidates_tokens": 0, "thoughts_tokens": 0,
+            }
         )
 
         for snapshot in self.db.collection("audit_logs").stream():
@@ -338,9 +387,14 @@ class AdminAuditLogsService:
             else:
                 success_calls += 1
 
-            tokens = self._extract_token_count(raw.get("tokens"))
+            raw_tokens = raw.get("tokens")
+            tokens = self._extract_token_count(raw_tokens)
+            components = self._extract_token_components(raw_tokens)
             if tokens > 0:
                 total_tokens += tokens
+                total_prompt_tokens += components["prompt"]
+                total_candidates_tokens += components["candidates"]
+                total_thoughts_tokens += components["thoughts"]
 
             duration = raw.get("durationMs") or raw.get("duration_ms")
             if duration is not None:
@@ -372,6 +426,9 @@ class AdminAuditLogsService:
                     agent_stats[slug]["success"] += 1
                 if tokens > 0:
                     agent_stats[slug]["tokens"] += tokens
+                    agent_stats[slug]["prompt_tokens"] += components["prompt"]
+                    agent_stats[slug]["candidates_tokens"] += components["candidates"]
+                    agent_stats[slug]["thoughts_tokens"] += components["thoughts"]
                 if not agent_stats[slug]["agent_name"]:
                     agent_id = (
                         self._normalize_text(raw.get("agentId") or raw.get("agent_id"))
@@ -389,10 +446,15 @@ class AdminAuditLogsService:
                 user_stats[user_id]["total_calls"] += 1
                 if tokens > 0:
                     user_stats[user_id]["total_tokens"] += tokens
+                    user_stats[user_id]["prompt_tokens"] += components["prompt"]
+                    user_stats[user_id]["candidates_tokens"] += components["candidates"]
+                    user_stats[user_id]["thoughts_tokens"] += components["thoughts"]
                 if not user_stats[user_id]["user_name"]:
                     user_stats[user_id]["user_name"] = self._resolve_user_name(user_id)
 
-        estimated_cost_usd = total_tokens / 1_000_000 * 10.0
+        estimated_cost_usd = self._calculate_cost_usd(
+            total_prompt_tokens, total_candidates_tokens, total_thoughts_tokens,
+        )
         avg_duration_ms = sum(durations) / len(durations) if durations else 0.0
 
         calls_by_agent_list = sorted(
@@ -404,7 +466,9 @@ class AdminAuditLogsService:
                     "success": info["success"],
                     "error": info["error"],
                     "tokens": info["tokens"],
-                    "estimated_cost_usd": info["tokens"] / 1_000_000 * 10.0,
+                    "estimated_cost_usd": self._calculate_cost_usd(
+                        info["prompt_tokens"], info["candidates_tokens"], info["thoughts_tokens"],
+                    ),
                 }
                 for slug, info in agent_stats.items()
             ],
@@ -437,7 +501,9 @@ class AdminAuditLogsService:
                     "user_name": info["user_name"],
                     "total_tokens": info["total_tokens"],
                     "total_calls": info["total_calls"],
-                    "estimated_cost_usd": info["total_tokens"] / 1_000_000 * 10.0,
+                    "estimated_cost_usd": self._calculate_cost_usd(
+                        info["prompt_tokens"], info["candidates_tokens"], info["thoughts_tokens"],
+                    ),
                 }
                 for uid, info in user_stats.items()
             ],

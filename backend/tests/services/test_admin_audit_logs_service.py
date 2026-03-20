@@ -189,6 +189,67 @@ def test_list_logs_maps_new_flow_fields() -> None:
     assert item["error_detail"] == "Timeout"
 
 
+def test_calculate_cost_usd_short_context() -> None:
+    """Short context (prompt <= 128k): input $0.30/1M, output $2.50/1M."""
+    cost = AdminAuditLogsService._calculate_cost_usd(
+        prompt_tokens=1000, candidates_tokens=500, thoughts_tokens=200,
+    )
+    expected = (1000 / 1_000_000 * 0.30) + ((500 + 200) / 1_000_000 * 2.50)
+    assert abs(cost - expected) < 1e-12
+
+
+def test_calculate_cost_usd_long_context() -> None:
+    """Long context (prompt > 128k): input $0.60/1M, output $5.00/1M."""
+    cost = AdminAuditLogsService._calculate_cost_usd(
+        prompt_tokens=200_000, candidates_tokens=1000, thoughts_tokens=500,
+    )
+    expected = (200_000 / 1_000_000 * 0.60) + ((1000 + 500) / 1_000_000 * 5.00)
+    assert abs(cost - expected) < 1e-12
+
+
+def test_calculate_cost_usd_boundary_128k() -> None:
+    """Exactly 128k prompt tokens should use short context pricing."""
+    cost = AdminAuditLogsService._calculate_cost_usd(
+        prompt_tokens=128_000, candidates_tokens=1000, thoughts_tokens=0,
+    )
+    expected = (128_000 / 1_000_000 * 0.30) + (1000 / 1_000_000 * 2.50)
+    assert abs(cost - expected) < 1e-12
+
+
+def test_extract_token_components_dict() -> None:
+    components = AdminAuditLogsService._extract_token_components(
+        {"prompt": 100, "candidates": 50, "thoughts": 30, "total": 180}
+    )
+    assert components == {"prompt": 100, "candidates": 50, "thoughts": 30}
+
+
+def test_extract_token_components_non_dict() -> None:
+    assert AdminAuditLogsService._extract_token_components(12345) == {"prompt": 0, "candidates": 0, "thoughts": 0}
+    assert AdminAuditLogsService._extract_token_components(None) == {"prompt": 0, "candidates": 0, "thoughts": 0}
+
+
+def test_get_metrics_uses_correct_cost_formula() -> None:
+    service = AdminAuditLogsService(
+        db_client=_FakeDB(
+            {
+                "1": {
+                    "timestamp": "2026-03-07T10:00:00+00:00",
+                    "agentSlug": "scout",
+                    "userId": "user-1",
+                    "action": "flow.execute",
+                    "status": "success",
+                    "tokens": {"prompt": 10_000, "candidates": 2_000, "thoughts": 500, "total": 12_500},
+                },
+            }
+        )
+    )
+    metrics = service.get_metrics()
+    expected_cost = (10_000 / 1_000_000 * 0.30) + ((2_000 + 500) / 1_000_000 * 2.50)
+    assert abs(metrics["summary"]["estimated_cost_usd"] - expected_cost) < 1e-12
+    assert abs(metrics["calls_by_agent"][0]["estimated_cost_usd"] - expected_cost) < 1e-12
+    assert abs(metrics["top_users"][0]["estimated_cost_usd"] - expected_cost) < 1e-12
+
+
 def test_list_logs_enriches_agent_and_user_names() -> None:
     service = AdminAuditLogsService(
         db_client=_FakeDB(
