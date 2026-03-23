@@ -10,7 +10,11 @@ from firebase_admin import auth, firestore
 from app.core.config import Settings, get_settings
 from app.core.firebase import get_firebase_app
 from app.schemas.checkout import CheckoutUserRegistration, CheckoutUserUpdate
-from app.services.auth_service import StubEmailSender, ActiveCampaignEmailSender, _build_email_sender
+from app.services.auth_service import (
+    ActiveCampaignEmailSender,
+    StubEmailSender,
+    _build_email_sender,
+)
 
 logger = structlog.get_logger("stripe_service")
 
@@ -245,9 +249,15 @@ class StripePaymentService:
                 plan = getattr(charge, "payment_method_details", {})
                 card_details = getattr(plan, "card", None) or (plan.get("card") if isinstance(plan, dict) else None)
                 if card_details:
-                    installments_info = getattr(card_details, "installments", None) or (card_details.get("installments") if isinstance(card_details, dict) else None)
+                    installments_info = (
+                            getattr(card_details, "installments", None)
+                            or (card_details.get("installments") if isinstance(card_details, dict) else None)
+                        )
                     if installments_info:
-                        count = getattr(installments_info, "count", None) or (installments_info.get("count") if isinstance(installments_info, dict) else None)
+                        count = (
+                            getattr(installments_info, "count", None)
+                            or (installments_info.get("count") if isinstance(installments_info, dict) else None)
+                        )
                         if count:
                             actual_installments = count
         except Exception:

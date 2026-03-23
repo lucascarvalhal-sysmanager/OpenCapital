@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from firebase_admin import auth
 
@@ -57,7 +57,7 @@ def verify_access_token(token: str) -> UserContext:
     if subscription_expires_at and subscription == "active":
         try:
             expires = datetime.fromisoformat(subscription_expires_at)
-            if expires < datetime.now(timezone.utc):
+            if expires < datetime.now(UTC):
                 try:
                     auth.set_custom_user_claims(uid, {**claims, "subscription": "expired"})
                 except Exception:
