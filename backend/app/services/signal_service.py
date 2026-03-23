@@ -125,6 +125,59 @@ FROM with_scenario
 """
 
 
+_VALIDATION_QUERY = """
+WITH recommendations AS (
+  SELECT * FROM `{project}.{dataset}.trade_recommendations`
+  WHERE DATE(created_at) = COALESCE(
+    @target_date,
+    CAST(DATE_SUB(CURRENT_DATE(), INTERVAL 1 DAY) AS STRING)
+  )
+),
+outcomes AS (
+  SELECT
+    r.recommendation_id,
+    r.created_at,
+    r.symbol,
+    r.decision,
+    r.cenario,
+    r.entry_price,
+    r.stop_loss,
+    r.target_1,
+    r.target_2,
+    MIN(CASE WHEN r.decision='compra' AND m.high >= r.target_1 THEN DATETIME_DIFF(m.ts, r.created_at, MINUTE)
+             WHEN r.decision='venda' AND m.low <= r.target_1 THEN DATETIME_DIFF(m.ts, r.created_at, MINUTE) END) as tp1_hit_min,
+    MIN(CASE WHEN r.decision='compra' AND m.high >= r.target_2 THEN DATETIME_DIFF(m.ts, r.created_at, MINUTE)
+             WHEN r.decision='venda' AND m.low <= r.target_2 THEN DATETIME_DIFF(m.ts, r.created_at, MINUTE) END) as tp2_hit_min,
+    MIN(CASE WHEN r.decision='compra' AND m.low <= r.stop_loss THEN DATETIME_DIFF(m.ts, r.created_at, MINUTE)
+             WHEN r.decision='venda' AND m.high >= r.stop_loss THEN DATETIME_DIFF(m.ts, r.created_at, MINUTE) END) as stop_hit_min,
+    ARRAY_AGG(m.close_price ORDER BY m.ts DESC LIMIT 1)[OFFSET(0)] as exit_price,
+    COUNT(*) as candles_in_window
+  FROM recommendations r
+  JOIN `{project}.{dataset}.{table}` m
+    ON m.symbol = r.symbol
+    AND m.ts > r.created_at
+    AND m.ts <= DATETIME_ADD(r.created_at, INTERVAL 60 MINUTE)
+  GROUP BY r.recommendation_id, r.created_at, r.symbol, r.decision,
+           r.cenario, r.entry_price, r.stop_loss, r.target_1, r.target_2
+)
+SELECT
+  symbol, created_at, decision, cenario, entry_price, stop_loss, target_1,
+  tp1_hit_min, tp2_hit_min, stop_hit_min, exit_price,
+  CASE
+    WHEN stop_hit_min IS NOT NULL AND (tp1_hit_min IS NULL OR stop_hit_min < tp1_hit_min) THEN 'stop_loss'
+    WHEN tp2_hit_min IS NOT NULL AND (stop_hit_min IS NULL OR tp2_hit_min < stop_hit_min) THEN 'target_2'
+    WHEN tp1_hit_min IS NOT NULL AND (stop_hit_min IS NULL OR tp1_hit_min < stop_hit_min) THEN 'target_1'
+    ELSE 'expirado'
+  END as outcome,
+  CASE
+    WHEN decision='compra' THEN ROUND((COALESCE(exit_price, entry_price) - entry_price) / entry_price * 100, 2)
+    ELSE ROUND((entry_price - COALESCE(exit_price, entry_price)) / entry_price * 100, 2)
+  END as pnl_percent
+FROM outcomes
+ORDER BY created_at, symbol
+"""
+
+
 def _compute_confidence(cenario: str, favor: int, contra: int, hora: int, volatility: float) -> int:
     ratio = favor / max(contra, 1)
     if cenario == "forte":
@@ -294,6 +347,64 @@ class SignalService:
             "signals": self._cache,
             "last_refresh": self._last_refresh.isoformat() if self._last_refresh else None,
             "count": len(self._cache),
+        }
+
+    def validate_signals(self, date: str | None = None) -> dict[str, Any]:
+        """Validate previous day's signals against actual price movement.
+
+        Checks if each recommendation hit TP1, TP2, stop loss, or expired
+        within the 60-minute window after the signal was generated.
+
+        Args:
+            date: Date to validate in YYYY-MM-DD format. Defaults to yesterday.
+        """
+        logger.info("signal_validation_started", date=date)
+        project = self._settings.bigquery_project_id
+        dataset = self._settings.bigquery_dataset
+        table = self._settings.bigquery_candles_table
+
+        query = _VALIDATION_QUERY.format(
+            project=project, dataset=dataset, table=table,
+        )
+
+        params = []
+        if date:
+            params.append(bigquery.ScalarQueryParameter("target_date", "STRING", date))
+
+        job_config = bigquery.QueryJobConfig(query_parameters=params) if params else None
+        result = self._bq.query(query, job_config=job_config).result()
+
+        validations = []
+        summary = {"total": 0, "target_1": 0, "target_2": 0, "stop_loss": 0, "expirado": 0}
+        for row in result:
+            v = {
+                "symbol": row.symbol,
+                "created_at": row.created_at.isoformat() if row.created_at else None,
+                "decision": row.decision,
+                "cenario": row.cenario,
+                "entry_price": float(row.entry_price),
+                "target_1": float(row.target_1),
+                "stop_loss": float(row.stop_loss),
+                "outcome": row.outcome,
+                "pnl_percent": float(row.pnl_percent) if row.pnl_percent else 0,
+                "tp1_hit_min": int(row.tp1_hit_min) if row.tp1_hit_min else None,
+                "stop_hit_min": int(row.stop_hit_min) if row.stop_hit_min else None,
+                "exit_price": float(row.exit_price) if row.exit_price else None,
+            }
+            validations.append(v)
+            summary["total"] += 1
+            if row.outcome in summary:
+                summary[row.outcome] += 1
+
+        decided = summary["target_1"] + summary["target_2"] + summary["stop_loss"]
+        wins = summary["target_1"] + summary["target_2"]
+        summary["win_rate"] = round(wins / decided * 100, 1) if decided > 0 else 0
+
+        logger.info("signal_validation_completed", **summary)
+        return {
+            "date": date or "yesterday",
+            "summary": summary,
+            "validations": validations,
         }
 
 

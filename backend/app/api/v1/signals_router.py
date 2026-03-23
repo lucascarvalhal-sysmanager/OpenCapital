@@ -1,10 +1,11 @@
 """Endpoints for trade signal retrieval and refresh.
 
-GET  /api/v1/signals          - All signals (cached)
-GET  /api/v1/signals/{symbol} - Signal for a specific symbol (cached)
-POST /api/v1/signals/refresh  - Trigger signal engine refresh (Cloud Scheduler)
+GET  /api/v1/signals              - All signals (cached)
+GET  /api/v1/signals/{symbol}     - Signal for a specific symbol (cached)
+POST /api/v1/signals/refresh      - Trigger signal engine refresh (Cloud Scheduler, every 1 min)
+POST /api/v1/signals/validate     - Validate previous day signals (Cloud Scheduler, daily)
 """
-from fastapi import APIRouter, Header, Request
+from fastapi import APIRouter, Header, Query, Request
 
 from app.core.config import get_settings
 from app.core.exceptions import AppException
@@ -57,5 +58,30 @@ def refresh_signals(
 
     service = get_signal_service()
     result = service.refresh()
+    request_id = getattr(request.state, "request_id", None)
+    return success_response(result, request_id=request_id)
+
+
+@router.post("/validate")
+def validate_signals(
+    request: Request,
+    date: str | None = Query(None, description="Date to validate (YYYY-MM-DD). Defaults to yesterday."),
+    x_sync_secret: str | None = Header(None, alias="X-Sync-Secret"),
+) -> dict:
+    """Validate previous day's signals against actual outcomes.
+
+    Called by Cloud Scheduler once per day (e.g. 06:00 BRT).
+    Checks if each signal hit TP1, TP2, stop loss, or expired.
+    """
+    settings = get_settings()
+    if settings.signals_sync_secret and x_sync_secret != settings.signals_sync_secret:
+        raise AppException(
+            code="UNAUTHORIZED",
+            detail="Invalid or missing X-Sync-Secret header",
+            status_code=401,
+        )
+
+    service = get_signal_service()
+    result = service.validate_signals(date=date)
     request_id = getattr(request.state, "request_id", None)
     return success_response(result, request_id=request_id)

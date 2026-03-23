@@ -164,6 +164,33 @@ jobs:
               --attempt-deadline=60s
           fi
 
+      - name: Setup Cloud Scheduler for signal validation (DEV)
+        run: |
+          BACKEND_URL="${{ steps.deploy.outputs.url }}"
+          SYNC_SECRET=$(gcloud secrets versions access latest --secret=signals-sync-secret --project="${PROJECT_ID}" 2>/dev/null || echo "")
+          JOB_NAME="signal-validate-dev"
+          if gcloud scheduler jobs describe "${JOB_NAME}" --location="${REGION}" --project="${PROJECT_ID}" >/dev/null 2>&1; then
+            gcloud scheduler jobs update http "${JOB_NAME}" \
+              --location="${REGION}" \
+              --project="${PROJECT_ID}" \
+              --schedule="0 6 * * 1-5" \
+              --uri="${BACKEND_URL}/api/v1/signals/validate" \
+              --http-method=POST \
+              --headers="X-Sync-Secret=${SYNC_SECRET}" \
+              --time-zone="America/Sao_Paulo" \
+              --attempt-deadline=300s
+          else
+            gcloud scheduler jobs create http "${JOB_NAME}" \
+              --location="${REGION}" \
+              --project="${PROJECT_ID}" \
+              --schedule="0 6 * * 1-5" \
+              --uri="${BACKEND_URL}/api/v1/signals/validate" \
+              --http-method=POST \
+              --headers="X-Sync-Secret=${SYNC_SECRET}" \
+              --time-zone="America/Sao_Paulo" \
+              --attempt-deadline=300s
+          fi
+
       - name: Set up Node for Firebase CLI
         uses: actions/setup-node@v4
         with:
@@ -294,6 +321,33 @@ jobs:
               --headers="X-Sync-Secret=${SYNC_SECRET}" \
               --time-zone="America/Sao_Paulo" \
               --attempt-deadline=60s
+          fi
+
+      - name: Setup Cloud Scheduler for signal validation (PRD)
+        run: |
+          BACKEND_URL="${{ steps.deploy.outputs.url }}"
+          SYNC_SECRET=$(gcloud secrets versions access latest --secret=signals-sync-secret --project="${PROJECT_ID}" 2>/dev/null || echo "")
+          JOB_NAME="signal-validate-prd"
+          if gcloud scheduler jobs describe "${JOB_NAME}" --location="${REGION}" --project="${PROJECT_ID}" >/dev/null 2>&1; then
+            gcloud scheduler jobs update http "${JOB_NAME}" \
+              --location="${REGION}" \
+              --project="${PROJECT_ID}" \
+              --schedule="0 6 * * 1-5" \
+              --uri="${BACKEND_URL}/api/v1/signals/validate" \
+              --http-method=POST \
+              --headers="X-Sync-Secret=${SYNC_SECRET}" \
+              --time-zone="America/Sao_Paulo" \
+              --attempt-deadline=300s
+          else
+            gcloud scheduler jobs create http "${JOB_NAME}" \
+              --location="${REGION}" \
+              --project="${PROJECT_ID}" \
+              --schedule="0 6 * * 1-5" \
+              --uri="${BACKEND_URL}/api/v1/signals/validate" \
+              --http-method=POST \
+              --headers="X-Sync-Secret=${SYNC_SECRET}" \
+              --time-zone="America/Sao_Paulo" \
+              --attempt-deadline=300s
           fi
 
       - name: Set up Node for Firebase CLI
