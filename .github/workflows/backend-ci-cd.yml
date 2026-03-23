@@ -149,7 +149,7 @@ jobs:
               --schedule="* * * * *" \
               --uri="${BACKEND_URL}/api/v1/signals/refresh" \
               --http-method=POST \
-              --headers="X-Sync-Secret=${SYNC_SECRET}" \
+              --update-headers="X-Sync-Secret=${SYNC_SECRET}" \
               --time-zone="America/Sao_Paulo" \
               --attempt-deadline=60s
           else
@@ -176,7 +176,7 @@ jobs:
               --schedule="0 * * * *" \
               --uri="${BACKEND_URL}/api/v1/signals/validate" \
               --http-method=POST \
-              --headers="X-Sync-Secret=${SYNC_SECRET}" \
+              --update-headers="X-Sync-Secret=${SYNC_SECRET}" \
               --time-zone="America/Sao_Paulo" \
               --attempt-deadline=300s
           else
@@ -308,7 +308,7 @@ jobs:
               --schedule="* * * * *" \
               --uri="${BACKEND_URL}/api/v1/signals/refresh" \
               --http-method=POST \
-              --headers="X-Sync-Secret=${SYNC_SECRET}" \
+              --update-headers="X-Sync-Secret=${SYNC_SECRET}" \
               --time-zone="America/Sao_Paulo" \
               --attempt-deadline=60s
           else
@@ -335,7 +335,7 @@ jobs:
               --schedule="0 * * * *" \
               --uri="${BACKEND_URL}/api/v1/signals/validate" \
               --http-method=POST \
-              --headers="X-Sync-Secret=${SYNC_SECRET}" \
+              --update-headers="X-Sync-Secret=${SYNC_SECRET}" \
               --time-zone="America/Sao_Paulo" \
               --attempt-deadline=300s
           else
