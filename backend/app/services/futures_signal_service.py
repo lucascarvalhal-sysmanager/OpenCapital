@@ -51,6 +51,8 @@ with_indicators AS (
     AVG(volume_financial) OVER w20 as avg_vol_20,
     MIN(low) OVER (PARTITION BY symbol ORDER BY ts ROWS BETWEEN 59 PRECEDING AND CURRENT ROW) as support_60,
     MAX(high) OVER (PARTITION BY symbol ORDER BY ts ROWS BETWEEN 59 PRECEDING AND CURRENT ROW) as resistance_60,
+    MIN(low) OVER (PARTITION BY symbol ORDER BY ts ROWS BETWEEN 14 PRECEDING AND CURRENT ROW) as swing_low_15,
+    MAX(high) OVER (PARTITION BY symbol ORDER BY ts ROWS BETWEEN 14 PRECEDING AND CURRENT ROW) as swing_high_15,
     AVG(CASE WHEN price_change > 0 THEN price_change ELSE 0 END) OVER w14 as avg_gain,
     AVG(CASE WHEN price_change < 0 THEN ABS(price_change) ELSE 0 END) OVER w14 as avg_loss,
     AVG(true_range) OVER w14 as atr_14,
@@ -126,6 +128,7 @@ latest_per_symbol AS (
     FIRST_VALUE(rsi_14) OVER w as rsi_14, FIRST_VALUE(macd_line) OVER w as macd_line,
     FIRST_VALUE(macd_histogram) OVER w as macd_histogram, FIRST_VALUE(atr_14) OVER w as atr_14,
     FIRST_VALUE(adx) OVER w as adx, FIRST_VALUE(plus_di) OVER w as plus_di, FIRST_VALUE(minus_di) OVER w as minus_di,
+    FIRST_VALUE(swing_low_15) OVER w as swing_low_15, FIRST_VALUE(swing_high_15) OVER w as swing_high_15,
     FIRST_VALUE(bb_upper) OVER w as bb_upper, FIRST_VALUE(bb_lower) OVER w as bb_lower,
     FIRST_VALUE(bb_percent_b) OVER w as bb_percent_b, FIRST_VALUE(bb_bandwidth) OVER w as bb_bandwidth,
     FIRST_VALUE(obv_trend) OVER w as obv_trend,
@@ -193,13 +196,17 @@ SELECT
   sma_8, sma_20, sma_50, sma_200, support_60, resistance_60, volatility_20, avg_vol_20,
   rsi_14, macd_line, macd_histogram, atr_14, adx, plus_di, minus_di,
   bb_upper, bb_lower, bb_percent_b, bb_bandwidth, obv_trend,
+  swing_low_15, swing_high_15,
   bull_score, bear_score, bull_count, bear_count, favor_score, contra_score,
   indicator_confluence, hora,
   w_eng_bull, w_morning, w_hammer, w_doji_dr, w_har_bull,
   w_eng_bear, w_evening, w_shoot, w_doji_gr, w_har_bear,
-  CASE cenario WHEN 'forte' THEN 0.5 WHEN 'medio' THEN 0.35 ELSE 0.2 END as tp_ratio,
-  CASE cenario WHEN 'forte' THEN 1.5 WHEN 'medio' THEN 2.0 ELSE 2.5 END as stop_ratio,
-  CASE cenario WHEN 'forte' THEN 1.0 WHEN 'medio' THEN 0.7 ELSE 0.4 END as tp2_ratio
+  -- Dow Theory stop distance (swing 15 + ATR*0.3 buffer)
+  ABS(CASE WHEN decision='compra' THEN close_price - (swing_low_15 - atr_14*0.3) ELSE (swing_high_15 + atr_14*0.3) - close_price END) as dow_dist,
+  -- R:R by scenario: forte=0.15, medio=0.1, fraco=0.1
+  CASE cenario WHEN 'forte' THEN 0.15 ELSE 0.1 END as tp_ratio,
+  1.0 as stop_ratio,
+  CASE cenario WHEN 'forte' THEN 0.3 WHEN 'medio' THEN 0.2 ELSE 0.15 END as tp2_ratio
 FROM with_scenario
 """
 

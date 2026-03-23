@@ -374,18 +374,25 @@ def _row_to_signal(row) -> dict[str, Any]:
     favor = _safe_int(row.favor_score)
     contra = _safe_int(row.contra_score)
 
-    # SR-based stop/target sizing (proven 93.9%+ win rate)
-    # ATR is kept as informational indicator only — not used for sizing
+    # Stop/target sizing: Dow Theory (swing + ATR buffer) if available, else SR-based
     support = _safe_float(row.support_60)
     resistance = _safe_float(row.resistance_60)
     vol = _safe_float(row.volatility_20)
-    if decision == "compra":
+    dow_dist = _safe_float(getattr(row, "dow_dist", 0))
+
+    if dow_dist > 0:
+        # Dow Theory: swing low/high 15 candles + ATR*0.3 buffer
+        dist = dow_dist
+    elif decision == "compra":
         dist = abs(price - (support - vol))
+    else:
+        dist = abs((resistance + vol) - price)
+
+    if decision == "compra":
         stop_loss = round(price - stop_r * dist, 2)
         target_1 = round(price + tp_r * dist, 2)
         target_2 = round(price + tp2_r * dist, 2)
     else:
-        dist = abs((resistance + vol) - price)
         stop_loss = round(price + stop_r * dist, 2)
         target_1 = round(price - tp_r * dist, 2)
         target_2 = round(price - tp2_r * dist, 2)
