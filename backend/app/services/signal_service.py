@@ -30,7 +30,7 @@ WITH candles AS (
     MAX(high) OVER (PARTITION BY symbol ORDER BY ts ROWS BETWEEN 59 PRECEDING AND CURRENT ROW) as resistance_60,
     STDDEV_POP(close_price) OVER (PARTITION BY symbol ORDER BY ts ROWS BETWEEN 19 PRECEDING AND CURRENT ROW) as volatility_20
   FROM `{project}.{dataset}.{table}` m
-  WHERE m.ts > DATETIME_SUB(CURRENT_DATETIME(), INTERVAL 3 HOUR)
+  WHERE m.ts > DATETIME_SUB(DATETIME(CURRENT_TIMESTAMP(), 'America/Sao_Paulo'), INTERVAL 3 HOUR)
     AND m.symbol != 'OIBR3'
   WINDOW w AS (PARTITION BY symbol ORDER BY ts)
 ),
