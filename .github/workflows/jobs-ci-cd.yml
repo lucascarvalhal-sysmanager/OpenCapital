@@ -1,0 +1,116 @@
+name: Jobs CI/CD
+
+on:
+  push:
+    branches: [dev, main]
+    paths:
+      - 'jobs/**'
+      - '.github/workflows/jobs-ci-cd.yml'
+  pull_request:
+    branches: [dev, main]
+    paths:
+      - 'jobs/**'
+      - '.github/workflows/jobs-ci-cd.yml'
+  workflow_dispatch:
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: jobs
+    steps:
+      - uses: actions/checkout@v4
+      - name: "Lint and Test validation"
+        run: echo "No tests or global requirements defined for jobs directory yet. Bypassing."
+
+  deploy:
+    runs-on: ubuntu-latest
+    needs: lint-and-test
+    if: github.event_name == 'push'
+    environment: ${{ github.ref == 'refs/heads/main' && 'prd' || 'dev' }}
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+      REGION: ${{ vars.GCP_REGION }}
+      RUNTIME_SA: ${{ vars.GCP_CLOUD_RUN_JOBS_RUNTIME_SA }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Get changed files in jobs
+        id: changed-files
+        uses: tj-actions/changed-files@v44
+        with:
+          files: jobs/**
+
+      - id: auth
+        name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT_EMAIL }}
+
+      - name: Set up gcloud
+        uses: google-github-actions/setup-gcloud@v3
+        with:
+          project_id: ${{ env.PROJECT_ID }}
+
+      - name: Deploy Changed Jobs
+        run: |
+          cd jobs
+          
+          CHANGED_FILES="${{ steps.changed-files.outputs.all_changed_files }}"
+          echo "Arquivos alterados: $CHANGED_FILES"
+          
+          JOBS_TO_DEPLOY=""
+          
+          # Se arquivos globais ou scripts de deploy foram alterados, deploy de todos os jobs
+          if echo "$CHANGED_FILES" | grep -qE '^jobs/(shared/|deploy_cloud_run_job\.sh)'; then
+            echo "Scripts compartilhados ou scripts de deploy alterados. Todos os jobs serão verificados."
+            for d in */; do
+              if [ -f "${d}Dockerfile" ]; then
+                job_name="${d%/}"
+                JOBS_TO_DEPLOY="$JOBS_TO_DEPLOY $job_name"
+              fi
+            done
+          else
+            echo "Verificando jobs específicos alterados..."
+            for file in $CHANGED_FILES; do
+              # Extrai o nome do job (pasta logo após "jobs/")
+              job_name=$(echo "$file" | awk -F/ '{print $2}')
+              
+              if [ -n "$job_name" ] && [ -d "$job_name" ] && [ -f "$job_name/Dockerfile" ]; then
+                # Evita duplicatas na lista
+                if [[ ! " $JOBS_TO_DEPLOY " =~ " $job_name " ]]; then
+                  JOBS_TO_DEPLOY="$JOBS_TO_DEPLOY $job_name"
+                fi
+              fi
+            done
+          fi
+          
+          # Normaliza os espaços na string
+          JOBS_TO_DEPLOY=$(echo "$JOBS_TO_DEPLOY" | xargs)
+          
+          if [ -z "$JOBS_TO_DEPLOY" ]; then
+            echo "Nenhum job com Dockerfile foi alterado. Pulando deploy."
+            exit 0
+          fi
+          
+          echo "Jobs selecionados para deploy: $JOBS_TO_DEPLOY"
+          
+          for job in $JOBS_TO_DEPLOY; do
+            echo "------------------------------------------------------"
+            echo "🚀 Iniciando deploy do job: $job"
+            echo "------------------------------------------------------"
+            
+            chmod +x ./deploy_cloud_run_job.sh
+            ./deploy_cloud_run_job.sh "$job"
+            
+            echo "✅ Deploy do job $job finalizado."
+          done
+        env:
+          RUNTIME_SA: ${{ env.RUNTIME_SA }}
