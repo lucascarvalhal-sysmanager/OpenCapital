@@ -152,7 +152,8 @@ class LLMHydrationService:
                 "generationConfig": {
                     "responseMimeType": "application/json",
                     "temperature": 0.3,
-                    "maxOutputTokens": 1024,
+                    "maxOutputTokens": 8192,
+                    "thinkingConfig": {"thinkingBudget": 0},
                 },
             }
 
