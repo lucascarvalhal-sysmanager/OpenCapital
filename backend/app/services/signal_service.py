@@ -385,7 +385,6 @@ def _row_to_signal(row) -> dict[str, Any]:
         target_1 = round(price + tp_r * dist, 2)
         target_2 = round(price + tp2_r * dist, 2)
     else:
-        stop_loss = round(price + stop_r * dist, 2)
         dist = abs((resistance + vol) - price)
         stop_loss = round(price + stop_r * dist, 2)
         target_1 = round(price - tp_r * dist, 2)
