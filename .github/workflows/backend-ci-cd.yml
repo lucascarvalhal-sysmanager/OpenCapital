@@ -72,6 +72,9 @@ jobs:
       ACTIVECAMPAIGN_RESET_LINK_FIELD_ID: ${{ vars.ACTIVECAMPAIGN_RESET_LINK_FIELD_ID }}
       PLUGGY_CLIENT_ID: ${{ vars.PLUGGY_CLIENT_ID }}
       PLUGGY_API_BASE_URL: ${{ vars.PLUGGY_API_BASE_URL }}
+      BIGQUERY_PROJECT_ID: ${{ vars.BIGQUERY_PROJECT_ID }}
+      BIGQUERY_DATASET: ${{ vars.BIGQUERY_DATASET }}
+      BIGQUERY_CANDLES_TABLE: ${{ vars.BIGQUERY_CANDLES_TABLE }}
     steps:
       - uses: actions/checkout@v4
 
@@ -126,13 +129,40 @@ jobs:
             --allow-unauthenticated
             --port=8080
             --service-account=${{ env.RUNTIME_SA }}
-            --set-env-vars=APP_ENV=production,FRONTEND_URL=${{ env.FRONTEND_URL }},FIREBASE_PROJECT_ID=${{ env.FIREBASE_PROJECT_ID }},FIREBASE_STORAGE_BUCKET=${{ env.FIREBASE_STORAGE_BUCKET }},PANDA_VIDEO_API_BASE_URL=${{ env.PANDA_VIDEO_API_BASE_URL }},ACTIVECAMPAIGN_API_URL=${{ env.ACTIVECAMPAIGN_API_URL }},ACTIVECAMPAIGN_WELCOME_TAG_ID=${{ env.ACTIVECAMPAIGN_WELCOME_TAG_ID }},ACTIVECAMPAIGN_TEMP_PASSWORD_FIELD_ID=${{ env.ACTIVECAMPAIGN_TEMP_PASSWORD_FIELD_ID }},ACTIVECAMPAIGN_RESET_TAG_ID=${{ env.ACTIVECAMPAIGN_RESET_TAG_ID }},ACTIVECAMPAIGN_RESET_LINK_FIELD_ID=${{ env.ACTIVECAMPAIGN_RESET_LINK_FIELD_ID }},PLUGGY_CLIENT_ID=${{ env.PLUGGY_CLIENT_ID }},PLUGGY_API_BASE_URL=${{ env.PLUGGY_API_BASE_URL }}
-            --set-secrets=FIREBASE_CREDENTIALS_JSON=firebase-service-account:latest,HOTMART_WEBHOOK_SECRET=hotmart-webhook-secret:latest,HOTMART_HOTTOK_SECRET=hotmart-webhook-secret:latest,HOTMART_DATA_ENCRYPTION_KEY=hotmart-aes-key:latest,PANDA_VIDEO_API_KEY=panda-video-api-key:latest,ACTIVECAMPAIGN_API_KEY=activecampaign-api-key:latest,PLUGGY_CLIENT_SECRET=pluggy-client-secret:latest
+            --set-env-vars=APP_ENV=production,FRONTEND_URL=${{ env.FRONTEND_URL }},FIREBASE_PROJECT_ID=${{ env.FIREBASE_PROJECT_ID }},FIREBASE_STORAGE_BUCKET=${{ env.FIREBASE_STORAGE_BUCKET }},PANDA_VIDEO_API_BASE_URL=${{ env.PANDA_VIDEO_API_BASE_URL }},ACTIVECAMPAIGN_API_URL=${{ env.ACTIVECAMPAIGN_API_URL }},ACTIVECAMPAIGN_WELCOME_TAG_ID=${{ env.ACTIVECAMPAIGN_WELCOME_TAG_ID }},ACTIVECAMPAIGN_TEMP_PASSWORD_FIELD_ID=${{ env.ACTIVECAMPAIGN_TEMP_PASSWORD_FIELD_ID }},ACTIVECAMPAIGN_RESET_TAG_ID=${{ env.ACTIVECAMPAIGN_RESET_TAG_ID }},ACTIVECAMPAIGN_RESET_LINK_FIELD_ID=${{ env.ACTIVECAMPAIGN_RESET_LINK_FIELD_ID }},PLUGGY_CLIENT_ID=${{ env.PLUGGY_CLIENT_ID }},PLUGGY_API_BASE_URL=${{ env.PLUGGY_API_BASE_URL }},BIGQUERY_PROJECT_ID=${{ env.BIGQUERY_PROJECT_ID }},BIGQUERY_DATASET=${{ env.BIGQUERY_DATASET }},BIGQUERY_CANDLES_TABLE=${{ env.BIGQUERY_CANDLES_TABLE }}
+            --set-secrets=FIREBASE_CREDENTIALS_JSON=firebase-service-account:latest,HOTMART_WEBHOOK_SECRET=hotmart-webhook-secret:latest,HOTMART_HOTTOK_SECRET=hotmart-webhook-secret:latest,HOTMART_DATA_ENCRYPTION_KEY=hotmart-aes-key:latest,PANDA_VIDEO_API_KEY=panda-video-api-key:latest,ACTIVECAMPAIGN_API_KEY=activecampaign-api-key:latest,PLUGGY_CLIENT_SECRET=pluggy-client-secret:latest,SIGNALS_SYNC_SECRET=signals-sync-secret:latest
 
       - name: Health check backend
         run: |
           test -n "${{ steps.deploy.outputs.url }}"
           curl -fsSL "${{ steps.deploy.outputs.url }}/api/v1/health" >/dev/null
+
+      - name: Setup Cloud Scheduler for signal refresh (DEV)
+        run: |
+          BACKEND_URL="${{ steps.deploy.outputs.url }}"
+          SYNC_SECRET=$(gcloud secrets versions access latest --secret=signals-sync-secret --project="${PROJECT_ID}" 2>/dev/null || echo "")
+          JOB_NAME="signal-refresh-dev"
+          if gcloud scheduler jobs describe "${JOB_NAME}" --location="${REGION}" --project="${PROJECT_ID}" >/dev/null 2>&1; then
+            gcloud scheduler jobs update http "${JOB_NAME}" \
+              --location="${REGION}" \
+              --project="${PROJECT_ID}" \
+              --schedule="* * * * *" \
+              --uri="${BACKEND_URL}/api/v1/signals/refresh" \
+              --http-method=POST \
+              --headers="X-Sync-Secret=${SYNC_SECRET}" \
+              --time-zone="America/Sao_Paulo" \
+              --attempt-deadline=60s
+          else
+            gcloud scheduler jobs create http "${JOB_NAME}" \
+              --location="${REGION}" \
+              --project="${PROJECT_ID}" \
+              --schedule="* * * * *" \
+              --uri="${BACKEND_URL}/api/v1/signals/refresh" \
+              --http-method=POST \
+              --headers="X-Sync-Secret=${SYNC_SECRET}" \
+              --time-zone="America/Sao_Paulo" \
+              --attempt-deadline=60s
+          fi
 
       - name: Set up Node for Firebase CLI
         uses: actions/setup-node@v4
@@ -174,6 +204,9 @@ jobs:
       ACTIVECAMPAIGN_RESET_LINK_FIELD_ID: ${{ vars.ACTIVECAMPAIGN_RESET_LINK_FIELD_ID }}
       PLUGGY_CLIENT_ID: ${{ vars.PLUGGY_CLIENT_ID }}
       PLUGGY_API_BASE_URL: ${{ vars.PLUGGY_API_BASE_URL }}
+      BIGQUERY_PROJECT_ID: ${{ vars.BIGQUERY_PROJECT_ID }}
+      BIGQUERY_DATASET: ${{ vars.BIGQUERY_DATASET }}
+      BIGQUERY_CANDLES_TABLE: ${{ vars.BIGQUERY_CANDLES_TABLE }}
     steps:
       - uses: actions/checkout@v4
 
@@ -228,13 +261,40 @@ jobs:
             --allow-unauthenticated
             --port=8080
             --service-account=${{ env.RUNTIME_SA }}
-            --set-env-vars=APP_ENV=production,FRONTEND_URL=${{ env.FRONTEND_URL }},FIREBASE_PROJECT_ID=${{ env.FIREBASE_PROJECT_ID }},FIREBASE_STORAGE_BUCKET=${{ env.FIREBASE_STORAGE_BUCKET }},PANDA_VIDEO_API_BASE_URL=${{ env.PANDA_VIDEO_API_BASE_URL }},ACTIVECAMPAIGN_API_URL=${{ env.ACTIVECAMPAIGN_API_URL }},ACTIVECAMPAIGN_WELCOME_TAG_ID=${{ env.ACTIVECAMPAIGN_WELCOME_TAG_ID }},ACTIVECAMPAIGN_TEMP_PASSWORD_FIELD_ID=${{ env.ACTIVECAMPAIGN_TEMP_PASSWORD_FIELD_ID }},ACTIVECAMPAIGN_RESET_TAG_ID=${{ env.ACTIVECAMPAIGN_RESET_TAG_ID }},ACTIVECAMPAIGN_RESET_LINK_FIELD_ID=${{ env.ACTIVECAMPAIGN_RESET_LINK_FIELD_ID }},PLUGGY_CLIENT_ID=${{ env.PLUGGY_CLIENT_ID }},PLUGGY_API_BASE_URL=${{ env.PLUGGY_API_BASE_URL }}
-            --set-secrets=FIREBASE_CREDENTIALS_JSON=firebase-service-account:latest,HOTMART_WEBHOOK_SECRET=hotmart-webhook-secret:latest,HOTMART_HOTTOK_SECRET=hotmart-webhook-secret:latest,HOTMART_DATA_ENCRYPTION_KEY=hotmart-aes-key:latest,PANDA_VIDEO_API_KEY=panda-video-api-key:latest,ACTIVECAMPAIGN_API_KEY=activecampaign-api-key:latest,PLUGGY_CLIENT_SECRET=pluggy-client-secret:latest
+            --set-env-vars=APP_ENV=production,FRONTEND_URL=${{ env.FRONTEND_URL }},FIREBASE_PROJECT_ID=${{ env.FIREBASE_PROJECT_ID }},FIREBASE_STORAGE_BUCKET=${{ env.FIREBASE_STORAGE_BUCKET }},PANDA_VIDEO_API_BASE_URL=${{ env.PANDA_VIDEO_API_BASE_URL }},ACTIVECAMPAIGN_API_URL=${{ env.ACTIVECAMPAIGN_API_URL }},ACTIVECAMPAIGN_WELCOME_TAG_ID=${{ env.ACTIVECAMPAIGN_WELCOME_TAG_ID }},ACTIVECAMPAIGN_TEMP_PASSWORD_FIELD_ID=${{ env.ACTIVECAMPAIGN_TEMP_PASSWORD_FIELD_ID }},ACTIVECAMPAIGN_RESET_TAG_ID=${{ env.ACTIVECAMPAIGN_RESET_TAG_ID }},ACTIVECAMPAIGN_RESET_LINK_FIELD_ID=${{ env.ACTIVECAMPAIGN_RESET_LINK_FIELD_ID }},PLUGGY_CLIENT_ID=${{ env.PLUGGY_CLIENT_ID }},PLUGGY_API_BASE_URL=${{ env.PLUGGY_API_BASE_URL }},BIGQUERY_PROJECT_ID=${{ env.BIGQUERY_PROJECT_ID }},BIGQUERY_DATASET=${{ env.BIGQUERY_DATASET }},BIGQUERY_CANDLES_TABLE=${{ env.BIGQUERY_CANDLES_TABLE }}
+            --set-secrets=FIREBASE_CREDENTIALS_JSON=firebase-service-account:latest,HOTMART_WEBHOOK_SECRET=hotmart-webhook-secret:latest,HOTMART_HOTTOK_SECRET=hotmart-webhook-secret:latest,HOTMART_DATA_ENCRYPTION_KEY=hotmart-aes-key:latest,PANDA_VIDEO_API_KEY=panda-video-api-key:latest,ACTIVECAMPAIGN_API_KEY=activecampaign-api-key:latest,PLUGGY_CLIENT_SECRET=pluggy-client-secret:latest,SIGNALS_SYNC_SECRET=signals-sync-secret:latest
 
       - name: Health check backend
         run: |
           test -n "${{ steps.deploy.outputs.url }}"
           curl -fsSL "${{ steps.deploy.outputs.url }}/api/v1/health" >/dev/null
+
+      - name: Setup Cloud Scheduler for signal refresh (PRD)
+        run: |
+          BACKEND_URL="${{ steps.deploy.outputs.url }}"
+          SYNC_SECRET=$(gcloud secrets versions access latest --secret=signals-sync-secret --project="${PROJECT_ID}" 2>/dev/null || echo "")
+          JOB_NAME="signal-refresh-prd"
+          if gcloud scheduler jobs describe "${JOB_NAME}" --location="${REGION}" --project="${PROJECT_ID}" >/dev/null 2>&1; then
+            gcloud scheduler jobs update http "${JOB_NAME}" \
+              --location="${REGION}" \
+              --project="${PROJECT_ID}" \
+              --schedule="* * * * *" \
+              --uri="${BACKEND_URL}/api/v1/signals/refresh" \
+              --http-method=POST \
+              --headers="X-Sync-Secret=${SYNC_SECRET}" \
+              --time-zone="America/Sao_Paulo" \
+              --attempt-deadline=60s
+          else
+            gcloud scheduler jobs create http "${JOB_NAME}" \
+              --location="${REGION}" \
+              --project="${PROJECT_ID}" \
+              --schedule="* * * * *" \
+              --uri="${BACKEND_URL}/api/v1/signals/refresh" \
+              --http-method=POST \
+              --headers="X-Sync-Secret=${SYNC_SECRET}" \
+              --time-zone="America/Sao_Paulo" \
+              --attempt-deadline=60s
+          fi
 
       - name: Set up Node for Firebase CLI
         uses: actions/setup-node@v4

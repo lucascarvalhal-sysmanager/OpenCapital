@@ -15,6 +15,7 @@ from app.api.v1.agent_runtime_router import router as agent_runtime_router
 from app.api.v1.agents_router import router as agents_router
 from app.api.v1.agents_ws_router import router as agents_ws_router
 from app.api.v1.auth_router import router as auth_router
+from app.api.v1.checkout_router import router as checkout_router
 from app.api.v1.dashboard_router import router as dashboard_router
 from app.api.v1.education_router import router as education_router
 from app.api.v1.flow_results_router import router as flow_results_router
@@ -22,6 +23,7 @@ from app.api.v1.gamification_router import router as gamification_router
 from app.api.v1.health_router import router as health_router
 from app.api.v1.news_router import router as news_router
 from app.api.v1.pluggy_router import router as pluggy_router
+from app.api.v1.signals_router import router as signals_router
 from app.api.v1.users_router import router as users_router
 from app.api.v1.webhooks_router import router as webhooks_router
 from app.core.config import get_settings
@@ -54,7 +56,7 @@ app.add_middleware(RateLimitMiddleware, settings=settings)
 @app.middleware("http")
 async def security_headers_middleware(request: Request, call_next):
     if request.method in {"POST", "PUT", "PATCH", "DELETE"} and request.url.path.startswith("/api/v1"):
-        if not request.url.path.startswith("/api/v1/webhooks"):
+        if not (request.url.path.startswith("/api/v1/webhooks") or request.url.path.startswith("/api/v1/checkout") or request.url.path.startswith("/api/v1/signals")):
             origin = request.headers.get("Origin")
             if origin != settings.frontend_url:
                 request_id = getattr(request.state, "request_id", None)
@@ -151,4 +153,6 @@ app.include_router(admin_alerts_router)
 app.include_router(admin_users_router)
 app.include_router(news_router)
 app.include_router(pluggy_router)
+app.include_router(signals_router)
+app.include_router(checkout_router)
 app.include_router(webhooks_router)

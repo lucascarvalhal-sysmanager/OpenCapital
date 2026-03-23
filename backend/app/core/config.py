@@ -12,8 +12,9 @@ class Settings(BaseSettings):
     firebase_project_id: str | None = None
     firebase_storage_bucket: str | None = None
     firebase_credentials_json: str | None = None
-    hotmart_webhook_secret: str | None = None
-    hotmart_hottok_secret: str | None = None
+    stripe_secret_key: str | None = None
+    stripe_publishable_key: str | None = None
+    stripe_webhook_secret: str | None = None
     panda_video_api_base_url: str | None = None
     panda_video_api_key: str | None = None
     initial_credentials_email_provider: str = "stub"
@@ -37,6 +38,10 @@ class Settings(BaseSettings):
     pluggy_client_secret: str | None = None
     pluggy_api_base_url: str = "https://api.pluggy.ai"
     pluggy_sync_secret: str | None = None
+    bigquery_project_id: str | None = None
+    bigquery_dataset: str = "sbx"
+    bigquery_candles_table: str = "market_candles_1m"
+    signals_sync_secret: str | None = None
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
