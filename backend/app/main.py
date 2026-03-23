@@ -56,7 +56,8 @@ app.add_middleware(RateLimitMiddleware, settings=settings)
 @app.middleware("http")
 async def security_headers_middleware(request: Request, call_next):
     if request.method in {"POST", "PUT", "PATCH", "DELETE"} and request.url.path.startswith("/api/v1"):
-        if not (request.url.path.startswith("/api/v1/webhooks") or request.url.path.startswith("/api/v1/checkout") or request.url.path.startswith("/api/v1/signals")):
+        csrf_exempt = ("/api/v1/webhooks", "/api/v1/checkout", "/api/v1/signals")
+        if not any(request.url.path.startswith(p) for p in csrf_exempt):
             origin = request.headers.get("Origin")
             if origin != settings.frontend_url:
                 request_id = getattr(request.state, "request_id", None)

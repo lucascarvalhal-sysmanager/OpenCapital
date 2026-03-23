@@ -7,3 +7,6 @@ asyncio_mode = "strict"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
+
+[tool.ruff.lint.per-file-ignores]
+"app/services/signal_service.py" = ["E501"]
