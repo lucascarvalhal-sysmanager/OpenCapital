@@ -1,3 +1,8 @@
+"""
+Backfill V2 — Extrator histórico multi-servidor Cedro → BigQuery
+Suporta B3 (cd302/ports-socket) e Forex/Moedas (datafeed1/ports-socket02)
+Tabela destino: market_candles_1m_v2
+"""
 import socket
 import time
 from datetime import datetime, timedelta
@@ -8,53 +13,78 @@ import os
 load_dotenv()
 
 # ================= CONFIGURAÇÕES =================
-CEDRO_HOST = os.getenv("CEDRO_HOST")
-CEDRO_PORT = 81
-CEDRO_USER = os.getenv("CEDRO_USER")
-CEDRO_PASS = os.getenv("CEDRO_PASS")
-
-# # Lista de ativos Forex fornecida com sufixo .7 (Código de Mercado Forex na Cedro)
-# LISTA_ATIVOS = [
-#     "AUDCAD.7", "AUDCHF.7", "AUDJPY.7", "AUDNZD.7", "AUDUSD.7", "CADJPY.7", "CADUSD.7", 
-#     "CHFJPY.7", "CHFUSD.7", "EURAUD.7", "EURCAD.7", "EURCHF.7", "EURGBP.7", "EURJPY.7", 
-#     "EURNZD.7", "EURUSD.7", "GBPAUD.7", "GBPCAD.7", "GBPCHF.7", "GBPJPY.7", "GBPNZD.7", 
-#     "GBPUSD.7", "JPYUSD.7", "NZDJPY.7", "NZDUSD.7", "USDCAD.7", "USDCHF.7", "USDJPY.7"
-# ]
-LISTA_ATIVOS = [
-"EURUSD"
-]
-
 BQ_PROJECT_ID = os.getenv("GOOGLE_CLOUD_PROJECT")
 BQ_DATASET = os.getenv("CEDRO_DATASET")
 BQ_TABLE = os.getenv("CEDRO_TABLE")
 TABLE_ID = f"{BQ_PROJECT_ID}.{BQ_DATASET}.{BQ_TABLE}"
 
-# Configurações de chunking
-DIAS_POR_CHUNK = 5
-DIAS_TOTAIS = 365
+DIAS_POR_CHUNK = 1
+DIAS_TOTAIS = 1
+
+# ================= SERVIDORES E ATIVOS =================
+SERVIDORES = [
+    {
+        "nome": "B3 (Ações, Futuros, ETFs, Índices)",
+        "host": "cd302.cedrotech.com",
+        "port": 81,
+        "user": "ports-socket",
+        "pass": "Sckt@Mk01",
+        "ativos": [
+            # Ações BOV
+            "PETR4", "PETR3", "VALE3", "ITUB4", "BBDC4", "BBAS3", "ABEV3", "WEGE3",
+            "RENT3", "SUZB3", "GGBR4", "CSNA3", "CMIN3", "BPAC11", "B3SA3", "ITSA4",
+            "VIVT3", "LREN3", "HAPV3", "RDOR3", "PRIO3", "RADL3", "RAIL3", "TOTS3",
+            "SBSP3", "CPLE6", "CMIG4", "TAEE11", "UGPA3", "KLBN11", "SANB11", "FLRY3",
+            "MULT3", "MRFG3", "CYRE3", "MRVE3", "BEEF3", "AZUL4", "COGN3", "MGLU3",
+            "OIBR3", "IRBR3", "GOAU4", "USIM5", "GOLL4", "BRFS3", "YDUQ3", "HYPE3",
+            "DXCO3", "BBSE3", "VBBR3", "LWSA3", "SMTO3", "SLCE3", "BRAP4", "CPFE3",
+            "ALOS3", "CSAN3", "TIMS3", "PETZ3", "RECV3", "AURE3", "BRKM5", "MOVI3",
+            "ALPA4", "IGTI11", "RAIZ4", "ASAI3", "MBRF3",
+            # Futuros BM&F
+            "WINJ26", "WINM26", "DOLJ26", "DOLK26", "WDOJ26", "WDOK26", "WDOM26",
+            # Índices
+            "IBOV", "IFIX", "SMLL", "IDIV",
+            # ETFs
+            "BOVA11", "SMAL11", "IVVB11", "HASH11",
+        ]
+    },
+    {
+        "nome": "Forex e Moedas",
+        "host": "datafeed1.cedrotech.com",
+        "port": 81,
+        "user": "ports-socket02",
+        "pass": "Sckt@Mk02",
+        "ativos": [
+            # Forex (sem sufixo .7 — validado no datafeed1)
+            "AUDCAD", "AUDCHF", "AUDJPY", "AUDNZD", "AUDUSD", "CADJPY", "CADUSD",
+            "CHFJPY", "CHFUSD", "EURAUD", "EURCAD", "EURCHF", "EURGBP", "EURJPY",
+            "EURNZD", "EURUSD", "GBPAUD", "GBPCAD", "GBPCHF", "GBPJPY", "GBPNZD",
+            "GBPUSD", "JPYUSD", "NZDJPY", "NZDUSD", "USDCAD", "USDCHF", "USDJPY",
+            # Moedas
+            "DOLCM", "EURCM", "GBPCM", "USD", "GBP", "JPY", "CHF", "AUD", "CAD",
+            "NZD", "CNY", "MXN", "ARS", "ZAR",
+        ]
+    },
+]
 
 # ================= FUNÇÕES AUXILIARES =================
 def format_cedro_date(dt):
-    """Formata data para o padrão Cedro: YYYYMMDDHHMM"""
     return dt.strftime("%Y%m%d%H%M")
 
 def parse_cedro_to_bq_datetime(cedro_dt_str):
-    """Converte '202308011000' para '2023-08-01T10:00:00'"""
     try:
         dt = datetime.strptime(cedro_dt_str, "%Y%m%d%H%M")
         return dt.strftime("%Y-%m-%dT%H:%M:00")
     except:
         return None
 
-def connect_and_login():
-    """Cria o socket, conecta e faz a autenticação."""
-    print(f"\n[SISTEMA] Conectando em {CEDRO_HOST}:{CEDRO_PORT}...")
+def connect_and_login(host, port, user, passwd):
+    print(f"\n[SISTEMA] Conectando em {host}:{port}...")
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    sock.settimeout(30.0) # Timeout generoso para chunks longos
-    sock.connect((CEDRO_HOST, CEDRO_PORT))
-    
-    sock.sendall(b"\r\n") # Wake up
-    
+    sock.settimeout(30.0)
+    sock.connect((host, port))
+    sock.sendall(b"\r\n")
+
     def read_until(keyword):
         buffer = ""
         while keyword not in buffer:
@@ -65,21 +95,17 @@ def connect_and_login():
         return buffer
 
     read_until("Username:")
-    sock.sendall(f"{CEDRO_USER}\r\n".encode('utf-8'))
-    
+    sock.sendall(f"{user}\r\n".encode('utf-8'))
     read_until("Password:")
-    sock.sendall(f"{CEDRO_PASS}\r\n".encode('utf-8'))
-    
+    sock.sendall(f"{passwd}\r\n".encode('utf-8'))
     read_until("You are connected")
     print("[SISTEMA] Login realizado com sucesso!")
     return sock
 
 def insert_to_bq(bq_client, rows, table_id):
-    """Insere dados no BigQuery de forma loteada para evitar erro 413 Entity Too Large"""
     if not rows:
         return
-        
-    chunk_size = 5000 # Tamanho seguro para payload JSON no BQ
+    chunk_size = 5000
     for i in range(0, len(rows), chunk_size):
         lote = rows[i:i + chunk_size]
         print(f"[BQ] Enviando lote de {len(lote)} registros para o BQ...")
@@ -89,89 +115,80 @@ def insert_to_bq(bq_client, rows, table_id):
         else:
             print("[BQ] Lote inserido com sucesso!")
 
-# ================= SCRIPT PRINCIPAL =================
-def main():
-    print(f"Iniciando captura histórica de {DIAS_TOTAIS} dias para {len(LISTA_ATIVOS)} ativos...")
-    
-    agora = datetime.now()
-    data_final_geral = agora
-    data_inicial_geral = agora - timedelta(days=DIAS_TOTAIS)
-    
-    # Criar a lista de períodos (chunks de X dias)
-    periodos = []
-    data_atual = data_inicial_geral
-    while data_atual < data_final_geral:
-        prox_data = min(data_atual + timedelta(days=DIAS_POR_CHUNK), data_final_geral)
-        periodos.append((data_atual, prox_data))
-        data_atual = prox_data
-        
-    print(f"[SISTEMA] O período de 1 ano foi dividido em {len(periodos)} blocos de {DIAS_POR_CHUNK} dias.")
-    
-    bq_client = bigquery.Client()
+def extrair_ativos(servidor_config, periodos, bq_client):
+    """Extrai dados históricos de todos os ativos de um servidor."""
+    host = servidor_config["host"]
+    port = servidor_config["port"]
+    user = servidor_config["user"]
+    passwd = servidor_config["pass"]
+    ativos = servidor_config["ativos"]
+
+    print(f"\n{'='*60}")
+    print(f"SERVIDOR: {servidor_config['nome']}")
+    print(f"HOST: {host} | USER: {user}")
+    print(f"ATIVOS: {len(ativos)}")
+    print(f"{'='*60}")
+
     sock = None
-    
-    # Loop Externo: Por Ativo
-    for symbol in LISTA_ATIVOS:
+    ativos_ok = 0
+    ativos_erro = 0
+
+    for symbol in ativos:
         print(f"\n\n#######################################################")
-        print(f"🚀 INICIANDO ATIVO: {symbol}")
+        print(f"INICIANDO ATIVO: {symbol} ({ativos_ok + ativos_erro + 1}/{len(ativos)})")
         print(f"#######################################################")
-        
-        # Loop Interno: Por Bloco de Tempo
+
+        ativo_sucesso = True
+
         for indice, (inicio, fim) in enumerate(periodos):
             dt_inicio = format_cedro_date(inicio)
             dt_fim = format_cedro_date(fim)
-            # ID Único numérico para a requisição
             id_req = str(indice + 1)
-            
+
             print(f"\n--- {symbol} | Bloco {indice+1}/{len(periodos)} ({inicio.strftime('%Y-%m-%d')} a {fim.strftime('%Y-%m-%d')}) ---")
-            
+
             sucesso = False
             tentativas = 0
-            
+
             while not sucesso and tentativas < 3:
                 try:
-                    # Se não tem socket ativo, conecta
                     if sock is None:
-                        sock = connect_and_login()
-                        
+                        sock = connect_and_login(host, port, user, passwd)
+
                     cmd = f"GCH {symbol} H {id_req} 1 {dt_inicio} {dt_fim}\r\n"
                     print(f"[CEDRO] Solicitando {symbol}...")
                     sock.sendall(cmd.encode('utf-8'))
-                    
+
                     linhas_processadas = []
                     buffer = ""
                     finalizou = False
-                    
-                    # Leitura contínua dos dados
+
                     while not finalizou:
                         dados = sock.recv(16384).decode('utf-8', errors='ignore')
                         if not dados:
                             raise ConnectionError("O servidor encerrou a conexão no meio do recebimento.")
-                        
+
                         buffer += dados
-                        
+
                         while "\n" in buffer:
                             linha, buffer = buffer.split("\n", 1)
                             linha = linha.replace("!", "").strip()
-                            
-                            if not linha:
+
+                            if not linha or linha == "SYN":
                                 continue
-                            
-                            # Tratamento de mensagens de Erro da Cedro
+
                             if linha.startswith("E:"):
-                                print(f"[CEDRO REJEITOU] O servidor retornou um erro: {linha}")
+                                print(f"[CEDRO REJEITOU] {linha}")
                                 raise ValueError(f"Erro da API Cedro: {linha}")
-                            
+
                             if linha.startswith(f"H:{symbol}:{id_req}:"):
                                 partes = linha.split(":")
-                                
-                                # Verifica fim do fluxo do bloco (Mensagem com E no índice 3)
+
                                 if len(partes) > 3 and partes[3] == "E":
-                                    print(f"[CEDRO] Fim do bloco recebido. Total de candles extraídos: {len(linhas_processadas)}")
+                                    print(f"[CEDRO] Fim do bloco. Candles extraídos: {len(linhas_processadas)}")
                                     finalizou = True
                                     break
-                                
-                                # Faz o parse seguindo o novo DDL do BigQuery
+
                                 if len(partes) >= 12:
                                     try:
                                         registro = {
@@ -189,51 +206,84 @@ def main():
                                         }
                                         if registro["ts"]:
                                             linhas_processadas.append(registro)
-                                    except Exception as e:
-                                        pass # Ignora linhas mal formatadas
-                    
-                    # Se chegou aqui, finalizou o while de leitura sem exception!
+                                    except:
+                                        pass
+
                     insert_to_bq(bq_client, linhas_processadas, TABLE_ID)
                     sucesso = True
-                    
-                    # Respiro entre as requisições para não dar "Flood" no servidor da Cedro
-                    print("[SISTEMA] Pausa de 1 segundo antes do próximo bloco...")
                     time.sleep(1)
-                    
+
                 except Exception as e:
                     print(f"[ERRO] Falha durante a extração de {symbol}: {e}")
-                    
-                    # Se for um erro de "Objeto não encontrado" (E:2) ou Permissão (E:19), abortamos esse ativo na hora
-                    # A string exata recebida é "E:2:GCH:EURUSD:1"
+
                     if "E:2:" in str(e) or "E:19:" in str(e) or "E:2" in str(e):
-                        print(f"[CEDRO] Ativo {symbol} não existe ou não está liberado no seu usuário. Pulando...")
+                        print(f"[CEDRO] Ativo {symbol} não existe ou não está liberado. Pulando...")
                         sucesso = False
-                        break # Quebra o while de tentativas
-                        
+                        break
+
                     print(f"[SISTEMA] Tentando reconectar (Tentativa {tentativas + 1}/3)...")
-                    # Mata o socket quebrado
                     if sock:
                         try:
                             sock.close()
                         except:
                             pass
-                    sock = None # Força reconexão na próxima volta do loop
+                    sock = None
                     tentativas += 1
-                    time.sleep(5) # Aguarda antes de tentar novamente
-                    
-            # Fim do While de tentativas
+                    time.sleep(5)
+
             if not sucesso:
-                print(f"[ERRO FATAL] Falha definitiva no Bloco {indice+1} de {symbol}. Pulando para o próximo ativo.")
+                print(f"[ERRO FATAL] Falha definitiva no Bloco {indice+1} de {symbol}. Pulando ativo.")
+                ativo_sucesso = False
                 break
-        
-        # Opcional: fechar e abrir conexão a cada ativo para limpar o buffer do servidor
+
         if sock:
             sock.close()
             sock = None
-        print(f"\n✅ FINALIZADO ATIVO: {symbol}")
+
+        if ativo_sucesso:
+            ativos_ok += 1
+            print(f"\nFINALIZADO ATIVO: {symbol}")
+        else:
+            ativos_erro += 1
+            print(f"\nFALHA NO ATIVO: {symbol}")
+
         time.sleep(3)
 
-    print("\n[SISTEMA] Extração completa de todos os ativos finalizada.")
+    return ativos_ok, ativos_erro
+
+# ================= SCRIPT PRINCIPAL =================
+def main():
+    total_ativos = sum(len(s["ativos"]) for s in SERVIDORES)
+    print(f"Backfill V2 — {total_ativos} ativos | {DIAS_TOTAIS} dias | Tabela: {TABLE_ID}")
+
+    agora = datetime.now()
+    data_final_geral = agora
+    data_inicial_geral = agora - timedelta(days=DIAS_TOTAIS)
+
+    periodos = []
+    data_atual = data_inicial_geral
+    while data_atual < data_final_geral:
+        prox_data = min(data_atual + timedelta(days=DIAS_POR_CHUNK), data_final_geral)
+        periodos.append((data_atual, prox_data))
+        data_atual = prox_data
+
+    print(f"[SISTEMA] Período dividido em {len(periodos)} blocos de {DIAS_POR_CHUNK} dias.")
+
+    bq_client = bigquery.Client()
+
+    total_ok = 0
+    total_erro = 0
+
+    for servidor in SERVIDORES:
+        ok, erro = extrair_ativos(servidor, periodos, bq_client)
+        total_ok += ok
+        total_erro += erro
+
+    print(f"\n{'='*60}")
+    print(f"BACKFILL V2 FINALIZADO")
+    print(f"Sucesso: {total_ok} | Falha: {total_erro} | Total: {total_ok + total_erro}")
+    print(f"Tabela: {TABLE_ID}")
+    print(f"{'='*60}")
 
 if __name__ == "__main__":
     main()
