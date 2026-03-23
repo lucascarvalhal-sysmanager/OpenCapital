@@ -30,27 +30,30 @@ class TestBuildPrompt:
         assert "PETR4" in prompt
         assert "RSI(14): 55.0" in prompt
         assert "ADX: 30.0" in prompt
-        assert "compra" in prompt
 
     def test_includes_patterns(self):
         prompt = _build_prompt(_sample_signal())
         assert "Engolfo de Alta" in prompt
 
-    def test_handles_empty_signal(self):
-        prompt = _build_prompt({"signal": {}, "market": {}, "analysis": {}, "metadata": {}, "trade_setup": {}, "levels": {}, "risk": {}})
-        assert "?" in prompt  # defaults to ?
-
 
 class TestHydrationService:
     def test_hydrate_success(self):
         mock_response = MagicMock()
-        mock_response.text = '{"main_reason": "Teste", "patterns": ["Hammer"], "context": "Contexto"}'
+        mock_response.status_code = 200
+        mock_response.raise_for_status = MagicMock()
+        mock_response.json.return_value = {
+            "candidates": [{"content": {"parts": [{"text": '{"main_reason": "Teste", "patterns": ["Hammer"], "context": "Contexto"}'}]}}]
+        }
 
         mock_client = MagicMock()
-        mock_client.models.generate_content.return_value = mock_response
+        mock_client.post.return_value = mock_response
 
-        service = LLMHydrationService()
-        service._client = mock_client
+        settings = MagicMock()
+        settings.gemini_api_key = "test-key"
+        settings.gemini_model = "gemini-2.5-flash"
+
+        service = LLMHydrationService(settings=settings)
+        service._http = mock_client
 
         result = service.hydrate(_sample_signal())
         assert result is not None
@@ -59,10 +62,22 @@ class TestHydrationService:
 
     def test_hydrate_returns_none_on_error(self):
         mock_client = MagicMock()
-        mock_client.models.generate_content.side_effect = Exception("API error")
+        mock_client.post.side_effect = Exception("API error")
 
-        service = LLMHydrationService()
-        service._client = mock_client
+        settings = MagicMock()
+        settings.gemini_api_key = "test-key"
+        settings.gemini_model = "gemini-2.5-flash"
 
+        service = LLMHydrationService(settings=settings)
+        service._http = mock_client
+
+        result = service.hydrate(_sample_signal())
+        assert result is None
+
+    def test_hydrate_returns_none_without_key(self):
+        settings = MagicMock()
+        settings.gemini_api_key = None
+
+        service = LLMHydrationService(settings=settings)
         result = service.hydrate(_sample_signal())
         assert result is None

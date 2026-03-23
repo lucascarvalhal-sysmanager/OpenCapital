@@ -1,22 +1,22 @@
 """LLM hydration service for enriching trade signals with Gemini 2.5 Flash.
 
-Generates rich analysis text (main_reason, patterns, context) based on the
-structured signal data and technical indicators, following the OpenCapital
-Lâmina Técnica methodology (Dow, Elliott, Wyckoff, Fibonacci, Al Brooks,
-Oliver Velez, Larry Williams, John Bollinger).
+Uses direct HTTP calls to Gemini API (more reliable than SDK).
+Generates rich analysis text (main_reason, patterns, context) following
+the OpenCapital Lâmina Técnica methodology.
 """
 from __future__ import annotations
 
 import json
 from typing import Any
 
+import httpx
 import structlog
-from google import genai
-from google.genai import types
 
 from app.core.config import Settings, get_settings
 
 logger = structlog.get_logger("llm_hydration")
+
+_GEMINI_API_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 
 _SYSTEM_PROMPT = """\
 Você é um analista técnico profissional certificado (CNPI-T), especialista em Day Trade na B3.
@@ -84,7 +84,6 @@ Responda em JSON com exatamente esta estrutura:
 
 
 def _build_prompt(signal: dict[str, Any]) -> str:
-    """Build the user prompt from structured signal data."""
     s = signal.get("signal", {})
     m = signal.get("market", {})
     a = signal.get("analysis", {})
@@ -111,7 +110,7 @@ def _build_prompt(signal: dict[str, Any]) -> str:
         sma_50=meta.get("sma_50", "?"),
         sma_200=meta.get("sma_200", "?"),
         obv_trend=meta.get("obv_trend", "?"),
-        volume_status="acima da media" if signal.get("risk", {}).get("warnings") and "Volume abaixo da media" not in signal.get("risk", {}).get("warnings", []) else "abaixo da media",
+        volume_status="acima da media" if "Volume abaixo" not in str(signal.get("risk", {}).get("warnings", [])) else "abaixo da media",
         patterns=", ".join(a.get("patterns", [])) or "Nenhum no candle atual",
         bull_score=meta.get("bull_score", 0),
         bear_score=meta.get("bear_score", 0),
@@ -128,33 +127,40 @@ def _build_prompt(signal: dict[str, Any]) -> str:
 class LLMHydrationService:
     def __init__(self, settings: Settings | None = None) -> None:
         self._settings = settings or get_settings()
-        self._client: genai.Client | None = None
+        self._http: httpx.Client | None = None
 
     @property
-    def _genai(self) -> genai.Client:
-        if self._client is None:
-            self._client = genai.Client(
-                api_key=self._settings.gemini_api_key or None,
-            )
-        return self._client
+    def _client(self) -> httpx.Client:
+        if self._http is None:
+            self._http = httpx.Client(timeout=15.0)
+        return self._http
 
     def hydrate(self, signal: dict[str, Any]) -> dict[str, Any] | None:
-        """Generate rich analysis for a signal using Gemini 2.5 Flash."""
+        """Generate rich analysis for a signal using Gemini API."""
         symbol = signal.get("market", {}).get("symbol", "?")
+        api_key = self._settings.gemini_api_key
+        if not api_key:
+            logger.warning("llm_hydration_skip_no_key", symbol=symbol)
+            return None
+
         try:
             prompt = _build_prompt(signal)
-            response = self._genai.models.generate_content(
-                model=self._settings.gemini_model,
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    system_instruction=_SYSTEM_PROMPT,
-                    response_mime_type="application/json",
-                    temperature=0.3,
-                    max_output_tokens=500,
-                ),
-            )
+            url = _GEMINI_API_URL.format(model=self._settings.gemini_model)
+            payload = {
+                "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+                "systemInstruction": {"parts": [{"text": _SYSTEM_PROMPT}]},
+                "generationConfig": {
+                    "responseMimeType": "application/json",
+                    "temperature": 0.3,
+                    "maxOutputTokens": 500,
+                },
+            }
 
-            text = response.text.strip()
+            response = self._client.post(f"{url}?key={api_key}", json=payload)
+            response.raise_for_status()
+
+            data = response.json()
+            text = data["candidates"][0]["content"]["parts"][0]["text"].strip()
             parsed = json.loads(text)
 
             logger.info("llm_hydration_success", symbol=symbol)
@@ -164,8 +170,8 @@ class LLMHydrationService:
                 "context": parsed.get("context"),
             }
 
-        except Exception:
-            logger.warning("llm_hydration_error", symbol=symbol, exc_info=True)
+        except Exception as e:
+            logger.warning("llm_hydration_error", symbol=symbol, error=str(e))
             return None
 
 
