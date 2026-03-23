@@ -34,19 +34,23 @@ export default function SignalsFuturesPage() {
     }
   }, []);
 
-  const loadAll = useCallback(async () => {
+  const handleRefresh = async () => {
     setIsLoading(true);
     setError(null);
     await Promise.all([loadSignals(), loadValidation()]);
     setIsLoading(false);
-  }, [loadSignals, loadValidation]);
+  };
 
   useEffect(() => {
-    void loadAll();
-    // Auto-refresh every 60 seconds
+    let mounted = true;
+    async function init() {
+      await Promise.all([loadSignals(), loadValidation()]);
+      if (mounted) setIsLoading(false);
+    }
+    void init();
     const interval = setInterval(() => void loadSignals(), 60_000);
-    return () => clearInterval(interval);
-  }, [loadAll, loadSignals]);
+    return () => { mounted = false; clearInterval(interval); };
+  }, [loadSignals, loadValidation]);
 
   return (
     <AdminPageShell
@@ -83,7 +87,7 @@ export default function SignalsFuturesPage() {
         </div>
 
         <button
-          onClick={() => void loadAll()}
+          onClick={() => void handleRefresh()}
           disabled={isLoading}
           className="inline-flex items-center gap-1.5 rounded-lg border border-border/40 bg-card/60 px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50"
         >
