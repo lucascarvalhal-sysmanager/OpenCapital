@@ -25,10 +25,10 @@ DIAS_TOTAIS = 1
 SERVIDORES = [
     {
         "nome": "B3 (Ações, Futuros, ETFs, Índices)",
-        "host": "cd302.cedrotech.com",
+        "host": os.getenv("CEDRO_B3_HOST", "cd302.cedrotech.com"),
         "port": 81,
-        "user": "ports-socket",
-        "pass": "Sckt@Mk01",
+        "user": os.getenv("CEDRO_B3_USER"),
+        "pass": os.getenv("CEDRO_B3_PASS"),
         "ativos": [
             # Ações BOV
             "PETR4", "PETR3", "VALE3", "ITUB4", "BBDC4", "BBAS3", "ABEV3", "WEGE3",
@@ -50,10 +50,10 @@ SERVIDORES = [
     },
     {
         "nome": "Forex e Moedas",
-        "host": "datafeed1.cedrotech.com",
+        "host": os.getenv("CEDRO_FX_HOST", "datafeed1.cedrotech.com"),
         "port": 81,
-        "user": "ports-socket02",
-        "pass": "Sckt@Mk02",
+        "user": os.getenv("CEDRO_FX_USER"),
+        "pass": os.getenv("CEDRO_FX_PASS"),
         "ativos": [
             # Forex (sem sufixo .7 — validado no datafeed1)
             "AUDCAD", "AUDCHF", "AUDJPY", "AUDNZD", "AUDUSD", "CADJPY", "CADUSD",
