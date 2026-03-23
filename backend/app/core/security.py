@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime, timezone
 
 from firebase_admin import auth
 
@@ -16,6 +17,7 @@ class UserContext:
     email: str | None
     role: str
     subscription: str | None
+    subscription_expires_at: str | None
     must_change_password: bool
     claims: dict
 
@@ -51,11 +53,25 @@ def verify_access_token(token: str) -> UserContext:
     if subscription == "cancelled":
         raise AppException(code="FORBIDDEN", detail="Subscription is cancelled", status_code=403)
 
+    subscription_expires_at = claims.get("subscription_expires_at")
+    if subscription_expires_at and subscription == "active":
+        try:
+            expires = datetime.fromisoformat(subscription_expires_at)
+            if expires < datetime.now(timezone.utc):
+                try:
+                    auth.set_custom_user_claims(uid, {**claims, "subscription": "expired"})
+                except Exception:
+                    pass  # best-effort update
+                raise AppException(code="FORBIDDEN", detail="Subscription has expired", status_code=403)
+        except (ValueError, TypeError):
+            pass  # malformed date — allow access, don't block
+
     return UserContext(
         uid=uid,
         email=claims.get("email"),
         role=role,
         subscription=subscription,
+        subscription_expires_at=subscription_expires_at,
         must_change_password=bool(claims.get("must_change_password", False)),
         claims=claims,
     )
@@ -79,6 +95,7 @@ def verify_identity_token(token: str) -> UserContext:
         email=claims.get("email"),
         role=claims.get("role", "trader"),
         subscription=claims.get("subscription"),
+        subscription_expires_at=claims.get("subscription_expires_at"),
         must_change_password=bool(claims.get("must_change_password", False)),
         claims=claims,
     )
