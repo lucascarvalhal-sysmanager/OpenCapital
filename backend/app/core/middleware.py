@@ -8,7 +8,7 @@ from starlette.requests import Request
 
 def setup_logging(level: str = "INFO") -> None:
     processors = [
-        structlog.processors.TimeStamper(fmt="iso"),
+        structlog.processors.TimeStamper(fmt="iso", utc=False),
         structlog.processors.add_log_level,
         structlog.processors.JSONRenderer(),
     ]
