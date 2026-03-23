@@ -1,4 +1,5 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
+from unittest.mock import patch
 
 import pytest
 from fastapi.testclient import TestClient
@@ -28,7 +29,7 @@ def _mock_verify_id_token(claims: dict):
 def test_verify_access_token_rejects_expired_subscription(monkeypatch: pytest.MonkeyPatch) -> None:
     from firebase_admin import auth
 
-    past = (datetime.now(timezone.utc) - timedelta(days=30)).isoformat()
+    past = (datetime.now(UTC) - timedelta(days=30)).isoformat()
     claims = {
         "uid": "uid-expired",
         "email": "expired@test.com",
@@ -39,8 +40,9 @@ def test_verify_access_token_rejects_expired_subscription(monkeypatch: pytest.Mo
     monkeypatch.setattr(auth, "verify_id_token", _mock_verify_id_token(claims))
     monkeypatch.setattr(auth, "set_custom_user_claims", lambda *a, **kw: None)
 
-    with pytest.raises(AppException) as exc_info:
-        verify_access_token("fake-token")
+    with patch("app.core.security.get_firebase_app"):
+        with pytest.raises(AppException) as exc_info:
+            verify_access_token("fake-token")
     assert exc_info.value.status_code == 403
     assert "expired" in exc_info.value.detail.lower()
 
@@ -48,7 +50,7 @@ def test_verify_access_token_rejects_expired_subscription(monkeypatch: pytest.Mo
 def test_verify_access_token_allows_active_subscription(monkeypatch: pytest.MonkeyPatch) -> None:
     from firebase_admin import auth
 
-    future = (datetime.now(timezone.utc) + timedelta(days=365)).isoformat()
+    future = (datetime.now(UTC) + timedelta(days=365)).isoformat()
     claims = {
         "uid": "uid-active",
         "email": "active@test.com",
@@ -58,7 +60,8 @@ def test_verify_access_token_allows_active_subscription(monkeypatch: pytest.Monk
     }
     monkeypatch.setattr(auth, "verify_id_token", _mock_verify_id_token(claims))
 
-    user_ctx = verify_access_token("fake-token")
+    with patch("app.core.security.get_firebase_app"):
+        user_ctx = verify_access_token("fake-token")
     assert user_ctx.uid == "uid-active"
     assert user_ctx.subscription == "active"
     assert user_ctx.subscription_expires_at == future
@@ -75,6 +78,7 @@ def test_verify_access_token_allows_missing_expiration(monkeypatch: pytest.Monke
     }
     monkeypatch.setattr(auth, "verify_id_token", _mock_verify_id_token(claims))
 
-    user_ctx = verify_access_token("fake-token")
+    with patch("app.core.security.get_firebase_app"):
+        user_ctx = verify_access_token("fake-token")
     assert user_ctx.uid == "uid-legacy"
     assert user_ctx.subscription_expires_at is None
