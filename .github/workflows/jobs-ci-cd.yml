@@ -24,18 +24,13 @@ jobs:
       - name: "Lint and Test validation"
         run: echo "No tests or global requirements defined for jobs directory yet. Bypassing."
 
-  deploy:
-    runs-on: ubuntu-latest
+  configure:
     needs: lint-and-test
     if: github.event_name == 'push'
-    environment: ${{ github.ref == 'refs/heads/main' && 'prd' || 'dev' }}
-    permissions:
-      contents: read
-      id-token: write
-    env:
-      PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
-      REGION: ${{ vars.GCP_REGION }}
-      RUNTIME_SA: ${{ vars.GCP_CLOUD_RUN_JOBS_RUNTIME_SA }}
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.set-matrix.outputs.matrix }}
+      has_changes: ${{ steps.set-matrix.outputs.has_changes }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -47,8 +42,64 @@ jobs:
         with:
           files: jobs/**
 
+      - name: Generate Deployment Matrix
+        id: set-matrix
+        run: |
+          # Mapa de Jobs ("Registry" YAML Nativo)
+          REGISTRY='[
+            {
+              "folder": "assets_extractor",
+              "job_name": "assets-extractor",
+              "env_vars": "GOOGLE_CLOUD_PROJECT=${{ vars.GCP_PROJECT_ID }}"
+            },
+            {
+              "folder": "assets_extractor_backfill",
+              "job_name": "assets-extractor-backfill",
+              "env_vars": "GOOGLE_CLOUD_PROJECT=${{ vars.GCP_PROJECT_ID }}"
+            },
+            {
+              "folder": "financial_news_extractor",
+              "job_name": "financial-news-extractor",
+              "env_vars": "GOOGLE_CLOUD_PROJECT=${{ vars.GCP_PROJECT_ID }}"
+            }
+          ]'
+
+          CHANGED_FILES="${{ steps.changed-files.outputs.all_changed_files }}"
+          echo "Arquivos alterados: $CHANGED_FILES"
+
+          if echo "$CHANGED_FILES" | grep -qE '^jobs/(shared/)'; then
+            echo "Arquivos globais alterados. Realizando deploy de todos os jobs."
+            FILTERED_JSON=$REGISTRY
+          else
+            echo "Verificando pastas específicas..."
+            FILTERED_JSON=$(echo "$REGISTRY" | jq -c "[.[] | select(.folder as \$f | \"$CHANGED_FILES\" | contains(\"jobs/\" + \$f))]")
+          fi
+
+          if [ "$FILTERED_JSON" == "[]" ] || [ -z "$FILTERED_JSON" ]; then
+            echo "Nenhum job sofreu modificações."
+            echo "has_changes=false" >> $GITHUB_OUTPUT
+          else
+            echo "Deploying: $FILTERED_JSON"
+            echo "matrix=$FILTERED_JSON" >> $GITHUB_OUTPUT
+            echo "has_changes=true" >> $GITHUB_OUTPUT
+          fi
+
+  deploy:
+    needs: configure
+    if: needs.configure.outputs.has_changes == 'true'
+    runs-on: ubuntu-latest
+    environment: ${{ github.ref == 'refs/heads/main' && 'prd' || 'dev' }}
+    permissions:
+      contents: read
+      id-token: write
+    strategy:
+      fail-fast: false
+      matrix:
+        job: ${{ fromJSON(needs.configure.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+
       - id: auth
-        name: Authenticate to Google Cloud
         uses: google-github-actions/auth@v3
         with:
           workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
@@ -56,61 +107,36 @@ jobs:
 
       - name: Set up gcloud
         uses: google-github-actions/setup-gcloud@v3
-        with:
-          project_id: ${{ env.PROJECT_ID }}
 
-      - name: Deploy Changed Jobs
+      - name: Configure Docker auth
+        run: gcloud auth configure-docker "${{ vars.GCP_REGION }}-docker.pkg.dev" --quiet
+
+      - name: Build and Push Image
         run: |
-          cd jobs
+          IMAGE_URI="${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/agents/${{ matrix.job.job_name }}:${{ github.sha }}"
           
-          CHANGED_FILES="${{ steps.changed-files.outputs.all_changed_files }}"
-          echo "Arquivos alterados: $CHANGED_FILES"
+          echo "=> Building from jobs/${{ matrix.job.folder }}/Dockerfile"
+          docker build -f jobs/${{ matrix.job.folder }}/Dockerfile -t "$IMAGE_URI" jobs/
           
-          JOBS_TO_DEPLOY=""
+          echo "=> Pushing to Artifact Registry"
+          docker push "$IMAGE_URI"
           
-          # Se arquivos globais ou scripts de deploy foram alterados, deploy de todos os jobs
-          if echo "$CHANGED_FILES" | grep -qE '^jobs/(shared/|deploy_cloud_run_job\.sh)'; then
-            echo "Scripts compartilhados ou scripts de deploy alterados. Todos os jobs serão verificados."
-            for d in */; do
-              if [ -f "${d}Dockerfile" ]; then
-                job_name="${d%/}"
-                JOBS_TO_DEPLOY="$JOBS_TO_DEPLOY $job_name"
-              fi
-            done
+          echo "IMAGE_URI=$IMAGE_URI" >> $GITHUB_ENV
+
+      - name: Deploy to Cloud Run Job
+        run: |
+          if gcloud run jobs describe ${{ matrix.job.job_name }} --region ${{ vars.GCP_REGION }} >/dev/null 2>&1; then
+            echo "Updating existing Job: ${{ matrix.job.job_name }}"
+            gcloud run jobs update ${{ matrix.job.job_name }} \
+              --image ${{ env.IMAGE_URI }} \
+              --region ${{ vars.GCP_REGION }} \
+              --service-account ${{ vars.GCP_CLOUD_RUN_JOBS_RUNTIME_SA }} \
+              --set-env-vars "${{ matrix.job.env_vars }}"
           else
-            echo "Verificando jobs específicos alterados..."
-            for file in $CHANGED_FILES; do
-              # Extrai o nome do job (pasta logo após "jobs/")
-              job_name=$(echo "$file" | awk -F/ '{print $2}')
-              
-              if [ -n "$job_name" ] && [ -d "$job_name" ] && [ -f "$job_name/Dockerfile" ]; then
-                # Evita duplicatas na lista
-                if [[ ! " $JOBS_TO_DEPLOY " =~ " $job_name " ]]; then
-                  JOBS_TO_DEPLOY="$JOBS_TO_DEPLOY $job_name"
-                fi
-              fi
-            done
+            echo "Creating new Job: ${{ matrix.job.job_name }}"
+            gcloud run jobs create ${{ matrix.job.job_name }} \
+              --image ${{ env.IMAGE_URI }} \
+              --region ${{ vars.GCP_REGION }} \
+              --service-account ${{ vars.GCP_CLOUD_RUN_JOBS_RUNTIME_SA }} \
+              --set-env-vars "${{ matrix.job.env_vars }}"
           fi
-          
-          # Normaliza os espaços na string
-          JOBS_TO_DEPLOY=$(echo "$JOBS_TO_DEPLOY" | xargs)
-          
-          if [ -z "$JOBS_TO_DEPLOY" ]; then
-            echo "Nenhum job com Dockerfile foi alterado. Pulando deploy."
-            exit 0
-          fi
-          
-          echo "Jobs selecionados para deploy: $JOBS_TO_DEPLOY"
-          
-          for job in $JOBS_TO_DEPLOY; do
-            echo "------------------------------------------------------"
-            echo "🚀 Iniciando deploy do job: $job"
-            echo "------------------------------------------------------"
-            
-            chmod +x ./deploy_cloud_run_job.sh
-            ./deploy_cloud_run_job.sh "$job"
-            
-            echo "✅ Deploy do job $job finalizado."
-          done
-        env:
-          RUNTIME_SA: ${{ env.RUNTIME_SA }}
