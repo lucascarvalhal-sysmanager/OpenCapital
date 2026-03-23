@@ -10,9 +10,11 @@ from datetime import UTC, datetime
 from typing import Any
 
 import structlog
+from firebase_admin import firestore
 from google.cloud import bigquery
 
 from app.core.config import Settings, get_settings
+from app.core.firebase import get_firebase_app
 
 logger = structlog.get_logger("signal_service")
 
@@ -297,9 +299,10 @@ def _row_to_signal(row: bigquery.Row) -> dict[str, Any]:
 
 
 class SignalService:
-    def __init__(self, settings: Settings | None = None) -> None:
+    def __init__(self, settings: Settings | None = None, db_client=None) -> None:
         self._settings = settings or get_settings()
         self._client: bigquery.Client | None = None
+        self._db = db_client
         self._cache: dict[str, dict[str, Any]] = {}
         self._last_refresh: datetime | None = None
 
@@ -309,6 +312,12 @@ class SignalService:
             project = self._settings.bigquery_project_id
             self._client = bigquery.Client(project=project)
         return self._client
+
+    @property
+    def _firestore(self):
+        if self._db is None:
+            self._db = firestore.client(app=get_firebase_app())
+        return self._db
 
     def _query_text(self) -> str:
         return _SIGNAL_QUERY.format(
@@ -330,6 +339,10 @@ class SignalService:
 
         self._cache = signals
         self._last_refresh = datetime.now(UTC)
+
+        # Persist latest snapshot to Firestore
+        self._persist_signals(signals)
+
         logger.info("signal_refresh_completed", symbols=list(signals.keys()), count=len(signals))
         return {
             "refreshed_at": self._last_refresh.isoformat(),
@@ -337,15 +350,51 @@ class SignalService:
             "count": len(signals),
         }
 
+    def _persist_signals(self, signals: dict[str, dict[str, Any]]) -> None:
+        """Write latest signal per symbol to Firestore (signals_live/{symbol})."""
+        batch = self._firestore.batch()
+        collection = self._firestore.collection("signals_live")
+        refreshed_at = self._last_refresh.isoformat() if self._last_refresh else None
+
+        for symbol, signal in signals.items():
+            doc_ref = collection.document(symbol)
+            batch.set(doc_ref, {
+                **signal,
+                "refreshed_at": refreshed_at,
+            })
+
+        batch.commit()
+        logger.info("signals_persisted_to_firestore", count=len(signals))
+
     def get_signal(self, symbol: str) -> dict[str, Any] | None:
-        """Get the cached signal for a symbol."""
-        return self._cache.get(symbol.upper())
+        """Get the cached signal for a symbol. Falls back to Firestore."""
+        signal = self._cache.get(symbol.upper())
+        if signal is not None:
+            return signal
+
+        # Fallback: read from Firestore (e.g. after Cloud Run cold start)
+        doc = self._firestore.collection("signals_live").document(symbol.upper()).get()
+        if doc.exists:
+            signal = doc.to_dict()
+            self._cache[symbol.upper()] = signal
+            return signal
+
+        return None
 
     def get_all_signals(self) -> dict[str, Any]:
-        """Get all cached signals."""
+        """Get all cached signals. Falls back to Firestore."""
+        if not self._cache:
+            docs = self._firestore.collection("signals_live").stream()
+            for doc in docs:
+                self._cache[doc.id] = doc.to_dict()
+            if self._cache:
+                self._last_refresh = self._cache.get(
+                    next(iter(self._cache)), {}
+                ).get("refreshed_at")
+
         return {
             "signals": self._cache,
-            "last_refresh": self._last_refresh.isoformat() if self._last_refresh else None,
+            "last_refresh": self._last_refresh.isoformat() if isinstance(self._last_refresh, datetime) else self._last_refresh,
             "count": len(self._cache),
         }
 
