@@ -42,6 +42,9 @@ class Settings(BaseSettings):
     bigquery_dataset: str = "sbx"
     bigquery_candles_table: str = "market_candles_1m"
     signals_sync_secret: str | None = None
+    gemini_api_key: str | None = None
+    gemini_model: str = "gemini-2.5-flash"
+    llm_hydration_enabled: bool = False
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
