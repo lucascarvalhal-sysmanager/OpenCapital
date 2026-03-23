@@ -16,7 +16,7 @@ CEDRO_PASS = os.getenv("CEDRO_PASS")
 
 # Lista de ativos para monitorar em TEMPO REAL
 LISTA_ATIVOS = [
-    "PRIO3", "BBAS3", "BBDC4", "OIBR3"
+    "EURUSD.7", "GBPUSD.7", "USDJPY.7"
 ]
 
 BQ_PROJECT_ID = os.getenv("GOOGLE_CLOUD_PROJECT")
