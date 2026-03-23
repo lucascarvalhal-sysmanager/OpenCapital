@@ -173,7 +173,7 @@ jobs:
             gcloud scheduler jobs update http "${JOB_NAME}" \
               --location="${REGION}" \
               --project="${PROJECT_ID}" \
-              --schedule="0 6 * * 1-5" \
+              --schedule="0 * * * *" \
               --uri="${BACKEND_URL}/api/v1/signals/validate" \
               --http-method=POST \
               --headers="X-Sync-Secret=${SYNC_SECRET}" \
@@ -183,7 +183,7 @@ jobs:
             gcloud scheduler jobs create http "${JOB_NAME}" \
               --location="${REGION}" \
               --project="${PROJECT_ID}" \
-              --schedule="0 6 * * 1-5" \
+              --schedule="0 * * * *" \
               --uri="${BACKEND_URL}/api/v1/signals/validate" \
               --http-method=POST \
               --headers="X-Sync-Secret=${SYNC_SECRET}" \
@@ -332,7 +332,7 @@ jobs:
             gcloud scheduler jobs update http "${JOB_NAME}" \
               --location="${REGION}" \
               --project="${PROJECT_ID}" \
-              --schedule="0 6 * * 1-5" \
+              --schedule="0 * * * *" \
               --uri="${BACKEND_URL}/api/v1/signals/validate" \
               --http-method=POST \
               --headers="X-Sync-Secret=${SYNC_SECRET}" \
@@ -342,7 +342,7 @@ jobs:
             gcloud scheduler jobs create http "${JOB_NAME}" \
               --location="${REGION}" \
               --project="${PROJECT_ID}" \
-              --schedule="0 6 * * 1-5" \
+              --schedule="0 * * * *" \
               --uri="${BACKEND_URL}/api/v1/signals/validate" \
               --http-method=POST \
               --headers="X-Sync-Secret=${SYNC_SECRET}" \
