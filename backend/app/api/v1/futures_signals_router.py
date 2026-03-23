@@ -42,6 +42,7 @@ def get_futures_signal(symbol: str, request: Request) -> dict:
 @router.post("/refresh")
 def refresh_futures_signals(
     request: Request,
+    force: bool = Query(False, description="Force LLM hydration for all symbols"),
     x_sync_secret: str | None = Header(None, alias="X-Sync-Secret"),
 ) -> dict:
     """Refresh futures signals from BigQuery. Called by Cloud Scheduler every minute."""
@@ -49,7 +50,7 @@ def refresh_futures_signals(
     if settings.signals_sync_secret and x_sync_secret != settings.signals_sync_secret:
         raise AppException(code="UNAUTHORIZED", detail="Invalid or missing X-Sync-Secret", status_code=401)
     service = get_futures_signal_service()
-    result = service.refresh()
+    result = service.refresh(force_hydration=force)
     request_id = getattr(request.state, "request_id", None)
     return success_response(result, request_id=request_id)
 

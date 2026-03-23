@@ -285,9 +285,9 @@ class FuturesSignalService:
             table=self._settings.bigquery_candles_table,
         )
 
-    def refresh(self) -> dict[str, Any]:
+    def refresh(self, force_hydration: bool = False) -> dict[str, Any]:
         """Run futures signal engine and update cache + Firestore."""
-        logger.info("futures_refresh_started")
+        logger.info("futures_refresh_started", force_hydration=force_hydration)
         query = self._query_text()
         result = self._bq.query(query).result()
 
@@ -299,7 +299,7 @@ class FuturesSignalService:
             signals[symbol] = signal
 
             new_key = f"{signal['signal']['decision']}:{signal['analysis']['cenario']}"
-            if self._prev_decisions.get(symbol) != new_key:
+            if force_hydration or self._prev_decisions.get(symbol) != new_key:
                 changed_symbols.append(symbol)
                 self._prev_decisions[symbol] = new_key
 
@@ -332,8 +332,9 @@ class FuturesSignalService:
                             signals[symbol]["analysis"]["patterns"] = analysis["patterns"]
                         if analysis.get("context"):
                             signals[symbol]["analysis"]["context"] = analysis["context"]
-                except Exception:
-                    logger.warning("futures_llm_hydration_failed", symbol=symbol, exc_info=True)
+                        logger.info("futures_llm_hydration_ok", symbol=symbol)
+                except Exception as e:
+                    logger.warning("futures_llm_hydration_failed", symbol=symbol, error=str(e))
         except ImportError:
             logger.warning("llm_hydration_service_not_available")
 
