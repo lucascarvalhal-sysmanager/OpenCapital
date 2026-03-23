@@ -5,8 +5,8 @@ from dotenv import load_dotenv
 from pydantic import BaseModel
 from typing import List, Optional
 
-from agents.klarifeed_curator.prompts import classifier_prompts, redator_prompts, editor_in_chief_prompts
-from agents.klarifeed_curator.callbacks import save_markdown_callback, CLASSIFIER_FILE
+from prompts import classifier_prompts, redator_prompts, editor_in_chief_prompts
+from callbacks import save_markdown_callback, CLASSIFIER_FILE
 
 load_dotenv()
 
@@ -86,10 +86,9 @@ editor_agent = Agent(
     model="gemini-2.5-flash",
     description=editor_in_chief_prompts.description,
     instruction=editor_in_chief_prompts.instruction,
+    output_schema=EditorInChiefOutput,
     generate_content_config=types.GenerateContentConfig(
         temperature=0.1,
-        response_mime_type="application/json",
-        response_schema=EditorInChiefOutput,
         http_options=types.HttpOptions(
             retry_options=types.HttpRetryOptions(
                 initial_delay=20,
