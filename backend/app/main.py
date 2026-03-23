@@ -19,11 +19,11 @@ from app.api.v1.checkout_router import router as checkout_router
 from app.api.v1.dashboard_router import router as dashboard_router
 from app.api.v1.education_router import router as education_router
 from app.api.v1.flow_results_router import router as flow_results_router
+from app.api.v1.futures_signals_router import router as futures_signals_router
 from app.api.v1.gamification_router import router as gamification_router
 from app.api.v1.health_router import router as health_router
 from app.api.v1.news_router import router as news_router
 from app.api.v1.pluggy_router import router as pluggy_router
-from app.api.v1.futures_signals_router import router as futures_signals_router
 from app.api.v1.signals_router import router as signals_router
 from app.api.v1.users_router import router as users_router
 from app.api.v1.webhooks_router import router as webhooks_router

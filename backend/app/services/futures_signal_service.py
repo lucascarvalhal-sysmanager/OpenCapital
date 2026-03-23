@@ -18,13 +18,7 @@ from google.cloud import bigquery
 
 from app.core.config import Settings, get_settings
 from app.core.firebase import get_firebase_app
-from app.services.signal_service import (
-    _build_warnings,
-    _compute_confidence,
-    _extract_patterns,
-    _row_to_signal,
-    _VALIDATION_QUERY,
-)
+from app.services.signal_service import _row_to_signal
 
 logger = structlog.get_logger("futures_signal_service")
 

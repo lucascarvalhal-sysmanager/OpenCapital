@@ -10,3 +10,5 @@ select = ["E", "F", "I", "UP", "B"]
 
 [tool.ruff.lint.per-file-ignores]
 "app/services/signal_service.py" = ["E501"]
+"app/services/futures_signal_service.py" = ["E501"]
+"app/services/llm_hydration_service.py" = ["E501"]
