@@ -11,7 +11,7 @@ from dotenv import load_dotenv
 from google.adk.runners import InMemoryRunner
 from google.genai import types
 
-from agents.klarifeed_curator.agent import classifier_agent, redator_agent
+from agents.klarifeed_curator.agent import classifier_agent, redator_agent, editor_agent
 from agents.klarifeed_curator.callbacks import CLASSIFIER_FILE
 
 logging.basicConfig(level=logging.INFO)
@@ -440,12 +440,70 @@ async def run_workflow():
         if article:
             article["macrotheme"] = macrotheme
             article["thumbnail"] = thumbnail
+            article["slug"] = re.sub(r'[^a-z0-9]+', '-', article["title"].lower()).strip('-')
             articles.append(article)
 
     if not articles:
         logger.warning("No valid articles parsed from files.")
         cleanup_article_files([fp for fp, _, _, _ in article_files])
         return
+
+    if articles:
+        logger.info(f"Chamando Editor Chefe para ranquear {len(articles)} artigos.")
+        
+        news_items_payload = [
+            {"slug": a["slug"], "title": a["title"], "theme": a["theme"], "macrotheme": a["macrotheme"]}
+            for a in articles
+        ]
+        
+        editor_runner = InMemoryRunner(agent=editor_agent, app_name="klarifeed_editor")
+        session = await editor_runner.session_service.create_session(
+            app_name=editor_runner.app_name, user_id="system"
+        )
+        
+        editor_t0 = time.monotonic()
+        response_text = None
+        all_editor_events = []
+        
+        try:
+            async for event in editor_runner.run_async(
+                user_id="system",
+                session_id=session.id,
+                state_delta={
+                    "news_count": len(articles), 
+                    "news_items": json.dumps(news_items_payload, ensure_ascii=False)
+                },
+                new_message=types.Content(role="user", parts=[types.Part.from_text(text="Defina a prioridade de todas as notícias analisadas no State.")])
+            ):
+                all_editor_events.append(event)
+                if event.is_final_response() and event.content and event.content.parts:
+                    response_text = event.content.parts[0].text
+                    
+            editor_duration = int((time.monotonic() - editor_t0) * 1000)
+            editor_usage = _aggregate_usage_from_events(all_editor_events)
+            
+            if response_text:
+                editor_result = json.loads(response_text)
+                priorities_map = {item["slug"]: item["priority"] for item in editor_result.get("priorities", [])}
+                
+                for article in articles:
+                    article["priority"] = priorities_map.get(article["slug"], 999)
+                    
+            logger.info("Prioridades atribuídas com sucesso pelo Editor Chefe.")
+            
+            _write_audit_log(
+                db,
+                agent_slug="klarifeed-editor",
+                input_summary=f"Rankeando {len(articles)} artigos",
+                output_summary=response_text or "",
+                status="success",
+                duration_ms=editor_duration,
+                usage=editor_usage,
+            )
+        except Exception as e:
+            logger.error(f"Erro no Editor Chefe: {e}")
+            for i, article in enumerate(articles):
+                article["priority"] = i + 1
 
     # 6. Persistência atômica: salva artigos curados e marca notícias brutas como processadas
     now = datetime.now(timezone.utc)
@@ -461,7 +519,6 @@ async def run_workflow():
         article["year"] = now.year
         article["month"] = now.month
         article["day"] = now.day
-        article["slug"] = re.sub(r'[^a-z0-9]+', '-', article["title"].lower()).strip('-')
 
         doc_id = f"curadoria_{now.strftime('%Y%m%d_%H%M%S')}_{i}"
         new_doc_ref = db.collection("news").document(doc_id)

@@ -5,19 +5,15 @@ from dotenv import load_dotenv
 from pydantic import BaseModel
 from typing import List, Optional
 
-from agents.klarifeed_curator.prompts import classifier_prompts, redator_prompts
+from agents.klarifeed_curator.prompts import classifier_prompts, redator_prompts, editor_in_chief_prompts
 from agents.klarifeed_curator.callbacks import save_markdown_callback, CLASSIFIER_FILE
 
 load_dotenv()
-
-# --- Schemas ---
-# Usado pelo workflow para montar o payload do Firestore após leitura do arquivo .md.
 
 class Thumbnail(BaseModel):
     url: str
     source_name: str
     source_news_url: str
-
 
 class SourceReference(BaseModel):
     source_name: str
@@ -25,11 +21,9 @@ class SourceReference(BaseModel):
     source_news_title: str
     source_news_url: str
 
-
 class Paragraph(BaseModel):
     text: str
     references: List[SourceReference]
-
 
 class CuratedNewsSchema(BaseModel):
     title: str
@@ -44,8 +38,12 @@ class CuratedNewsSchema(BaseModel):
     slug: str
     thumbnail: Optional[Thumbnail]
 
-# --- Classifier Agent ---
-# Recebe todas as notícias brutas, agrupa por assunto e salva news_classifier.md via callback.
+class ArticlePriority(BaseModel):
+    slug: str
+    priority: int
+
+class EditorInChiefOutput(BaseModel):
+    priorities: List[ArticlePriority]
 
 classifier_agent = Agent(
     name="classifier_agent",
@@ -65,9 +63,6 @@ classifier_agent = Agent(
     after_model_callback=save_markdown_callback
 )
 
-# --- Redator Agent ---
-# Recebe UMA seção (um tópico) do news_classifier.md e retorna UM artigo curado.
-
 redator_agent = Agent(
     name="redator_agent",
     model="gemini-2.5-pro",
@@ -86,3 +81,21 @@ redator_agent = Agent(
     ),
 )
 
+editor_agent = Agent(
+    name="editor_agent",
+    model="gemini-2.5-flash",
+    description=editor_in_chief_prompts.description,
+    instruction=editor_in_chief_prompts.instruction,
+    generate_content_config=types.GenerateContentConfig(
+        temperature=0.1,
+        response_mime_type="application/json",
+        response_schema=EditorInChiefOutput,
+        http_options=types.HttpOptions(
+            retry_options=types.HttpRetryOptions(
+                initial_delay=20,
+                attempts=5,
+                max_delay=60
+            )
+        )
+    )
+)

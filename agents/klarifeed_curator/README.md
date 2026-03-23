@@ -15,6 +15,10 @@ Este componente é o **cérebro intelectual** do pipeline de curadoria de notíc
                             (split por ## )               │
                                     └──────────┬──────────┘
                                                ▼
+                                        [editor_agent]
+                                      (gemini-2.5-flash)
+                                               │
+                                               ▼
                                        batch.commit()
                                        cleanup news_*.md
 ```
@@ -30,6 +34,7 @@ Este componente é o **cérebro intelectual** do pipeline de curadoria de notíc
 - Parsear o arquivo por seções `##` e chamar o `redator_agent` **uma vez por tópico**.
 - Cada artigo gerado é salvo em `news_{n}.md` antes de ser persistido.
 - Parsear o Markdown gerado em estrutura de **parágrafos com referências inline** por artigo.
+- Definir a prioridade de exibição de cada artigo via `editor_agent`.
 - Persistir atomicamente os artigos em `news` e marcar as notícias originais como processadas.
 - Deletar todos os `news_*.md` após o commit.
 
@@ -59,11 +64,15 @@ Este componente é o **cérebro intelectual** do pipeline de curadoria de notíc
    - paragraphs  ← blocos separados por linha em branco, com referências inline resolvidas
    - title_references ← união deduplicada de todas as referências do artigo
    - theme / macrotheme / thumbnail ← da seção do classifier
-6. db.batch() — transação atômica:
-   - Salva cada artigo em news (status=published)
+6. Editor Agent (gemini-2.5-flash):
+   - Recebe a contagem de notícias (news_count) e a lista de metadados (news_items) via ADK State.
+   - Define prioridade determinística (1 a N) baseada em relevância para o investidor.
+   - Retorna JSON estruturado via response_schema do Pydantic.
+7. db.batch() — transação atômica:
+   - Salva cada artigo em news (status=published, priority=int)
    - Marca cada notícia raw como processed=True
-7. batch.commit() — persiste tudo ou nada
-8. Deleta todos os news_{n}.md gerados
+8. batch.commit() — persiste tudo ou nada
+9. Deleta todos os news_{n}.md gerados
 ```
 
 ### Parse de Parágrafos com Referências
@@ -88,10 +97,11 @@ O `classifier_agent` produz um Markdown estruturado e um `after_model_callback` 
 |---|---|---|
 | `classifier_agent` | `gemini-2.5-flash` | Tarefa analítica/categórica. Rápido e econômico. |
 | `redator_agent` | `gemini-2.5-pro` | Tarefa criativa com impacto de mercado. Requer raciocínio de alta qualidade. |
+| `editor_agent` | `gemini-2.5-flash` | Ordenação lógica e determinística. Rápido e focado em schema. |
 
 ### Resiliência — Retentativas Nativas
 
-Ambos os agentes têm `HttpRetryOptions` no `GenerateContentConfig`:
+Os agentes têm `HttpRetryOptions` no `GenerateContentConfig`:
 
 ```python
 retry_options=types.HttpRetryOptions(
@@ -125,6 +135,7 @@ retry_options=types.HttpRetryOptions(
 {
   "type": "curated_article",
   "status": "published",
+  "priority": "number (1 a N)",
   "title": "string — extraído do primeiro # do Markdown",
   "slug": "string — título em lowercase separado por hífens",
   "theme": "string — header ## da seção do classifier",
@@ -271,6 +282,12 @@ PYTHONPATH=$(pwd) agents/.venv/bin/pytest agents/financial_news_curator/tests/ -
 ---
 
 ## Troubleshooting
+
+**`priority` sempre crescente (1, 2, 3...)**
+- Indica falha no `editor_agent`, ativando o fallback determinístico por índice. Verifique os `audit_logs`.
+
+**Erro de schema no Editor**
+- O `editor_agent` usa `response_schema` do Pydantic, o que minimiza alucinações de formato. Se ocorrer, verifique a cota da API.
 
 **"No new raw news to process."**
 - Normal se o `financial_news_extractor` ainda não rodou ou não encontrou notícias hoje.
