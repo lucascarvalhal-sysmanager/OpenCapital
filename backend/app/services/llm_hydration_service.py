@@ -74,11 +74,11 @@ Analise os dados abaixo e gere a análise técnica:
 - Entrada: {entry} | Stop: {stop} | TP1: {tp1} | TP2: {tp2}
 - Suporte: {support} | Resistência: {resistance}
 
-Responda em JSON com exatamente esta estrutura:
+Responda em JSON CONCISO (maximo 300 caracteres por campo):
 {{
-  "main_reason": "1-2 frases com a tese principal do trade, citando os indicadores e padrões mais relevantes",
-  "patterns": ["lista", "de", "padrões", "identificados"],
-  "context": "2-3 frases de contexto de mercado aplicando as metodologias relevantes (Dow, Wyckoff, etc)"
+  "main_reason": "1 frase curta com a tese principal",
+  "patterns": ["max 3 padroes"],
+  "context": "1-2 frases de contexto"
 }}
 """
 
@@ -152,7 +152,7 @@ class LLMHydrationService:
                 "generationConfig": {
                     "responseMimeType": "application/json",
                     "temperature": 0.3,
-                    "maxOutputTokens": 500,
+                    "maxOutputTokens": 1024,
                 },
             }
 
