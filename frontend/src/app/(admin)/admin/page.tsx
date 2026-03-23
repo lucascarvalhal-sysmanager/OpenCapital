@@ -157,6 +157,15 @@ const MODULES = [
     iconBg: "bg-red-500/10 text-red-400",
     tag: "Alertas",
   },
+  {
+    href: "/admin/signals-futures",
+    label: "Sinais Futuros",
+    description: "Sinais day trade em tempo real para WIN e WDO com validacao de performance",
+    icon: Target,
+    accent: "from-orange-500/20 to-orange-600/5",
+    iconBg: "bg-orange-500/10 text-orange-400",
+    tag: "Day Trade",
+  },
 ] as const;
 
 const METRIC_CARDS = [
