@@ -23,6 +23,7 @@ from app.api.v1.gamification_router import router as gamification_router
 from app.api.v1.health_router import router as health_router
 from app.api.v1.news_router import router as news_router
 from app.api.v1.pluggy_router import router as pluggy_router
+from app.api.v1.futures_signals_router import router as futures_signals_router
 from app.api.v1.signals_router import router as signals_router
 from app.api.v1.users_router import router as users_router
 from app.api.v1.webhooks_router import router as webhooks_router
@@ -154,6 +155,7 @@ app.include_router(admin_alerts_router)
 app.include_router(admin_users_router)
 app.include_router(news_router)
 app.include_router(pluggy_router)
+app.include_router(futures_signals_router)
 app.include_router(signals_router)
 app.include_router(checkout_router)
 app.include_router(webhooks_router)
