@@ -141,7 +141,13 @@ class AdminProductsService:
         if not normalized:
             raise AppException(code="PRODUCT_NOT_FOUND", detail="Produto nao encontrado", status_code=404)
 
-        query = self.db.collection(COLLECTION).where("slug", "==", normalized).where("status", "==", "active").limit(1).get()
+        query = (
+            self.db.collection(COLLECTION)
+            .where("slug", "==", normalized)
+            .where("status", "==", "active")
+            .limit(1)
+            .get()
+        )
         results = list(query)
         if not results:
             raise AppException(code="PRODUCT_NOT_FOUND", detail="Produto nao encontrado", status_code=404)
@@ -153,7 +159,9 @@ class AdminProductsService:
     def create_product(self, payload: dict[str, Any], user_uid: str) -> dict[str, Any]:
         name = self._require_non_empty(payload.get("name"), field="name", message="Nome e obrigatorio")
         slug = self._require_non_empty(payload.get("slug"), field="slug", message="Slug e obrigatorio")
-        description = self._require_non_empty(payload.get("description"), field="description", message="Descricao e obrigatoria")
+        description = self._require_non_empty(
+            payload.get("description"), field="description", message="Descricao e obrigatoria"
+        )
         image_url = self._normalize_text(payload.get("image_url"))
         price_cash_cents = payload.get("price_cash_cents", 0)
         price_installment_total_cents = payload.get("price_installment_total_cents", 0)
@@ -194,7 +202,9 @@ class AdminProductsService:
             payload.get("slug", current.get("slug")), field="slug", message="Slug e obrigatorio"
         )
         description = self._require_non_empty(
-            payload.get("description", current.get("description")), field="description", message="Descricao e obrigatoria"
+            payload.get("description", current.get("description")),
+            field="description",
+            message="Descricao e obrigatoria",
         )
         image_url = self._normalize_text(payload.get("image_url", current.get("image_url")))
         price_cash_cents = payload.get("price_cash_cents", current.get("price_cash_cents", 0))

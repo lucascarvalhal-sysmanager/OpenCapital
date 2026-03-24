@@ -2,10 +2,13 @@ from __future__ import annotations
 
 import base64
 import binascii
+from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Query, Request, Response
 
 from app.api.deps import require_role
+from app.core.exceptions import AppException
+from app.core.firebase import get_storage_bucket
 from app.core.response import success_response
 from app.core.security import UserContext
 from app.schemas.admin_products import ProductPayload
@@ -38,16 +41,16 @@ def _process_image_upload(payload: ProductPayload) -> str | None:
         return None
 
     if len(file_bytes) > MAX_IMAGE_SIZE:
-        from app.core.exceptions import AppException
-        raise AppException(code="FILE_TOO_LARGE", detail="Imagem excede limite de 5MB", status_code=422)
+        raise AppException(
+            code="FILE_TOO_LARGE",
+            detail="Imagem excede limite de 5MB",
+            status_code=422,
+        )
 
-    # Detect extension from filename
-    ext = payload.image_file_name.rsplit(".", 1)[-1].strip().lower() if "." in payload.image_file_name else "png"
+    name = payload.image_file_name or "image.png"
+    ext = name.rsplit(".", 1)[-1].strip().lower() if "." in name else "png"
     if ext not in {"png", "jpg", "jpeg", "webp", "gif"}:
         ext = "png"
-
-    from uuid import uuid4
-    from app.core.firebase import get_storage_bucket
 
     object_name = f"products/{uuid4().hex}.{ext}"
     bucket = get_storage_bucket()

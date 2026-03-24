@@ -4,12 +4,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from starlette.responses import JSONResponse
 
 from app.api.v1.admin_agents_router import router as admin_agents_router
-from app.api.v1.admin_products_router import router as admin_products_router
 from app.api.v1.admin_alerts_router import router as admin_alerts_router
 from app.api.v1.admin_audit_logs_router import router as admin_audit_logs_router
 from app.api.v1.admin_education_router import router as admin_education_router
 from app.api.v1.admin_gamification_router import router as admin_gamification_router
 from app.api.v1.admin_metrics_router import router as admin_metrics_router
+from app.api.v1.admin_products_router import router as admin_products_router
 from app.api.v1.admin_users_router import router as admin_users_router
 from app.api.v1.agent_flow_router import router as agent_flow_router
 from app.api.v1.agent_runtime_router import router as agent_runtime_router

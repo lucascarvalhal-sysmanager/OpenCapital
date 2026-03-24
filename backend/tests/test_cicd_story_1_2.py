@@ -13,7 +13,8 @@ def test_backend_workflow_uses_current_gcp_actions_and_no_legacy_cloudsql_secret
     assert "google-github-actions/setup-gcloud@v3" in content
     assert "google-github-actions/deploy-cloudrun@v3" in content
     assert "DATABASE_URL" not in content
-    assert "SECRET_KEY" not in content
+    # STRIPE_SECRET_KEY is legitimate (via Secret Manager), but bare SECRET_KEY= is not
+    assert "SECRET_KEY=" not in content.replace("STRIPE_SECRET_KEY", "").replace("WEBHOOK_SECRET", "")
 
 
 def test_backend_workflow_deploys_firebase_rules_only_on_push() -> None:
