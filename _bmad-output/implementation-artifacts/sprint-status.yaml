@@ -162,7 +162,7 @@ development_status:
   epic-14: in-progress
   14-1-setup-do-modulo-checkout-frontend: review
   14-2-pagina-de-cadastro-do-checkout: review
-  14-3-pagina-de-pagamento-stripe: backlog
+  14-3-pagina-de-pagamento-stripe: review
   14-4-pagina-de-confirmacao: backlog
   14-5-webhooks-stripe-e-provisionamento: backlog
   14-6-integracao-checkout-com-catalogo-de-produtos: backlog

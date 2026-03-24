@@ -2,7 +2,7 @@
 
 import { FormEvent, useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, Loader2, UserPlus } from "lucide-react";
+import { AlertCircle, ArrowRight, Loader2, UserPlus } from "lucide-react";
 
 import { ApiError, apiPost } from "@/lib/api-client";
 import { useViaCep } from "@/hooks/use-viacep";
@@ -15,10 +15,10 @@ type RegistrationFormProps = {
 type FormData = {
   name: string;
   email: string;
+  phone: string;
   password: string;
   birth_date: string;
   cpf: string;
-  phone: string;
   cep: string;
   street: string;
   number: string;
@@ -33,10 +33,10 @@ type FormData = {
 const INITIAL_FORM: FormData = {
   name: "",
   email: "",
+  phone: "",
   password: "",
   birth_date: "",
   cpf: "",
-  phone: "",
   cep: "",
   street: "",
   number: "",
@@ -96,11 +96,18 @@ export function RegistrationForm({ productSlug }: RegistrationFormProps) {
   const router = useRouter();
   const { loading: cepLoading, error: cepError, fetchAddress } = useViaCep();
   const [form, setForm] = useState<FormData>(INITIAL_FORM);
+  const [step, setStep] = useState<"lead" | "full">("lead");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   function updateField<K extends keyof FormData>(key: K, value: FormData[K]) {
     setForm((prev) => ({ ...prev, [key]: value }));
+  }
+
+  function handleLeadContinue(e: FormEvent) {
+    e.preventDefault();
+    if (!form.name.trim() || !form.email.trim() || !form.phone.trim()) return;
+    setStep("full");
   }
 
   const handleCepChange = useCallback(
@@ -149,8 +156,8 @@ export function RegistrationForm({ productSlug }: RegistrationFormProps) {
         accepts_notifications: form.accepts_notifications,
       };
 
-      await apiPost("/api/v1/checkout/register", payload);
-      router.push(`/${productSlug}/pagamento`);
+      const result = await apiPost<{ uid: string }>("/api/v1/checkout/register", payload);
+      router.push(`/${productSlug}/pagamento?uid=${result.uid}`);
     } catch (err) {
       if (err instanceof ApiError && err.code === "CONFLICT") {
         setError("Este email ja esta cadastrado. Tente fazer login ou use outro email.");
@@ -167,9 +174,76 @@ export function RegistrationForm({ productSlug }: RegistrationFormProps) {
   const strengthColors = ["", "bg-error", "bg-[#F59E0B]", "bg-primary"];
   const strengthLabels = ["", "Fraca", "Media", "Forte"];
 
+  /* ─── Sub-etapa 1a: Lead capture (nome, email, telefone) ─── */
+  if (step === "lead") {
+    return (
+      <form onSubmit={handleLeadContinue} className="space-y-6">
+        <div>
+          <h3 className="text-xl font-bold text-foreground">Informe seus dados</h3>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Preencha para continuar com a compra.
+          </p>
+        </div>
+
+        <div className="space-y-4">
+          <InputField label="Nome completo" required>
+            <input
+              type="text"
+              value={form.name}
+              onChange={(e) => updateField("name", e.target.value)}
+              className={inputClass}
+              placeholder="Seu nome completo"
+              required
+              autoFocus
+            />
+          </InputField>
+
+          <InputField label="E-mail" required>
+            <input
+              type="email"
+              value={form.email}
+              onChange={(e) => updateField("email", e.target.value)}
+              className={inputClass}
+              placeholder="seu@email.com"
+              required
+            />
+          </InputField>
+
+          <InputField label="Celular" required>
+            <input
+              type="text"
+              value={form.phone}
+              onChange={(e) => updateField("phone", maskPhone(e.target.value))}
+              className={inputClass}
+              placeholder="(00) 0 0000-0000"
+              required
+              inputMode="numeric"
+            />
+          </InputField>
+        </div>
+
+        <Button
+          type="submit"
+          size="lg"
+          disabled={!form.name.trim() || !form.email.trim() || !form.phone.trim()}
+          className="w-full gap-2"
+        >
+          Continuar
+          <ArrowRight className="size-5" />
+        </Button>
+      </form>
+    );
+  }
+
+  /* ─── Sub-etapa 1b: Formulario completo ─── */
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
-      <h3 className="text-xl font-bold text-foreground">Crie sua conta</h3>
+      <div>
+        <h3 className="text-xl font-bold text-foreground">Crie sua conta</h3>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Complete seus dados para finalizar o cadastro.
+        </p>
+      </div>
 
       {error && (
         <div className="flex items-start gap-2 rounded-lg border border-error/20 bg-error/5 px-4 py-3 text-sm text-error">
@@ -178,7 +252,7 @@ export function RegistrationForm({ productSlug }: RegistrationFormProps) {
         </div>
       )}
 
-      {/* Dados pessoais */}
+      {/* Dados pessoais — nome, email, telefone ja preenchidos */}
       <div className="space-y-4">
         <p className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
           Dados pessoais
@@ -207,6 +281,20 @@ export function RegistrationForm({ productSlug }: RegistrationFormProps) {
             />
           </InputField>
 
+          <InputField label="Celular" required>
+            <input
+              type="text"
+              value={form.phone}
+              onChange={(e) => updateField("phone", maskPhone(e.target.value))}
+              className={inputClass}
+              placeholder="(00) 0 0000-0000"
+              required
+              inputMode="numeric"
+            />
+          </InputField>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2">
           <InputField label="Senha" required>
             <input
               type="password"
@@ -231,32 +319,6 @@ export function RegistrationForm({ productSlug }: RegistrationFormProps) {
               </div>
             )}
           </InputField>
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-3">
-          <InputField label="CPF" required>
-            <input
-              type="text"
-              value={form.cpf}
-              onChange={(e) => updateField("cpf", maskCpf(e.target.value))}
-              className={inputClass}
-              placeholder="000.000.000-00"
-              required
-              inputMode="numeric"
-            />
-          </InputField>
-
-          <InputField label="Celular" required>
-            <input
-              type="text"
-              value={form.phone}
-              onChange={(e) => updateField("phone", maskPhone(e.target.value))}
-              className={inputClass}
-              placeholder="(00) 0 0000-0000"
-              required
-              inputMode="numeric"
-            />
-          </InputField>
 
           <InputField label="Data de nascimento" required>
             <input
@@ -268,6 +330,18 @@ export function RegistrationForm({ productSlug }: RegistrationFormProps) {
             />
           </InputField>
         </div>
+
+        <InputField label="CPF" required>
+          <input
+            type="text"
+            value={form.cpf}
+            onChange={(e) => updateField("cpf", maskCpf(e.target.value))}
+            className={inputClass}
+            placeholder="000.000.000-00"
+            required
+            inputMode="numeric"
+          />
+        </InputField>
       </div>
 
       {/* Endereco */}
@@ -415,6 +489,15 @@ export function RegistrationForm({ productSlug }: RegistrationFormProps) {
         )}
         Criar minha conta e continuar
       </Button>
+
+      {/* Back to lead step */}
+      <button
+        type="button"
+        onClick={() => setStep("lead")}
+        className="w-full text-center text-sm text-muted-foreground transition-colors hover:text-foreground"
+      >
+        Voltar
+      </button>
     </form>
   );
 }

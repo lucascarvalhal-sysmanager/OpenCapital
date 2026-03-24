@@ -1,17 +1,38 @@
-import Link from "next/link";
-import { ArrowLeft, CreditCard } from "lucide-react";
+import { redirect } from "next/navigation";
 
+import { apiRequest } from "@/lib/api-client";
 import { CheckoutHeader } from "@/components/CheckoutHeader";
 import { CheckoutStepper } from "@/components/CheckoutStepper";
+import { ProductSidebar } from "@/components/ProductSidebar";
+import { PaymentForm } from "@/components/PaymentForm";
+import { SecurityBadges } from "@/components/SecurityBadges";
 import { CheckoutFooter } from "@/components/CheckoutFooter";
 import { WhatsAppFAB } from "@/components/WhatsAppFAB";
+import type { Product } from "@/types/product";
 
 type PageProps = {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ uid?: string }>;
 };
 
-export default async function PagamentoPage({ params }: PageProps) {
+export default async function PagamentoPage({ params, searchParams }: PageProps) {
   const { slug } = await params;
+  const { uid } = await searchParams;
+
+  if (!uid) {
+    redirect(`/${slug}`);
+  }
+
+  let product: Product | null = null;
+  try {
+    product = await apiRequest<Product>(`/api/v1/checkout/products/${slug}`);
+  } catch {
+    redirect("/");
+  }
+
+  if (!product) {
+    redirect("/");
+  }
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -19,19 +40,17 @@ export default async function PagamentoPage({ params }: PageProps) {
       <CheckoutStepper currentStep={2} />
 
       <main className="flex-1">
-        <div className="mx-auto flex max-w-5xl flex-col items-center justify-center px-6 py-20 text-center">
-          <CreditCard className="mb-4 size-12 text-muted-foreground/30" />
-          <h2 className="text-2xl font-bold text-foreground">Pagamento em breve</h2>
-          <p className="mt-2 max-w-md text-sm text-muted-foreground">
-            A etapa de pagamento estara disponivel em breve. Voce podera pagar via Pix ou cartao de credito.
-          </p>
-          <Link
-            href={`/${slug}`}
-            className="mt-6 inline-flex items-center gap-1.5 text-sm font-medium text-primary transition-colors hover:text-primary-hover"
-          >
-            <ArrowLeft className="size-4" />
-            Voltar para cadastro
-          </Link>
+        <div className="mx-auto max-w-5xl px-6 py-8">
+          <div className="grid gap-8 lg:grid-cols-[380px_1fr]">
+            <div className="order-first">
+              <ProductSidebar product={product} />
+            </div>
+
+            <div className="space-y-6">
+              <PaymentForm product={product} userUid={uid} />
+              <SecurityBadges />
+            </div>
+          </div>
         </div>
       </main>
 
