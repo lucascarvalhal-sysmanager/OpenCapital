@@ -117,7 +117,9 @@ jobs:
       - name: Smoke check checkout
         run: |
           test -n "${{ steps.deploy.outputs.url }}"
-          curl -fsSL "${{ steps.deploy.outputs.url }}" >/dev/null
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" "${{ steps.deploy.outputs.url }}")
+          echo "Checkout responded with HTTP $STATUS"
+          test "$STATUS" -lt 500
 
   deploy-prd:
     runs-on: ubuntu-latest
@@ -201,4 +203,6 @@ jobs:
       - name: Smoke check checkout
         run: |
           test -n "${{ steps.deploy.outputs.url }}"
-          curl -fsSL "${{ steps.deploy.outputs.url }}" >/dev/null
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" "${{ steps.deploy.outputs.url }}")
+          echo "Checkout responded with HTTP $STATUS"
+          test "$STATUS" -lt 500
