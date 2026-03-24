@@ -11,6 +11,7 @@ const dmSans = DM_Sans({
 export const metadata: Metadata = {
   title: "TheOpenCapital — Checkout",
   description: "Adquira seu acesso a plataforma TheOpenCapital. Planos com Pix e cartao de credito.",
+  icons: { icon: "data:," },
   openGraph: {
     title: "TheOpenCapital — Checkout",
     description: "Adquira seu acesso a plataforma TheOpenCapital.",
