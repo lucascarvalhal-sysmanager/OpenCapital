@@ -97,7 +97,7 @@ jobs:
             },
             {
               "folder": "print_and_trade",
-              "service_name": "print-and-trade",
+              "service_name": "agent-print-and-trade",
               "type": "service",
               "service_account": "${{ vars.PRINT_AND_TRADE_SA }}",
               "env_vars": "GOOGLE_GENAI_USE_VERTEXAI=True|GOOGLE_CLOUD_LOCATION=us-central1",
