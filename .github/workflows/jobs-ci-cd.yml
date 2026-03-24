@@ -60,7 +60,7 @@ jobs:
             {
               "folder": "financial_news_extractor",
               "job_name": "financial-news-extractor",
-              "env_vars": ""
+              "env_vars": "RSS_FEEDS=${{ vars.RSS_FEEDS }}"
             }
           ]'
 
