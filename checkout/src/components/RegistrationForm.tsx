@@ -162,29 +162,52 @@ export function RegistrationForm({ productSlug }: RegistrationFormProps) {
   const strengthColors = ["", "bg-error", "bg-[#F59E0B]", "bg-primary"];
   const strengthLabels = ["", "Fraca", "Media", "Forte"];
 
-  /* ─── Sub-etapa 1a: Lead capture ─── */
+  /* ─── Sub-etapa 1a: Lead capture (nome, email, telefone) ─── */
   if (step === "lead") {
     return (
       <div className="animate-fade-up space-y-8">
         <form onSubmit={handleLeadContinue} className="space-y-5">
-          <h3 className="text-lg font-bold text-foreground">Informe seu e-mail ou CPF</h3>
+          <h3 className="text-lg font-bold text-foreground">Informe seus dados</h3>
 
-          <Field label="E-mail ou CPF">
+          <Field label="Nome completo">
             <input
               type="text"
+              value={form.name}
+              onChange={(e) => updateField("name", e.target.value)}
+              className={inputClass}
+              placeholder="Seu nome completo"
+              required
+              autoFocus
+            />
+          </Field>
+
+          <Field label="E-mail">
+            <input
+              type="email"
               value={form.email}
               onChange={(e) => updateField("email", e.target.value)}
               className={inputClass}
-              placeholder=""
+              placeholder="seu@email.com"
               required
-              autoFocus
+            />
+          </Field>
+
+          <Field label="Celular">
+            <input
+              type="text"
+              value={form.phone}
+              onChange={(e) => updateField("phone", maskPhone(e.target.value))}
+              className={inputClass}
+              placeholder="(00) 0 0000-0000"
+              required
+              inputMode="numeric"
             />
           </Field>
 
           <Button
             type="submit"
             size="lg"
-            disabled={!form.email.trim()}
+            disabled={!form.name.trim() || !form.email.trim() || !form.phone.trim()}
             className="w-full"
           >
             Continuar
