@@ -50,17 +50,17 @@ jobs:
             {
               "folder": "assets_extractor",
               "job_name": "assets-extractor",
-              "env_vars": "GOOGLE_CLOUD_PROJECT=${{ vars.GCP_PROJECT_ID }}"
+              "env_vars": ""
             },
             {
               "folder": "assets_extractor_backfill",
               "job_name": "assets-extractor-backfill",
-              "env_vars": "GOOGLE_CLOUD_PROJECT=${{ vars.GCP_PROJECT_ID }}"
+              "env_vars": ""
             },
             {
               "folder": "financial_news_extractor",
               "job_name": "financial-news-extractor",
-              "env_vars": "GOOGLE_CLOUD_PROJECT=${{ vars.GCP_PROJECT_ID }}"
+              "env_vars": ""
             }
           ]'
 
@@ -115,8 +115,13 @@ jobs:
         run: |
           IMAGE_URI="${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/agents/${{ matrix.job.job_name }}:${{ github.sha }}"
           
-          echo "=> Building from jobs/${{ matrix.job.folder }}/Dockerfile"
-          docker build -f jobs/${{ matrix.job.folder }}/Dockerfile -t "$IMAGE_URI" jobs/
+          if [ -f "jobs/${{ matrix.job.folder }}/requirements.txt" ]; then
+            echo "=> Building from jobs/${{ matrix.job.folder }}/Dockerfile with component context"
+            docker build -f jobs/${{ matrix.job.folder }}/Dockerfile -t "$IMAGE_URI" jobs/${{ matrix.job.folder }}/
+          else
+            echo "=> Building from jobs/${{ matrix.job.folder }}/Dockerfile with shared context"
+            docker build -f jobs/${{ matrix.job.folder }}/Dockerfile -t "$IMAGE_URI" jobs/
+          fi
           
           echo "=> Pushing to Artifact Registry"
           docker push "$IMAGE_URI"
@@ -125,18 +130,28 @@ jobs:
 
       - name: Deploy to Cloud Run Job
         run: |
+          SA_FLAG=""
+          if [ -n "${{ vars.GCP_CLOUD_RUN_JOBS_RUNTIME_SA }}" ]; then
+            SA_FLAG="--service-account=${{ vars.GCP_CLOUD_RUN_JOBS_RUNTIME_SA }}"
+          fi
+
+          ENV_VARS="GOOGLE_CLOUD_PROJECT=${{ vars.GCP_PROJECT_ID }}"
+          if [ -n "${{ matrix.job.env_vars }}" ]; then
+            ENV_VARS="$ENV_VARS,${{ matrix.job.env_vars }}"
+          fi
+
           if gcloud run jobs describe ${{ matrix.job.job_name }} --region ${{ vars.GCP_REGION }} >/dev/null 2>&1; then
             echo "Updating existing Job: ${{ matrix.job.job_name }}"
             gcloud run jobs update ${{ matrix.job.job_name }} \
               --image ${{ env.IMAGE_URI }} \
               --region ${{ vars.GCP_REGION }} \
-              --service-account ${{ vars.GCP_CLOUD_RUN_JOBS_RUNTIME_SA }} \
-              --set-env-vars "${{ matrix.job.env_vars }}"
+              $SA_FLAG \
+              --set-env-vars "$ENV_VARS"
           else
             echo "Creating new Job: ${{ matrix.job.job_name }}"
             gcloud run jobs create ${{ matrix.job.job_name }} \
               --image ${{ env.IMAGE_URI }} \
               --region ${{ vars.GCP_REGION }} \
-              --service-account ${{ vars.GCP_CLOUD_RUN_JOBS_RUNTIME_SA }} \
-              --set-env-vars "${{ matrix.job.env_vars }}"
+              $SA_FLAG \
+              --set-env-vars "$ENV_VARS"
           fi
