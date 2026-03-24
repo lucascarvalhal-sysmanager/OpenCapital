@@ -123,27 +123,31 @@ export default async function ConfirmacaoPage({ params, searchParams }: PageProp
           {/* ─── Pending ─── */}
           {isPending && (
             <div className="flex flex-col items-center text-center">
-              <div className="mb-6 flex size-20 items-center justify-center rounded-full bg-[#F59E0B]/10">
-                <Clock className="size-10 text-[#F59E0B]" />
+              <div className="mb-6 flex size-20 items-center justify-center rounded-full bg-[var(--color-primary-soft)]">
+                <Clock className="size-10 text-[var(--color-primary)]" />
               </div>
 
               <h2 className="text-2xl font-bold text-foreground">
-                Pagamento pendente
+                Pagamento em processamento
               </h2>
-              <p className="mt-2 max-w-md text-base text-muted-foreground">
-                Estamos aguardando a confirmacao do seu pagamento. Assim que for processado, seu acesso sera ativado automaticamente.
+              <p className="mt-3 max-w-md text-base leading-relaxed text-muted-foreground">
+                Seu pagamento esta sendo processado. Apos a confirmacao, seu acesso sera liberado automaticamente no portal.
               </p>
 
               {orderId && (
-                <p className="mt-4 rounded-lg bg-muted/50 px-4 py-2 text-sm text-muted-foreground">
+                <p className="mt-5 rounded-lg bg-muted/50 px-4 py-2 text-sm text-muted-foreground">
                   Pedido: <span className="font-mono font-medium text-foreground">{orderId}</span>
                 </p>
               )}
 
-              <Link href={`/${slug}/pagamento`} className="mt-8">
-                <Button variant="outline" size="lg" className="gap-2">
-                  <RotateCcw className="size-4" />
-                  Tentar novamente
+              <p className="mt-6 text-sm text-muted-foreground">
+                Voce recebera um email de confirmacao assim que o pagamento for aprovado.
+              </p>
+
+              <Link href={`${appUrl}/login`} className="mt-8">
+                <Button size="lg" className="gap-2 px-8">
+                  Ir para o Portal
+                  <ExternalLink className="size-4" />
                 </Button>
               </Link>
             </div>
