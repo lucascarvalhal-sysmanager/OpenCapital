@@ -16,104 +16,101 @@ export function ProductSidebar({ product }: ProductSidebarProps) {
     : 0;
 
   return (
-    <div className="space-y-6">
-      {/* Product header */}
+    <div className="stagger-children space-y-7">
+      {/* ── Product identity ── */}
       <div className="flex items-start gap-4">
         {product.image_url ? (
-          <div className="relative size-16 shrink-0 overflow-hidden rounded-full">
-            <Image
-              src={product.image_url}
-              alt={product.name}
-              fill
-              className="object-cover"
-              sizes="64px"
-            />
+          <div className="relative size-[60px] shrink-0 overflow-hidden rounded-full shadow-[var(--shadow-md)]">
+            <Image src={product.image_url} alt={product.name} fill className="object-cover" sizes="60px" />
           </div>
         ) : (
-          <div className="flex size-16 shrink-0 items-center justify-center rounded-full bg-muted text-xl font-bold text-muted-foreground/30">
+          <div className="flex size-[60px] shrink-0 items-center justify-center rounded-full bg-[var(--color-primary-muted)] text-xl font-bold text-[var(--color-primary)]">
             {product.name.charAt(0)}
           </div>
         )}
         <div>
-          <h2 className="text-xl font-bold text-primary">{product.name}</h2>
-          <p className="text-sm text-muted-foreground">Por TheOpenCapital</p>
+          <h2 className="text-[20px] font-bold leading-tight text-[var(--color-primary)]">
+            {product.name}
+          </h2>
+          <p className="mt-0.5 text-[13px] text-[var(--color-muted-foreground)]">Por TheOpenCapital</p>
         </div>
       </div>
 
-      {/* Description */}
-      <p className="text-sm leading-relaxed text-muted-foreground">
+      {/* ── Description ── */}
+      <p className="text-[14px] leading-relaxed text-[var(--color-muted-foreground)]">
         {product.description}
       </p>
 
-      {/* Plan selection (radio-style, single plan for now) */}
-      <div className="rounded-lg border-2 border-primary bg-primary/5 p-3.5">
+      {/* ── Plan selector ── */}
+      <div
+        className="rounded-xl border-[2px] border-[var(--color-primary)] p-4"
+        style={{ background: "var(--color-primary-soft)" }}
+      >
         <div className="flex items-start gap-3">
-          <div className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border-2 border-primary">
-            <div className="size-2.5 rounded-full bg-primary" />
+          <div className="mt-[3px] flex size-[20px] shrink-0 items-center justify-center rounded-full border-[2px] border-[var(--color-primary)]">
+            <div className="size-[10px] rounded-full bg-[var(--color-primary)]" />
           </div>
-          <div className="text-sm">
-            <p className="font-semibold text-foreground">Adquira ja!</p>
-            <p className="text-muted-foreground">
+          <div>
+            <p className="text-[14px] font-semibold text-[var(--color-foreground)]">Adquira ja!</p>
+            <p className="mt-0.5 text-[13px] text-[var(--color-muted-foreground)]">
               Em ate {product.installments}x de {fmtBRL(installmentValue)} ou {fmtBRL(product.price_cash_cents)} a vista
               {cashDiscount > 0 && (
-                <span className="ml-1 text-primary">({cashDiscount}% de desconto)</span>
+                <span className="ml-1 font-medium text-[var(--color-primary)]">({cashDiscount}% off)</span>
               )}
             </p>
           </div>
         </div>
       </div>
 
-      {/* Purchase summary */}
+      {/* ── Purchase summary ── */}
       <div>
-        <p className="mb-3 text-sm font-semibold text-foreground">Resumo da compra</p>
-        <div className="space-y-2 text-sm">
+        <p className="mb-3 text-[14px] font-semibold text-[var(--color-foreground)]">Resumo da compra</p>
+        <div className="space-y-2.5 text-[13px]">
           <div className="flex justify-between">
-            <span className="text-muted-foreground">(-) Descontos</span>
-            <span className="text-muted-foreground">R$ 0,00</span>
+            <span className="text-[var(--color-muted-foreground)]">(-) Descontos</span>
+            <span className="text-[var(--color-muted-foreground)]">R$ 0,00</span>
           </div>
+
           <button type="button" className="coupon-link">
             Possui cupom de desconto?
           </button>
+
           <div className="flex justify-between">
-            <span className="text-muted-foreground">Creditos aplicados</span>
-            <span className="text-muted-foreground">R$ 0,00</span>
+            <span className="text-[var(--color-muted-foreground)]">Creditos aplicados</span>
+            <span className="text-[var(--color-muted-foreground)]">R$ 0,00</span>
           </div>
-          <div className="flex justify-between border-t border-border pt-3">
-            <span className="text-base font-bold text-foreground">Total</span>
-            <span className="text-base font-bold text-foreground">
+
+          <div className="flex items-baseline justify-between border-t border-[var(--color-border)] pt-3">
+            <span className="text-[15px] font-bold text-[var(--color-foreground)]">Total</span>
+            <span className="text-[16px] font-bold text-[var(--color-foreground)]">
               {product.installments}x de {fmtBRL(installmentValue)}
             </span>
           </div>
         </div>
       </div>
 
-      {/* Benefits */}
+      {/* ── Benefits ── */}
       <div>
-        <p className="mb-3 text-sm font-semibold text-foreground">
+        <p className="mb-3 text-[14px] font-semibold text-[var(--color-foreground)]">
           Confira tudo que voce vai receber ao garantir hoje:
         </p>
-        <ul className="space-y-2 text-sm text-muted-foreground">
-          <li className="flex items-start gap-2">
-            <span className="mt-1 text-primary">•</span>
-            12 meses de acesso completo
-          </li>
-          <li className="flex items-start gap-2">
-            <span className="mt-1 text-primary">•</span>
-            Tutorial completo para configurar seu ambiente
-          </li>
-          <li className="flex items-start gap-2">
-            <span className="mt-1 text-primary">•</span>
-            Canal no Telegram exclusivo
-          </li>
-          <li className="flex items-start gap-2">
-            <span className="mt-1 text-primary">•</span>
-            Acesso a todos os agentes de IA
-          </li>
+        <ul className="space-y-2.5 text-[13px] text-[var(--color-muted-foreground)]">
+          {[
+            "12 meses de acesso completo a plataforma",
+            "Tutorial completo para configurar seu ambiente",
+            "Canal exclusivo no Telegram",
+            "Acesso a todos os agentes de IA",
+          ].map((item) => (
+            <li key={item} className="flex items-start gap-2.5">
+              <span className="mt-[2px] text-[var(--color-primary)]">•</span>
+              {item}
+            </li>
+          ))}
         </ul>
       </div>
 
-      {/* Legal disclaimer */}
-      <p className="text-[11px] leading-relaxed text-muted-foreground/60">
+      {/* ── Legal disclaimer ── */}
+      <p className="text-[11px] leading-[1.6] text-[var(--color-muted-foreground)]/50">
         Este e um conteudo oferecido por THEOPENCAPITAL TECNOLOGIA LTDA, e acessado atraves da plataforma TheOpenCapital.
         A expertise do profissional em sua area de atuacao nao implica necessariamente o sucesso da estrategia vinculada na campanha,
         nao devendo ser interpretada como uma promessa de retorno financeiro.

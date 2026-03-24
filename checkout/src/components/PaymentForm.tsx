@@ -31,7 +31,7 @@ const TABS: { key: PaymentMethod; label: string; icon: typeof QrCode }[] = [
 ];
 
 export function PaymentForm({ product, userUid }: PaymentFormProps) {
-  const [activeTab, setActiveTab] = useState<PaymentMethod>("pix");
+  const [activeTab, setActiveTab] = useState<PaymentMethod>("card");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [intentData, setIntentData] = useState<PaymentIntentResult | null>(null);

@@ -48,7 +48,9 @@ class AdminProductsService:
         return doc_ref, snapshot
 
     def _check_slug_unique(self, slug: str, *, exclude_id: str | None = None) -> None:
-        query = self.db.collection(COLLECTION).where("slug", "==", slug).limit(2).get()
+        from google.cloud.firestore_v1.base_query import FieldFilter
+
+        query = self.db.collection(COLLECTION).where(filter=FieldFilter("slug", "==", slug)).limit(2).get()
         for doc in query:
             if exclude_id and doc.id == exclude_id:
                 continue
@@ -141,10 +143,12 @@ class AdminProductsService:
         if not normalized:
             raise AppException(code="PRODUCT_NOT_FOUND", detail="Produto nao encontrado", status_code=404)
 
+        from google.cloud.firestore_v1.base_query import FieldFilter
+
         query = (
             self.db.collection(COLLECTION)
-            .where("slug", "==", normalized)
-            .where("status", "==", "active")
+            .where(filter=FieldFilter("slug", "==", normalized))
+            .where(filter=FieldFilter("status", "==", "active"))
             .limit(1)
             .get()
         )

@@ -52,13 +52,23 @@ async def update_user_profile(data: CheckoutUserUpdate):
 
 @router.post("/create-payment-intent")
 async def create_payment_intent(data: CreatePaymentIntentRequest):
-    result = get_stripe_service().create_payment_intent(
-        user_uid=data.user_uid,
-        product_slug=data.product_slug,
-        payment_method=data.payment_method,
-        installments=data.installments,
-        xpromo=data.xpromo,
-    )
+    try:
+        result = get_stripe_service().create_payment_intent(
+            user_uid=data.user_uid,
+            product_slug=data.product_slug,
+            payment_method=data.payment_method,
+            installments=data.installments,
+            xpromo=data.xpromo,
+        )
+    except Exception as exc:
+        detail = str(exc)
+        if "invalid" in detail.lower() and "payment method" in detail.lower():
+            raise AppException(
+                code="PAYMENT_METHOD_UNAVAILABLE",
+                detail=f"Forma de pagamento '{data.payment_method}' nao disponivel. Tente outra opcao.",
+                status_code=422,
+            ) from None
+        raise
     return success_response(result)
 
 

@@ -48,6 +48,13 @@ class _FakeDocRef:
         self._collection._docs.pop(self.id, None)
 
 
+def _extract_filter(field=None, op=None, value=None, *, filter=None):
+    """Extract field/value from positional args or FieldFilter keyword."""
+    if filter is not None:
+        return getattr(filter, "field_path", ""), getattr(filter, "value", None)
+    return field, value
+
+
 class _FakeQuery:
     def __init__(self, docs: list[_FakeSnapshot]) -> None:
         self._docs = docs
@@ -58,8 +65,9 @@ class _FakeQuery:
     def get(self):
         return self._docs
 
-    def where(self, field: str, op: str, value):
-        filtered = [d for d in self._docs if d.to_dict().get(field) == value]
+    def where(self, field=None, op=None, value=None, *, filter=None):
+        f, v = _extract_filter(field, op, value, filter=filter)
+        filtered = [d for d in self._docs if d.to_dict().get(f) == v]
         return _FakeQuery(filtered)
 
 
@@ -78,8 +86,9 @@ class _FakeCollection:
             doc_id = f"auto-id-{_FakeCollection._auto_id_counter}"
         return _FakeDocRef(self, doc_id)
 
-    def where(self, field: str, op: str, value):
-        snapshots = [_FakeSnapshot(p, did) for did, p in self._docs.items() if p.get(field) == value]
+    def where(self, field=None, op=None, value=None, *, filter=None):
+        f, v = _extract_filter(field, op, value, filter=filter)
+        snapshots = [_FakeSnapshot(p, did) for did, p in self._docs.items() if p.get(f) == v]
         return _FakeQuery(snapshots)
 
 

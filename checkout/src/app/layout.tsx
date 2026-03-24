@@ -1,15 +1,17 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
+import { DM_Sans } from "next/font/google";
 import "./globals.css";
 
-const inter = Inter({
+const dmSans = DM_Sans({
   subsets: ["latin"],
   display: "swap",
+  weight: ["400", "500", "600", "700"],
 });
 
 export const metadata: Metadata = {
   title: "TheOpenCapital — Checkout",
   description: "Adquira seu acesso a plataforma TheOpenCapital. Planos com Pix e cartao de credito.",
+  icons: { icon: "data:," },
   openGraph: {
     title: "TheOpenCapital — Checkout",
     description: "Adquira seu acesso a plataforma TheOpenCapital.",
@@ -25,8 +27,8 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="pt-BR" className={inter.className}>
-      <body className="min-h-screen bg-background text-foreground antialiased">
+    <html lang="pt-BR" className={dmSans.className}>
+      <body className="min-h-screen antialiased">
         {children}
       </body>
     </html>
