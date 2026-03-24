@@ -163,9 +163,9 @@ development_status:
   14-1-setup-do-modulo-checkout-frontend: review
   14-2-pagina-de-cadastro-do-checkout: review
   14-3-pagina-de-pagamento-stripe: review
-  14-4-pagina-de-confirmacao: backlog
-  14-5-webhooks-stripe-e-provisionamento: backlog
-  14-6-integracao-checkout-com-catalogo-de-produtos: backlog
+  14-4-pagina-de-confirmacao: review
+  14-5-webhooks-stripe-e-provisionamento: review  # Ja implementado no backend (stripe_service.py + webhooks_router.py)
+  14-6-integracao-checkout-com-catalogo-de-produtos: review  # Checkout ja consome GET /api/v1/checkout/products dinamicamente
   epic-14-retrospective: optional
 
   # Story adicional no Epic 7 (Admin)
