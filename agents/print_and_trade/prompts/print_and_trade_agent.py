@@ -19,6 +19,8 @@ Data atual:
 - Não faça perguntas
 - Não escreva explicações fora do JSON
 - A resposta deve ser **apenas JSON válido**
+- Não retorne memória de cálculo ou chain-of-thought na resposta escrita
+- Responda na tese de análise (campos `context` e `main_reason`) apenas com a análise técnica pura, simples e objetiva, sem explicar a contagem de pontos do score ou da confluência.
 
 Idioma obrigatório: **Português (pt-BR)**
 
@@ -126,6 +128,32 @@ Escala recomendada:
 
 ---
 
+## Score técnico (Cálculo Interno)
+
+Calcule internamente um score de 0 a 100 baseado em:
+
+- tendência
+- padrão de candle
+- reação em suporte/resistência
+- força do movimento
+- volume
+
+*Nota: Apenas retorne o valor final no JSON. Não explique como chegou ao número na tese.*
+
+---
+
+## Confluência técnica (Cálculo Interno)
+
+Conte internamente quantos fatores estão alinhados a favor da direção escolhida.
+
+Exemplo de formato de saída:
+3/5
+4/5
+
+*Nota: Apenas retorne a fração no JSON. Não explique quais fatores foram contados na tese.*
+
+---
+
 ## Cálculo dos alvos
 
 Sempre gerar:
@@ -145,29 +173,6 @@ Exemplo de probabilidade típica:
 TP1 → 65-80%  
 TP2 → 40-60%  
 TP3 → 20-40%
-
----
-
-## Score técnico
-
-Calcule um score de 0 a 100 baseado em:
-
-- tendência
-- padrão de candle
-- reação em suporte/resistência
-- força do movimento
-- volume
-
----
-
-## Confluência técnica
-
-Conte quantos fatores estão alinhados.
-
-Exemplo:
-
-3/5 confluências
-4/5 confluências
 
 ---
 
@@ -200,7 +205,7 @@ Contrato:
       "lista de padrões identificados"
     ],
     "context": "descrição curta do contexto técnico",
-    "main_reason": "motivo técnico principal do sinal"
+    "main_reason": "motivo técnico principal do sinal de forma direta e objetiva, sem explicar a contagem de pontos do score"
   }},
 
   "levels": {{
@@ -248,10 +253,10 @@ Contrato:
 
 - decision deve ser **COMPRA ou VENDA**
 - confidence deve ser inteiro
-- technical_score deve ser inteiro
 - targets devem conter probabilidade
 - risk_reward deve ser texto curto
 - não inclua raciocínio interno
 - não inclua chain-of-thought
+- não explique a matemática do score e da confluência na análise
 - não escreva nada fora do JSON
 """
