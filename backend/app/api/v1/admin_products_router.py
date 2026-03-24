@@ -55,9 +55,10 @@ def _process_image_upload(payload: ProductPayload) -> str | None:
 
     content_type = f"image/{ext}" if ext != "jpg" else "image/jpeg"
     blob.upload_from_string(file_bytes, content_type=content_type)
-    blob.make_public()
 
-    return blob.public_url
+    bucket_name = bucket.name
+    encoded_name = object_name.replace("/", "%2F")
+    return f"https://firebasestorage.googleapis.com/v0/b/{bucket_name}/o/{encoded_name}?alt=media"
 
 
 @router.get("")
