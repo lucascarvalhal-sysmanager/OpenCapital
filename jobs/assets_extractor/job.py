@@ -62,6 +62,8 @@ SERVIDORES = [
             # Moedas
             "DOLCM", "EURCM", "GBPCM", "USD", "GBP", "JPY", "CHF", "AUD", "CAD",
             "NZD", "CNY", "MXN", "ARS", "ZAR",
+            # Crypto
+            "BITCOIN", "ETHEREUM",
         ]
     },
 ]
