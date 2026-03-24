@@ -52,21 +52,30 @@ jobs:
               "job_name": "assets-extractor",
               "service_account": "",
               "env_vars": "",
-              "secrets": ""
+              "secrets": "",
+              "cpu": "1",
+              "memory": "512Mi",
+              "timeout": "10m"
             },
             {
               "folder": "assets_extractor_backfill",
               "job_name": "assets-extractor-backfill",
               "service_account": "",
               "env_vars": "",
-              "secrets": ""
+              "secrets": "",
+              "cpu": "1",
+              "memory": "512Mi",
+              "timeout": "60m"
             },
             {
               "folder": "financial_news_extractor",
               "job_name": "financial-news-extractor",
               "service_account": "${{ vars.NEWS_EXTRACTOR_SA }}",
               "env_vars": "RSS_FEEDS=${{ vars.NEWS_EXTRACTOR_RSS_FEED }}",
-              "secrets": ""
+              "secrets": "",
+              "cpu": "1",
+              "memory": "1Gi",
+              "timeout": "30m"
             }
           ]'
 
@@ -145,9 +154,10 @@ jobs:
             SA_FLAG="--service-account=$FINAL_SA"
           fi
 
-          ENV_VARS="GOOGLE_CLOUD_PROJECT=${{ vars.GCP_PROJECT_ID }}"
+          # Usa ^|^ como delimitador para não quebrar em strings com vírgula (ex: URLs RSS)
+          ENV_VARS="^|^GOOGLE_CLOUD_PROJECT=${{ vars.GCP_PROJECT_ID }}"
           if [ -n "${{ matrix.job.env_vars }}" ]; then
-            ENV_VARS="$ENV_VARS,${{ matrix.job.env_vars }}"
+            ENV_VARS="$ENV_VARS|${{ matrix.job.env_vars }}"
           fi
 
           SECRETS_FLAG=""
@@ -155,12 +165,18 @@ jobs:
             SECRETS_FLAG="--set-secrets=${{ matrix.job.secrets }}"
           fi
 
+          # Flags de Recursos
+          CPU_FLAG="--cpu=${{ matrix.job.cpu }}"
+          MEMORY_FLAG="--memory=${{ matrix.job.memory }}"
+          TIMEOUT_FLAG="--task-timeout=${{ matrix.job.timeout }}"
+
           if gcloud run jobs describe ${{ matrix.job.job_name }} --region ${{ vars.GCP_REGION }} >/dev/null 2>&1; then
             echo "Updating existing Job: ${{ matrix.job.job_name }}"
             gcloud run jobs update ${{ matrix.job.job_name }} \
               --image ${{ env.IMAGE_URI }} \
               --region ${{ vars.GCP_REGION }} \
               $SA_FLAG \
+              $CPU_FLAG $MEMORY_FLAG $TIMEOUT_FLAG \
               --set-env-vars "$ENV_VARS" \
               $SECRETS_FLAG
           else
@@ -169,6 +185,7 @@ jobs:
               --image ${{ env.IMAGE_URI }} \
               --region ${{ vars.GCP_REGION }} \
               $SA_FLAG \
+              $CPU_FLAG $MEMORY_FLAG $TIMEOUT_FLAG \
               --set-env-vars "$ENV_VARS" \
               $SECRETS_FLAG
           fi

@@ -63,25 +63,45 @@ jobs:
               "folder": "investment_advisor",
               "service_name": "investment-advisor",
               "type": "service",
-              "env_vars": "GOOGLE_GENAI_USE_VERTEXAI=True,GOOGLE_CLOUD_LOCATION=global"
+              "service_account": "",
+              "env_vars": "GOOGLE_GENAI_USE_VERTEXAI=True|GOOGLE_CLOUD_LOCATION=global",
+              "secrets": "",
+              "cpu": "1",
+              "memory": "512Mi",
+              "timeout": "5m"
             },
             {
               "folder": "klarifeed_analyst",
               "service_name": "klarifeed-analyst",
               "type": "service",
-              "env_vars": "GOOGLE_GENAI_USE_VERTEXAI=True,GOOGLE_CLOUD_LOCATION=global"
+              "service_account": "",
+              "env_vars": "GOOGLE_GENAI_USE_VERTEXAI=True|GOOGLE_CLOUD_LOCATION=global",
+              "secrets": "",
+              "cpu": "1",
+              "memory": "1Gi",
+              "timeout": "5m"
             },
             {
               "folder": "klarifeed_curator",
               "service_name": "klarifeed-curator",
               "type": "job",
-              "env_vars": "GOOGLE_GENAI_USE_VERTEXAI=True,GOOGLE_CLOUD_LOCATION=global"
+              "service_account": "",
+              "env_vars": "GOOGLE_GENAI_USE_VERTEXAI=True|GOOGLE_CLOUD_LOCATION=global",
+              "secrets": "",
+              "cpu": "2",
+              "memory": "2Gi",
+              "timeout": "60m"
             },
             {
               "folder": "print_and_trade",
               "service_name": "print-and-trade",
               "type": "service",
-              "env_vars": "GOOGLE_GENAI_USE_VERTEXAI=True,GOOGLE_CLOUD_LOCATION=global"
+              "service_account": "",
+              "env_vars": "GOOGLE_GENAI_USE_VERTEXAI=True|GOOGLE_CLOUD_LOCATION=global",
+              "secrets": "",
+              "cpu": "1",
+              "memory": "512Mi",
+              "timeout": "5m"
             }
           ]'
 
@@ -157,29 +177,55 @@ jobs:
           region: ${{ vars.GCP_REGION }}
           image: ${{ env.IMAGE_URI }}
           flags: >-
-            ${{ vars.GCP_CLOUD_RUN_AGENTS_RUNTIME_SA != '' && format('--service-account={0}', vars.GCP_CLOUD_RUN_AGENTS_RUNTIME_SA) || '' }}
-            --set-env-vars=${{ matrix.agent.env_vars }},GOOGLE_CLOUD_PROJECT=${{ vars.GCP_PROJECT_ID }}
+            ${{ matrix.agent.service_account != '' && format('--service-account={0}', matrix.agent.service_account) || (vars.GCP_CLOUD_RUN_AGENTS_RUNTIME_SA != '' && format('--service-account={0}', vars.GCP_CLOUD_RUN_AGENTS_RUNTIME_SA) || '') }}
+            --cpu=${{ matrix.agent.cpu }}
+            --memory=${{ matrix.agent.memory }}
+            --timeout=${{ matrix.agent.timeout }}
+            --set-env-vars=^|^GOOGLE_CLOUD_PROJECT=${{ vars.GCP_PROJECT_ID }}|${{ matrix.agent.env_vars }}
+            ${{ matrix.agent.secrets != '' && format('--set-secrets={0}', matrix.agent.secrets) || '' }}
 
       - name: Deploy to Cloud Run Job
         if: matrix.agent.type == 'job'
         run: |
           SA_FLAG=""
-          if [ -n "${{ vars.GCP_CLOUD_RUN_AGENTS_RUNTIME_SA }}" ]; then
-            SA_FLAG="--service-account=${{ vars.GCP_CLOUD_RUN_AGENTS_RUNTIME_SA }}"
+          FINAL_SA="${{ matrix.agent.service_account }}"
+          if [ -z "$FINAL_SA" ]; then
+            FINAL_SA="${{ vars.GCP_CLOUD_RUN_AGENTS_RUNTIME_SA }}"
           fi
-          
+          if [ -n "$FINAL_SA" ]; then
+            SA_FLAG="--service-account=$FINAL_SA"
+          fi
+
+          ENV_VARS="^|^GOOGLE_CLOUD_PROJECT=${{ vars.GCP_PROJECT_ID }}"
+          if [ -n "${{ matrix.agent.env_vars }}" ]; then
+            ENV_VARS="$ENV_VARS|${{ matrix.agent.env_vars }}"
+          fi
+
+          SECRETS_FLAG=""
+          if [ -n "${{ matrix.agent.secrets }}" ]; then
+            SECRETS_FLAG="--set-secrets=${{ matrix.agent.secrets }}"
+          fi
+
+          CPU_FLAG="--cpu=${{ matrix.agent.cpu }}"
+          MEMORY_FLAG="--memory=${{ matrix.agent.memory }}"
+          TIMEOUT_FLAG="--task-timeout=${{ matrix.agent.timeout }}"
+
           if gcloud run jobs describe ${{ matrix.agent.service_name }} --region ${{ vars.GCP_REGION }} >/dev/null 2>&1; then
             echo "Updating existing Job: ${{ matrix.agent.service_name }}"
             gcloud run jobs update ${{ matrix.agent.service_name }} \
               --image ${{ env.IMAGE_URI }} \
               --region ${{ vars.GCP_REGION }} \
               $SA_FLAG \
-              --set-env-vars="${{ matrix.agent.env_vars }},GOOGLE_CLOUD_PROJECT=${{ vars.GCP_PROJECT_ID }}"
+              $CPU_FLAG $MEMORY_FLAG $TIMEOUT_FLAG \
+              --set-env-vars="$ENV_VARS" \
+              $SECRETS_FLAG
           else
             echo "Creating new Job: ${{ matrix.agent.service_name }}"
             gcloud run jobs create ${{ matrix.agent.service_name }} \
               --image ${{ env.IMAGE_URI }} \
               --region ${{ vars.GCP_REGION }} \
               $SA_FLAG \
-              --set-env-vars="${{ matrix.agent.env_vars }},GOOGLE_CLOUD_PROJECT=${{ vars.GCP_PROJECT_ID }}"
+              $CPU_FLAG $MEMORY_FLAG $TIMEOUT_FLAG \
+              --set-env-vars="$ENV_VARS" \
+              $SECRETS_FLAG
           fi
