@@ -181,7 +181,7 @@ jobs:
             --memory=${{ matrix.agent.memory }}
             --timeout=${{ matrix.agent.timeout }}
             --set-env-vars=^|^GOOGLE_CLOUD_PROJECT=${{ vars.GCP_PROJECT_ID }}|${{ matrix.agent.env_vars }}
-            ${{ matrix.agent.secrets != '' && format('--set-secrets={0}', matrix.agent.secrets) || '' }}
+            ${{ matrix.agent.secrets != '' && format('--set-secrets=^|^{0}', matrix.agent.secrets) || '' }}
             ${{ matrix.agent.deploy_flags }}
 
       - name: Deploy to Cloud Run Job
@@ -203,7 +203,7 @@ jobs:
 
           SECRETS_FLAG=""
           if [ -n "${{ matrix.agent.secrets }}" ]; then
-            SECRETS_FLAG="--set-secrets=${{ matrix.agent.secrets }}"
+            SECRETS_FLAG="--set-secrets=^|^${{ matrix.agent.secrets }}"
           fi
 
           CPU_FLAG="--cpu=${{ matrix.agent.cpu }}"

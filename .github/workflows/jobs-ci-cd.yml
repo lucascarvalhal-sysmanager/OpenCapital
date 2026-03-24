@@ -158,7 +158,7 @@ jobs:
 
           SECRETS_FLAG=""
           if [ -n "${{ matrix.job.secrets }}" ]; then
-            SECRETS_FLAG="--set-secrets=${{ matrix.job.secrets }}"
+            SECRETS_FLAG="--set-secrets=^|^${{ matrix.job.secrets }}"
           fi
 
           # Flags de Recursos
