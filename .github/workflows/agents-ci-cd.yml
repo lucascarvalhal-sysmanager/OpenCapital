@@ -103,8 +103,8 @@ jobs:
               "env_vars": "GOOGLE_GENAI_USE_VERTEXAI=True|GOOGLE_CLOUD_LOCATION=us-central1",
               "secrets": "",
               "deploy_flags": "",
-              "cpu": "1",
-              "memory": "512Mi",
+              "cpu": "2",
+              "memory": "2Gi",
               "timeout": "5m"
             }
           ]'
