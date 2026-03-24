@@ -13,11 +13,16 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     && rm -rf /var/lib/apt/lists/*
 
-# Instala apenas dependencias do proprio agente (sem pacotes de teste).
-COPY klarifeed_analyst/requirements.txt /app/requirements.txt
+# Copia e instala requirements globais (raiz)
+COPY requirements.txt /app/requirements.txt
 RUN pip install --upgrade pip && \
-    grep -Ev '^\s*pytest([<>=!~].*)?\s*$' /app/requirements.txt > /tmp/requirements-prod.txt && \
-    pip install -r /tmp/requirements-prod.txt
+    grep -Ev '^\s*pytest([<>=!~].*)?\s*$' /app/requirements.txt > /tmp/requirements-base.txt && \
+    pip install -r /tmp/requirements-base.txt
+
+# Copia e instala requirements específicos do agente
+COPY klarifeed_analyst/requirements.txt /app/klarifeed_analyst/requirements.txt
+RUN grep -Ev '^\s*pytest([<>=!~].*)?\s*$' /app/klarifeed_analyst/requirements.txt > /tmp/requirements-agent.txt && \
+    pip install -r /tmp/requirements-agent.txt
 
 # Copia codigo do agente e utilitarios compartilhados.
 COPY klarifeed_analyst /app/agents/klarifeed_analyst

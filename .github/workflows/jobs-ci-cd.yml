@@ -131,13 +131,8 @@ jobs:
         run: |
           IMAGE_URI="${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/agents/${{ matrix.job.job_name }}:${{ github.sha }}"
           
-          if [ -f "jobs/${{ matrix.job.folder }}/requirements.txt" ]; then
-            echo "=> Building from jobs/${{ matrix.job.folder }}/Dockerfile with component context"
-            docker build -f jobs/${{ matrix.job.folder }}/Dockerfile -t "$IMAGE_URI" jobs/${{ matrix.job.folder }}/
-          else
-            echo "=> Building from jobs/${{ matrix.job.folder }}/Dockerfile with shared context"
-            docker build -f jobs/${{ matrix.job.folder }}/Dockerfile -t "$IMAGE_URI" jobs/
-          fi
+          echo "=> Building from jobs/${{ matrix.job.folder }}/Dockerfile with component context"
+          docker build -f jobs/${{ matrix.job.folder }}/Dockerfile -t "$IMAGE_URI" jobs/${{ matrix.job.folder }}/
           
           echo "=> Pushing to Artifact Registry"
           docker push "$IMAGE_URI"

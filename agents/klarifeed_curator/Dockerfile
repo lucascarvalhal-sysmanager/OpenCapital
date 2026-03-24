@@ -16,10 +16,16 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libxslt-dev \
     && rm -rf /var/lib/apt/lists/*
 
-# Instala apenas dependências do próprio agente.
-COPY klarifeed_curator/requirements.txt /app/requirements.txt
+# Copia e instala requirements globais (raiz)
+COPY requirements.txt /app/requirements.txt
 RUN pip install --upgrade pip && \
-    pip install --no-cache-dir -r /app/requirements.txt
+    grep -Ev '^\s*pytest([<>=!~].*)?\s*$' /app/requirements.txt > /tmp/requirements-base.txt && \
+    pip install --no-cache-dir -r /tmp/requirements-base.txt
+
+# Copia e instala requirements específicos do agente
+COPY klarifeed_curator/requirements.txt /app/klarifeed_curator/requirements.txt
+RUN grep -Ev '^\s*pytest([<>=!~].*)?\s*$' /app/klarifeed_curator/requirements.txt > /tmp/requirements-agent.txt && \
+    pip install --no-cache-dir -r /tmp/requirements-agent.txt
 
 # Copia o código fonte do agente para a pasta /app/agents/klarifeed_curator
 # Isso respeita a regra do ADK de buscar agentes dentro de uma pasta base (ex: /app/agents)
