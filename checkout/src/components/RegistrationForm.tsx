@@ -2,11 +2,10 @@
 
 import { FormEvent, useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, ArrowRight, Loader2, Phone, UserPlus } from "lucide-react";
+import { AlertCircle, ArrowRight, Loader2 } from "lucide-react";
 
 import { ApiError, apiPost } from "@/lib/api-client";
 import { useViaCep } from "@/hooks/use-viacep";
-import { Button } from "@/components/ui/button";
 import { SecurityBadges } from "@/components/SecurityBadges";
 
 type RegistrationFormProps = {
@@ -31,53 +30,37 @@ type FormData = {
   accepts_notifications: boolean;
 };
 
-const INITIAL_FORM: FormData = {
-  name: "",
-  email: "",
-  phone: "",
-  password: "",
-  birth_date: "",
-  cpf: "",
-  cep: "",
-  street: "",
-  number: "",
-  complement: "",
-  neighborhood: "",
-  city: "",
-  state: "",
-  accepts_terms: false,
-  accepts_notifications: false,
+const INITIAL: FormData = {
+  name: "", email: "", phone: "", password: "", birth_date: "", cpf: "",
+  cep: "", street: "", number: "", complement: "", neighborhood: "",
+  city: "", state: "", accepts_terms: false, accepts_notifications: false,
 };
 
-function maskCpf(value: string): string {
-  const digits = value.replace(/\D/g, "").slice(0, 11);
-  if (digits.length <= 3) return digits;
-  if (digits.length <= 6) return `${digits.slice(0, 3)}.${digits.slice(3)}`;
-  if (digits.length <= 9) return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6)}`;
-  return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9)}`;
+function maskCpf(v: string) {
+  const d = v.replace(/\D/g, "").slice(0, 11);
+  if (d.length <= 3) return d;
+  if (d.length <= 6) return `${d.slice(0, 3)}.${d.slice(3)}`;
+  if (d.length <= 9) return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6)}`;
+  return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}`;
 }
 
-function maskPhone(value: string): string {
-  const digits = value.replace(/\D/g, "").slice(0, 11);
-  if (digits.length <= 2) return digits;
-  if (digits.length <= 7) return `(${digits.slice(0, 2)}) ${digits.slice(2)}`;
-  if (digits.length <= 11) return `(${digits.slice(0, 2)}) ${digits.slice(2, 3)} ${digits.slice(3, 7)}-${digits.slice(7)}`;
-  return value;
+function maskPhone(v: string) {
+  const d = v.replace(/\D/g, "").slice(0, 11);
+  if (d.length <= 2) return d;
+  if (d.length <= 7) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
+  return `(${d.slice(0, 2)}) ${d.slice(2, 3)} ${d.slice(3, 7)}-${d.slice(7)}`;
 }
 
-function maskCep(value: string): string {
-  const digits = value.replace(/\D/g, "").slice(0, 8);
-  if (digits.length <= 5) return digits;
-  return `${digits.slice(0, 5)}-${digits.slice(5)}`;
+function maskCep(v: string) {
+  const d = v.replace(/\D/g, "").slice(0, 8);
+  if (d.length <= 5) return d;
+  return `${d.slice(0, 5)}-${d.slice(5)}`;
 }
-
-const inputClass =
-  "w-full rounded-md border border-border bg-white px-3 py-2.5 text-[15px] text-foreground placeholder:text-muted-foreground/40 outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-primary/30";
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
-      <label className="mb-1 block text-[13px] font-medium text-foreground">{label}</label>
+      <label className="mb-[6px] block text-[13px] font-medium text-[var(--color-foreground)]">{label}</label>
       {children}
     </div>
   );
@@ -86,437 +69,263 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 export function RegistrationForm({ productSlug }: RegistrationFormProps) {
   const router = useRouter();
   const { loading: cepLoading, error: cepError, fetchAddress } = useViaCep();
-  const [form, setForm] = useState<FormData>(INITIAL_FORM);
+  const [form, setForm] = useState<FormData>(INITIAL);
   const [step, setStep] = useState<"lead" | "full">("lead");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  function updateField<K extends keyof FormData>(key: K, value: FormData[K]) {
-    setForm((prev) => ({ ...prev, [key]: value }));
+  function set<K extends keyof FormData>(k: K, v: FormData[K]) {
+    setForm((p) => ({ ...p, [k]: v }));
   }
 
-  function handleLeadContinue(e: FormEvent) {
+  function handleLead(e: FormEvent) {
     e.preventDefault();
     if (!form.name.trim() || !form.email.trim() || !form.phone.trim()) return;
     setStep("full");
   }
 
-  const handleCepChange = useCallback(
-    async (raw: string) => {
-      const masked = maskCep(raw);
-      updateField("cep", masked);
-      const digits = raw.replace(/\D/g, "");
-      if (digits.length === 8) {
-        const data = await fetchAddress(digits);
-        if (data) {
-          setForm((prev) => ({
-            ...prev,
-            street: data.logradouro,
-            neighborhood: data.bairro,
-            city: data.localidade,
-            state: data.uf,
-          }));
-        }
+  const handleCep = useCallback(async (raw: string) => {
+    set("cep", maskCep(raw));
+    const digits = raw.replace(/\D/g, "");
+    if (digits.length === 8) {
+      const data = await fetchAddress(digits);
+      if (data) {
+        setForm((p) => ({ ...p, street: data.logradouro, neighborhood: data.bairro, city: data.localidade, state: data.uf }));
       }
-    },
-    [fetchAddress],
-  );
+    }
+  }, [fetchAddress]);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
     setSaving(true);
     try {
-      const payload = {
-        name: form.name.trim(),
-        email: form.email.trim().toLowerCase(),
-        password: form.password,
-        birth_date: form.birth_date,
-        cpf: form.cpf.replace(/\D/g, ""),
-        phone: form.phone.replace(/\D/g, ""),
-        cep: form.cep.replace(/\D/g, ""),
-        street: form.street.trim(),
-        number: form.number.trim(),
-        complement: form.complement.trim() || null,
-        neighborhood: form.neighborhood.trim(),
-        city: form.city.trim(),
-        state: form.state.trim(),
-        accepts_terms: form.accepts_terms,
-        accepts_notifications: form.accepts_notifications,
-      };
-      const result = await apiPost<{ uid: string }>("/api/v1/checkout/register", payload);
+      const result = await apiPost<{ uid: string }>("/api/v1/checkout/register", {
+        name: form.name.trim(), email: form.email.trim().toLowerCase(), password: form.password,
+        birth_date: form.birth_date, cpf: form.cpf.replace(/\D/g, ""), phone: form.phone.replace(/\D/g, ""),
+        cep: form.cep.replace(/\D/g, ""), street: form.street.trim(), number: form.number.trim(),
+        complement: form.complement.trim() || null, neighborhood: form.neighborhood.trim(),
+        city: form.city.trim(), state: form.state.trim(),
+        accepts_terms: form.accepts_terms, accepts_notifications: form.accepts_notifications,
+      });
       router.push(`/${productSlug}/pagamento?uid=${result.uid}`);
     } catch (err) {
       if (err instanceof ApiError && err.code === "CONFLICT") {
         setError("Este email ja esta cadastrado. Tente fazer login ou use outro email.");
       } else {
-        setError(err instanceof Error ? err.message : "Falha ao criar conta. Tente novamente.");
+        setError(err instanceof Error ? err.message : "Falha ao criar conta.");
       }
     } finally {
       setSaving(false);
     }
   }
 
-  const passwordStrength =
-    form.password.length === 0 ? 0 : form.password.length < 6 ? 1 : form.password.length < 10 ? 2 : 3;
-  const strengthColors = ["", "bg-error", "bg-[#F59E0B]", "bg-primary"];
-  const strengthLabels = ["", "Fraca", "Media", "Forte"];
+  const pwStr = form.password.length === 0 ? 0 : form.password.length < 6 ? 1 : form.password.length < 10 ? 2 : 3;
+  const pwColors = ["", "bg-[var(--color-error)]", "bg-[var(--color-warning)]", "bg-[var(--color-primary)]"];
+  const pwLabels = ["", "Fraca", "Media", "Forte"];
 
-  /* ─── Sub-etapa 1a: Lead capture (nome, email, telefone) ─── */
+  /* ═══════ SUB-ETAPA 1a — Lead capture ═══════ */
   if (step === "lead") {
     return (
-      <div className="animate-fade-up space-y-8">
-        <form onSubmit={handleLeadContinue} className="space-y-5">
-          <h3 className="text-lg font-bold text-foreground">Informe seus dados</h3>
+      <div className="animate-fade-up">
+        <form onSubmit={handleLead} className="space-y-5">
+          <h3 className="text-[18px] font-bold text-[var(--color-foreground)]">Informe seus dados</h3>
 
           <Field label="Nome completo">
-            <input
-              type="text"
-              value={form.name}
-              onChange={(e) => updateField("name", e.target.value)}
-              className={inputClass}
-              placeholder="Seu nome completo"
-              required
-              autoFocus
-            />
+            <input type="text" value={form.name} onChange={(e) => set("name", e.target.value)}
+              className="input-field" placeholder="Seu nome completo" required autoFocus />
           </Field>
 
           <Field label="E-mail">
-            <input
-              type="email"
-              value={form.email}
-              onChange={(e) => updateField("email", e.target.value)}
-              className={inputClass}
-              placeholder="seu@email.com"
-              required
-            />
+            <input type="email" value={form.email} onChange={(e) => set("email", e.target.value)}
+              className="input-field" placeholder="seu@email.com" required />
           </Field>
 
           <Field label="Celular">
-            <input
-              type="text"
-              value={form.phone}
-              onChange={(e) => updateField("phone", maskPhone(e.target.value))}
-              className={inputClass}
-              placeholder="(00) 0 0000-0000"
-              required
-              inputMode="numeric"
-            />
+            <input type="text" value={form.phone} onChange={(e) => set("phone", maskPhone(e.target.value))}
+              className="input-field" placeholder="(00) 0 0000-0000" required inputMode="numeric" />
           </Field>
 
-          <Button
-            type="submit"
-            size="lg"
-            disabled={!form.name.trim() || !form.email.trim() || !form.phone.trim()}
-            className="w-full"
-          >
-            Continuar
-          </Button>
-
-          <p className="text-center text-[11px] text-muted-foreground/50">
-            Powered by <span className="font-semibold">TheOpenCapital</span>
-          </p>
+          <button type="submit" className="cta-primary"
+            disabled={!form.name.trim() || !form.email.trim() || !form.phone.trim()}>
+            Continuar <ArrowRight className="size-[18px]" />
+          </button>
         </form>
 
-        {/* Security badges */}
-        <SecurityBadges />
+        <div className="mt-8">
+          <SecurityBadges />
+        </div>
 
-        {/* Payment info section */}
-        <div className="space-y-3 border-t border-border pt-6">
-          <p className="text-sm font-semibold text-foreground">
+        {/* Payment info */}
+        <div className="mt-6 space-y-3 border-t border-[var(--color-border)] pt-6">
+          <p className="text-[13px] font-semibold text-[var(--color-foreground)]">
             Informacoes sobre os metodos de pagamento
           </p>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-[12px] text-[var(--color-muted-foreground)]">
             Nao encontrou a forma como gostaria de pagar? Converse com a gente!
-            <br />
-            Ligue <strong className="text-foreground">4003-207</strong> para falarmos sobre as opcoes
+            <br />Ligue <strong className="text-[var(--color-foreground)]">4003-207</strong> para falarmos sobre as opcoes
           </p>
-          <div className="space-y-1.5 text-xs text-muted-foreground">
-            <p className="flex items-center gap-2">
-              <span className="text-primary">✓</span> Aprenda online em qualquer lugar
-            </p>
-            <p className="flex items-center gap-2">
-              <span className="text-primary">✓</span> Melhor custo beneficio
-            </p>
-            <p className="flex items-center gap-2">
-              <span className="text-primary">✓</span> Teste sem compromisso nos primeiros dias
-            </p>
+          <div className="space-y-1.5 text-[12px] text-[var(--color-muted-foreground)]">
+            <p className="flex items-center gap-2"><span className="text-[var(--color-primary)]">✓</span> Aprenda online em qualquer lugar</p>
+            <p className="flex items-center gap-2"><span className="text-[var(--color-primary)]">✓</span> Melhor custo beneficio</p>
+            <p className="flex items-center gap-2"><span className="text-[var(--color-primary)]">✓</span> Teste sem compromisso nos primeiros dias</p>
           </div>
         </div>
       </div>
     );
   }
 
-  /* ─── Sub-etapa 1b: Formulario completo "Crie sua conta" ─── */
+  /* ═══════ SUB-ETAPA 1b — Full registration ═══════ */
   return (
     <div className="animate-fade-up">
-      <form onSubmit={handleSubmit} className="space-y-6">
-        <h3 className="text-lg font-bold text-foreground">Crie sua conta</h3>
+      <form onSubmit={handleSubmit} className="space-y-7">
+        <h3 className="text-[18px] font-bold text-[var(--color-foreground)]">Crie sua conta</h3>
 
         {error && (
-          <div className="flex items-start gap-2 rounded-md border border-error/20 bg-error/5 px-3 py-2.5 text-sm text-error">
-            <AlertCircle className="mt-0.5 size-4 shrink-0" />
-            {error}
+          <div className="flex items-start gap-2.5 rounded-[10px] border border-[var(--color-error)]/20 bg-[var(--color-error)]/5 px-4 py-3 text-[13px] text-[var(--color-error)]">
+            <AlertCircle className="mt-0.5 size-4 shrink-0" /> {error}
           </div>
         )}
 
-        {/* Section 1: Essential info */}
-        <div className="space-y-4">
-          <p className="text-sm font-semibold text-foreground">1. Informacoes essenciais</p>
+        {/* Section 1 */}
+        <div className="stagger-children space-y-4">
+          <p className="section-label">1. Informacoes essenciais</p>
 
           <Field label="Nome completo">
-            <input
-              type="text"
-              value={form.name}
-              onChange={(e) => updateField("name", e.target.value)}
-              className={inputClass}
-              placeholder="Ex: Carlos Alberto de Oliveira"
-              required
-            />
+            <input type="text" value={form.name} onChange={(e) => set("name", e.target.value)}
+              className="input-field" placeholder="Ex: Carlos Alberto de Oliveira" required />
           </Field>
 
           <Field label="Data de nascimento">
-            <input
-              type="text"
-              value={form.birth_date}
-              onChange={(e) => updateField("birth_date", e.target.value)}
-              className={inputClass}
-              placeholder="DD/MM/AAAA"
-              required
-            />
+            <input type="date" value={form.birth_date} onChange={(e) => set("birth_date", e.target.value)}
+              className="input-field" required />
           </Field>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="CPF">
-              <input
-                type="text"
-                value={form.cpf}
-                onChange={(e) => updateField("cpf", maskCpf(e.target.value))}
-                className={inputClass}
-                placeholder="Ex: 000.000.000-00"
-                required
-                inputMode="numeric"
-              />
+              <input type="text" value={form.cpf} onChange={(e) => set("cpf", maskCpf(e.target.value))}
+                className="input-field" placeholder="000.000.000-00" required inputMode="numeric" />
             </Field>
-
             <Field label="Celular">
-              <input
-                type="text"
-                value={form.phone}
-                onChange={(e) => updateField("phone", maskPhone(e.target.value))}
-                className={inputClass}
-                placeholder="Ex: (11) 9 0000-0000"
-                required
-                inputMode="numeric"
-              />
+              <input type="text" value={form.phone} onChange={(e) => set("phone", maskPhone(e.target.value))}
+                className="input-field" placeholder="(00) 0 0000-0000" required inputMode="numeric" />
             </Field>
           </div>
 
           <Field label="E-mail">
-            <input
-              type="email"
-              value={form.email}
-              onChange={(e) => updateField("email", e.target.value)}
-              className={inputClass}
-              placeholder="dados@dados.com"
-              required
-            />
+            <input type="email" value={form.email} onChange={(e) => set("email", e.target.value)}
+              className="input-field" placeholder="seu@email.com" required />
           </Field>
 
           <Field label="Senha">
-            <input
-              type="password"
-              value={form.password}
-              onChange={(e) => updateField("password", e.target.value)}
-              className={inputClass}
-              placeholder=""
-              required
-              minLength={8}
-            />
+            <input type="password" value={form.password} onChange={(e) => set("password", e.target.value)}
+              className="input-field" required minLength={8} />
             {form.password.length > 0 && (
-              <div className="mt-1.5 flex items-center gap-2">
-                <div className="flex h-1 flex-1 gap-0.5">
+              <div className="mt-2 flex items-center gap-2">
+                <div className="flex h-[4px] flex-1 gap-[3px]">
                   {[1, 2, 3].map((i) => (
-                    <div
-                      key={i}
-                      className={`h-full flex-1 rounded-full ${i <= passwordStrength ? strengthColors[passwordStrength] : "bg-border"}`}
-                    />
+                    <div key={i} className={`h-full flex-1 rounded-full transition-colors ${i <= pwStr ? pwColors[pwStr] : "bg-[var(--color-border)]"}`} />
                   ))}
                 </div>
-                <span className="text-[11px] text-muted-foreground">{strengthLabels[passwordStrength]}</span>
+                <span className="text-[11px] text-[var(--color-muted-foreground)]">{pwLabels[pwStr]}</span>
               </div>
             )}
           </Field>
         </div>
 
-        {/* Section 2: Address */}
-        <div className="space-y-4">
-          <p className="text-sm font-semibold text-foreground">2. Endereco</p>
+        {/* Section 2 */}
+        <div className="stagger-children space-y-4">
+          <p className="section-label">2. Endereco</p>
 
           <Field label="CEP">
             <div className="relative">
-              <input
-                type="text"
-                value={form.cep}
-                onChange={(e) => handleCepChange(e.target.value)}
-                className={inputClass}
-                placeholder=""
-                required
-                inputMode="numeric"
-              />
-              {cepLoading && (
-                <Loader2 className="absolute right-3 top-3 size-4 animate-spin text-muted-foreground" />
-              )}
+              <input type="text" value={form.cep} onChange={(e) => handleCep(e.target.value)}
+                className="input-field" required inputMode="numeric" />
+              {cepLoading && <Loader2 className="absolute right-3 top-3.5 size-4 animate-spin text-[var(--color-muted-foreground)]" />}
             </div>
-            {cepError && <p className="mt-1 text-xs text-error">{cepError}</p>}
+            {cepError && <p className="mt-1 text-[12px] text-[var(--color-error)]">{cepError}</p>}
           </Field>
 
           <div className="grid gap-4 sm:grid-cols-[1fr_120px]">
             <Field label="Endereco">
-              <input
-                type="text"
-                value={form.street}
-                onChange={(e) => updateField("street", e.target.value)}
-                className={inputClass}
-                required
-              />
+              <input type="text" value={form.street} onChange={(e) => set("street", e.target.value)}
+                className="input-field" required />
             </Field>
-
             <Field label="Numero">
-              <input
-                type="text"
-                value={form.number}
-                onChange={(e) => updateField("number", e.target.value)}
-                className={inputClass}
-                required
-              />
+              <input type="text" value={form.number} onChange={(e) => set("number", e.target.value)}
+                className="input-field" required />
             </Field>
           </div>
 
           <Field label="Complemento">
-            <input
-              type="text"
-              value={form.complement}
-              onChange={(e) => updateField("complement", e.target.value)}
-              className={inputClass}
-            />
+            <input type="text" value={form.complement} onChange={(e) => set("complement", e.target.value)}
+              className="input-field" />
           </Field>
 
           <Field label="Bairro">
-            <input
-              type="text"
-              value={form.neighborhood}
-              onChange={(e) => updateField("neighborhood", e.target.value)}
-              className={inputClass}
-              required
-            />
+            <input type="text" value={form.neighborhood} onChange={(e) => set("neighborhood", e.target.value)}
+              className="input-field" required />
           </Field>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Cidade">
-              <input
-                type="text"
-                value={form.city}
-                onChange={(e) => updateField("city", e.target.value)}
-                className={`${inputClass} ${form.city ? "bg-muted/50" : ""}`}
-                required
-                readOnly={!!form.city && form.cep.replace(/\D/g, "").length === 8}
-              />
+              <input type="text" value={form.city} onChange={(e) => set("city", e.target.value)}
+                className="input-field" required readOnly={!!form.city && form.cep.replace(/\D/g, "").length === 8} />
             </Field>
-
             <Field label="Estado">
-              <input
-                type="text"
-                value={form.state}
-                onChange={(e) => updateField("state", e.target.value)}
-                className={`${inputClass} ${form.state ? "bg-muted/50" : ""}`}
-                required
-                readOnly={!!form.state && form.cep.replace(/\D/g, "").length === 8}
-              />
+              <input type="text" value={form.state} onChange={(e) => set("state", e.target.value)}
+                className="input-field" required readOnly={!!form.state && form.cep.replace(/\D/g, "").length === 8} />
             </Field>
           </div>
         </div>
 
-        {/* Terms & notifications */}
-        <div className="space-y-3 border-t border-border pt-4">
-          <label className="flex items-start gap-2.5 text-[13px]">
-            <input
-              type="checkbox"
-              checked={form.accepts_terms}
-              onChange={(e) => updateField("accepts_terms", e.target.checked)}
-              className="mt-0.5 size-4 shrink-0 rounded accent-primary"
-              required
-            />
-            <span className="text-muted-foreground">
-              Li e concordo com os{" "}
-              <strong className="text-primary cursor-pointer underline">Termos de Uso</strong> e a{" "}
-              <strong className="text-primary cursor-pointer underline">Politica de Privacidade</strong>
+        {/* Checkboxes */}
+        <div className="space-y-3 border-t border-[var(--color-border)] pt-5">
+          <label className="flex items-start gap-3 text-[13px]">
+            <input type="checkbox" checked={form.accepts_terms} onChange={(e) => set("accepts_terms", e.target.checked)}
+              className="checkbox-custom" required />
+            <span className="text-[var(--color-muted-foreground)]">
+              Li e concordo com os <strong className="cursor-pointer text-[var(--color-primary)] underline">Termos de Uso</strong> e a <strong className="cursor-pointer text-[var(--color-primary)] underline">Politica de Privacidade</strong>
             </span>
           </label>
-
-          <label className="flex items-start gap-2.5 text-[13px]">
-            <input
-              type="checkbox"
-              checked={form.accepts_notifications}
-              onChange={(e) => updateField("accepts_notifications", e.target.checked)}
-              className="mt-0.5 size-4 shrink-0 rounded accent-primary"
-            />
-            <span className="text-muted-foreground">
+          <label className="flex items-start gap-3 text-[13px]">
+            <input type="checkbox" checked={form.accepts_notifications} onChange={(e) => set("accepts_notifications", e.target.checked)}
+              className="checkbox-custom" />
+            <span className="text-[var(--color-muted-foreground)]">
               Aceito receber notificacoes via SMS, WhatsApp e Telegram
             </span>
           </label>
         </div>
 
         {/* CTA */}
-        <Button
-          type="submit"
-          size="lg"
-          disabled={saving || !form.accepts_terms}
-          className="w-full gap-2"
-        >
-          {saving ? (
-            <Loader2 className="size-5 animate-spin" />
-          ) : null}
+        <button type="submit" className="cta-primary" disabled={saving || !form.accepts_terms}>
+          {saving && <Loader2 className="size-[18px] animate-spin" />}
           Criar minha conta e continuar
-        </Button>
+        </button>
 
-        <p className="text-center text-[13px] text-muted-foreground">
+        <p className="text-center text-[13px] text-[var(--color-muted-foreground)]">
           Ja possui uma conta?{" "}
-          <button type="button" className="font-semibold text-primary underline">
-            Fazer login
-          </button>
+          <button type="button" className="font-semibold text-[var(--color-primary)] underline underline-offset-2">Fazer login</button>
         </p>
 
-        {/* Security badges */}
         <SecurityBadges />
 
         {/* Payment info */}
-        <div className="space-y-3 border-t border-border pt-5">
-          <p className="text-sm font-semibold text-foreground">
-            Informacoes sobre os metodos de pagamento
-          </p>
-          <p className="text-xs text-muted-foreground">
+        <div className="space-y-3 border-t border-[var(--color-border)] pt-5">
+          <p className="text-[13px] font-semibold text-[var(--color-foreground)]">Informacoes sobre os metodos de pagamento</p>
+          <p className="text-[12px] text-[var(--color-muted-foreground)]">
             Nao encontrou a forma como gostaria de pagar? Converse com a gente!
-            <br />
-            Ligue <strong className="text-foreground">4003-207</strong> para falarmos sobre as opcoes
+            <br />Ligue <strong className="text-[var(--color-foreground)]">4003-207</strong> para falarmos sobre as opcoes
           </p>
-          <div className="space-y-1.5 text-xs text-muted-foreground">
-            <p className="flex items-center gap-2">
-              <span className="text-primary">✓</span> Aprenda online em qualquer lugar
-            </p>
-            <p className="flex items-center gap-2">
-              <span className="text-primary">✓</span> Melhor custo beneficio
-            </p>
-            <p className="flex items-center gap-2">
-              <span className="text-primary">✓</span> Teste sem compromisso nos primeiros dias
-            </p>
+          <div className="space-y-1.5 text-[12px] text-[var(--color-muted-foreground)]">
+            <p className="flex items-center gap-2"><span className="text-[var(--color-primary)]">✓</span> Aprenda online em qualquer lugar</p>
+            <p className="flex items-center gap-2"><span className="text-[var(--color-primary)]">✓</span> Melhor custo beneficio</p>
+            <p className="flex items-center gap-2"><span className="text-[var(--color-primary)]">✓</span> Teste sem compromisso nos primeiros dias</p>
           </div>
         </div>
 
-        <p className="text-center text-[10px] text-muted-foreground/40">
-          Este site e protegido pelo reCAPTCHA e a{" "}
-          <span className="underline">Politica de Privacidade</span> e os{" "}
-          <span className="underline">Termos de Servico</span> do Google se aplicam.
+        <p className="text-center text-[10px] text-[var(--color-muted-foreground)]/30">
+          Este site e protegido pelo reCAPTCHA e a Politica de Privacidade e os Termos de Servico do Google se aplicam.
         </p>
       </form>
     </div>

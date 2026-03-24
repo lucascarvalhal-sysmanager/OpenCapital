@@ -2,56 +2,54 @@ export function CheckoutFooter() {
   const year = new Date().getFullYear();
 
   return (
-    <footer className="border-t border-border bg-white py-8">
-      <div className="mx-auto max-w-6xl px-6">
-        {/* Top row: logo + links + contact */}
-        <div className="flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-center">
-          {/* Logo + links */}
-          <div className="flex flex-col gap-2">
-            <p className="text-lg font-black text-foreground">
-              The<span className="text-primary">Open</span>Capital
+    <footer className="border-t border-[var(--color-border)] bg-white">
+      <div className="mx-auto max-w-[1120px] px-6 py-10">
+        <div className="flex flex-col gap-8 lg:flex-row lg:items-start lg:justify-between">
+          {/* Left — Branding & legal */}
+          <div className="space-y-3">
+            <p className="text-[18px] font-bold tracking-[-0.01em] text-[var(--color-foreground)]">
+              <span className="font-light">the</span>open<span className="text-[var(--color-primary)]">capital</span>
             </p>
-            <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-              <span className="cursor-pointer underline-offset-2 hover:underline">Termos de uso</span>
-              <span>·</span>
-              <span className="cursor-pointer underline-offset-2 hover:underline">Politica de Privacidade</span>
-              <span>·</span>
-              <span className="cursor-pointer underline-offset-2 hover:underline">Central de ajuda</span>
+            <div className="flex flex-wrap items-center gap-1.5 text-[12px] text-[var(--color-muted-foreground)]">
+              <span className="cursor-pointer underline-offset-2 hover:underline hover:text-[var(--color-foreground)] transition-colors">Termos de uso</span>
+              <span className="text-[var(--color-border)]">·</span>
+              <span className="cursor-pointer underline-offset-2 hover:underline hover:text-[var(--color-foreground)] transition-colors">Politica de Privacidade</span>
+              <span className="text-[var(--color-border)]">·</span>
+              <span className="cursor-pointer underline-offset-2 hover:underline hover:text-[var(--color-foreground)] transition-colors">Central de ajuda</span>
             </div>
-            <p className="text-[11px] text-muted-foreground/60">
-              Av. Brigadeiro Faria Lima, 1234, 10° andar — Itaim Bibi, Sao Paulo — SP | (11) 0000-0000
+            <p className="max-w-[400px] text-[11px] leading-relaxed text-[var(--color-muted-foreground)]/60">
+              Av. Brigadeiro Faria Lima, 1234, 10&deg; andar &mdash; Itaim Bibi, Sao Paulo &mdash; SP | (11) 0000-0000
             </p>
-            <p className="text-[11px] text-muted-foreground/60">
+            <p className="text-[11px] text-[var(--color-muted-foreground)]/40">
               Copyright &copy; {year} TheOpenCapital. Todos os direitos reservados.
             </p>
           </div>
 
-          {/* Payment info box */}
-          <div className="w-full max-w-xs rounded-lg border border-border bg-muted/40 p-4 text-xs text-muted-foreground sm:w-auto">
-            <p className="mb-2 text-foreground">
-              Nao encontrou a forma como gostaria de pagar? Converse com a gente!
+          {/* Right — Payment info box */}
+          <div className="w-full max-w-[340px] rounded-xl border border-[var(--color-border)] bg-[var(--color-muted)] p-5 shadow-[var(--shadow-sm)]">
+            <p className="text-[13px] font-medium text-[var(--color-foreground)]">
+              Nao encontrou a forma como gostaria de pagar?
             </p>
-            <p className="mb-2">
-              Ligue <strong className="text-foreground">4003-207</strong> para falarmos sobre as opcoes
+            <p className="mt-1 text-[12px] text-[var(--color-muted-foreground)]">
+              Converse com a gente! Ligue <strong className="text-[var(--color-foreground)]">4003-207</strong> para falarmos sobre as opcoes
             </p>
-            <div className="space-y-1">
-              <p className="flex items-center gap-1.5">
-                <span className="text-primary">✓</span> Aprenda online em qualquer lugar
+            <div className="mt-3 space-y-1.5 text-[12px] text-[var(--color-muted-foreground)]">
+              <p className="flex items-center gap-2">
+                <span className="text-[var(--color-primary)]">✓</span> Aprenda online em qualquer lugar
               </p>
-              <p className="flex items-center gap-1.5">
-                <span className="text-primary">✓</span> Melhor custo beneficio
+              <p className="flex items-center gap-2">
+                <span className="text-[var(--color-primary)]">✓</span> Melhor custo beneficio
               </p>
-              <p className="flex items-center gap-1.5">
-                <span className="text-primary">✓</span> Teste sem compromisso nos primeiros dias
+              <p className="flex items-center gap-2">
+                <span className="text-[var(--color-primary)]">✓</span> Teste sem compromisso nos primeiros dias
               </p>
             </div>
           </div>
         </div>
 
-        {/* Bottom: powered by */}
-        <div className="mt-8 flex items-center justify-center gap-1.5 text-[11px] text-muted-foreground/40">
-          <span>Powered by</span>
-          <span className="font-semibold text-muted-foreground/60">TheOpenCapital</span>
+        {/* Bottom powered */}
+        <div className="mt-8 flex items-center justify-center gap-1.5 border-t border-[var(--color-border)] pt-5 text-[11px] text-[var(--color-muted-foreground)]/30">
+          Powered by <span className="font-medium text-[var(--color-muted-foreground)]/50">TheOpenCapital</span>
         </div>
       </div>
     </footer>

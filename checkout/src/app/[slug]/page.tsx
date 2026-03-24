@@ -28,22 +28,24 @@ export default async function ProductPage({ params }: PageProps) {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-white">
+    <div className="flex min-h-screen flex-col" style={{ background: "var(--color-background)" }}>
       <CheckoutHeader />
       <CheckoutStepper currentStep={1} />
 
       <main className="flex-1">
-        <div className="mx-auto max-w-6xl px-6 py-8">
-          {/* Split layout: sidebar (left) | form (right) */}
-          <div className="grid gap-10 lg:grid-cols-[380px_1fr]">
-            {/* Left — Product info */}
-            <aside className="order-2 lg:order-1">
+        <div className="mx-auto max-w-[1120px] px-6 py-10 lg:py-12">
+          {/* Split: Sidebar left (sticky) | Form right */}
+          <div className="grid gap-12 lg:grid-cols-[360px_1fr]">
+            {/* Left — Product sidebar */}
+            <aside className="order-2 lg:order-1 lg:sticky lg:top-[80px] lg:self-start">
               <ProductSidebar product={product} />
             </aside>
 
-            {/* Right — Registration form */}
+            {/* Right — Form area */}
             <div className="order-1 lg:order-2">
-              <RegistrationForm productSlug={slug} />
+              <div className="rounded-2xl border border-[var(--color-border)] bg-white p-6 shadow-[var(--shadow-card)] sm:p-8">
+                <RegistrationForm productSlug={slug} />
+              </div>
             </div>
           </div>
         </div>

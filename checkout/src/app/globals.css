@@ -1,81 +1,171 @@
 @import "tailwindcss";
 
-/* === Checkout Theme — Opt.me inspired, conversion-focused === */
+/* ══════════════════════════════════════════════════════════════
+   TheOpenCapital Checkout — Premium Fintech Aesthetic
+   Clean, trust-driven, conversion-optimized
+   ══════════════════════════════════════════════════════════════ */
 
 :root {
-  --color-background: #FFFFFF;
-  --color-foreground: #1A1A1A;
-  --color-muted: #F7F8FA;
+  /* Surface */
+  --color-background: #FAFBFC;
+  --color-foreground: #111827;
+  --color-muted: #F3F4F6;
   --color-muted-foreground: #6B7280;
   --color-border: #E5E7EB;
+  --color-border-focus: #10B981;
 
-  --color-primary: #22C55E;
+  /* Brand */
+  --color-primary: #10B981;
   --color-primary-foreground: #FFFFFF;
-  --color-primary-hover: #16A34A;
+  --color-primary-hover: #059669;
+  --color-primary-soft: #ECFDF5;
+  --color-primary-muted: #D1FAE5;
 
+  /* Semantic */
   --color-error: #EF4444;
-  --color-error-foreground: #FFFFFF;
+  --color-warning: #F59E0B;
+  --color-success: #10B981;
 
+  /* Card */
   --color-card: #FFFFFF;
-  --color-card-foreground: #1A1A1A;
+  --color-card-foreground: #111827;
+  --color-sidebar: #FFFFFF;
 
-  --color-sidebar: #F7F8FA;
-
-  --color-stepper-active: #22C55E;
+  /* Stepper */
+  --color-stepper-active: #10B981;
   --color-stepper-inactive: #D1D5DB;
   --color-stepper-line: #E5E7EB;
-  --color-stepper-complete: #22C55E;
+  --color-stepper-complete: #10B981;
+
+  /* Shadows */
+  --shadow-sm: 0 1px 2px rgba(0,0,0,0.04);
+  --shadow-md: 0 4px 12px rgba(0,0,0,0.06);
+  --shadow-lg: 0 8px 24px rgba(0,0,0,0.08);
+  --shadow-card: 0 1px 3px rgba(0,0,0,0.04), 0 1px 2px rgba(0,0,0,0.02);
 }
 
 body {
-  font-family: "Inter", system-ui, -apple-system, sans-serif;
   background-color: var(--color-background);
   color: var(--color-foreground);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  font-size: 14px;
-  line-height: 1.5;
+  font-size: 15px;
+  line-height: 1.6;
 }
 
-/* iOS zoom prevention */
-input, select, textarea {
-  font-size: 16px;
-}
+/* ── iOS zoom prevention ── */
+input, select, textarea { font-size: 16px; }
 
-/* Stepper connector animation */
-@keyframes stepper-fill {
-  from { width: 0; }
-  to { width: 100%; }
-}
-
-/* Smooth form transitions */
+/* ── Animations ── */
 @keyframes fade-up {
-  from { opacity: 0; transform: translateY(8px); }
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes scale-in {
+  from { opacity: 0; transform: scale(0.95); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes slide-down {
+  from { opacity: 0; transform: translateY(-8px); }
   to { opacity: 1; transform: translateY(0); }
 }
 
-.animate-fade-up {
-  animation: fade-up 0.3s ease-out;
-}
+.animate-fade-up { animation: fade-up 0.4s cubic-bezier(0.16, 1, 0.3, 1); }
+.animate-fade-in { animation: fade-in 0.3s ease-out; }
+.animate-scale-in { animation: scale-in 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
 
-/* Coupon link style */
+/* ── Stagger children ── */
+.stagger-children > * { animation: fade-up 0.4s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+.stagger-children > *:nth-child(1) { animation-delay: 0ms; }
+.stagger-children > *:nth-child(2) { animation-delay: 60ms; }
+.stagger-children > *:nth-child(3) { animation-delay: 120ms; }
+.stagger-children > *:nth-child(4) { animation-delay: 180ms; }
+.stagger-children > *:nth-child(5) { animation-delay: 240ms; }
+.stagger-children > *:nth-child(6) { animation-delay: 300ms; }
+.stagger-children > *:nth-child(7) { animation-delay: 360ms; }
+
+/* ── Form input base ── */
+.input-field {
+  width: 100%;
+  border-radius: 10px;
+  border: 1.5px solid var(--color-border);
+  background: white;
+  padding: 11px 14px;
+  font-size: 15px;
+  color: var(--color-foreground);
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.input-field::placeholder { color: #9CA3AF; }
+.input-field:focus {
+  border-color: var(--color-border-focus);
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.1);
+}
+.input-field:read-only { background: var(--color-muted); color: var(--color-muted-foreground); }
+
+/* ── Coupon link ── */
 .coupon-link {
   background: none;
-  border: 1px dashed var(--color-border);
-  border-radius: 6px;
-  padding: 8px 12px;
+  border: 1.5px dashed var(--color-border);
+  border-radius: 8px;
+  padding: 10px 14px;
   font-size: 13px;
   color: var(--color-primary);
   cursor: pointer;
   width: 100%;
   text-align: center;
-  transition: border-color 0.2s;
+  font-weight: 500;
+  transition: border-color 0.2s, background 0.2s;
 }
 .coupon-link:hover {
   border-color: var(--color-primary);
+  background: var(--color-primary-soft);
 }
 
-/* Security badge icons */
-.badge-icon-green { color: #22C55E; }
-.badge-icon-blue { color: #3B82F6; }
-.badge-icon-red { color: #EF4444; }
+/* ── CTA Button override ── */
+.cta-primary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 14px 24px;
+  border: none;
+  border-radius: 10px;
+  background: var(--color-primary);
+  color: white;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.1s, box-shadow 0.2s;
+  box-shadow: 0 2px 8px rgba(16, 185, 129, 0.25);
+}
+.cta-primary:hover {
+  background: var(--color-primary-hover);
+  box-shadow: 0 4px 16px rgba(16, 185, 129, 0.3);
+}
+.cta-primary:active { transform: scale(0.985); }
+.cta-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+/* ── Section divider ── */
+.section-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-muted-foreground);
+  letter-spacing: 0.02em;
+}
+
+/* ── Checkbox styled ── */
+.checkbox-custom {
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  accent-color: var(--color-primary);
+  cursor: pointer;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
