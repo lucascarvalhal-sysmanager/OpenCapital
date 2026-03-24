@@ -1,3 +1,5 @@
+import { OpenCapitalLogo } from "@/components/brand/open-capital-logo";
+
 export function CheckoutFooter() {
   const year = new Date().getFullYear();
 
@@ -7,9 +9,11 @@ export function CheckoutFooter() {
         <div className="flex flex-col gap-8 lg:flex-row lg:items-start lg:justify-between">
           {/* Left — Branding & legal */}
           <div className="space-y-3">
-            <p className="text-[18px] font-bold tracking-[-0.01em] text-[var(--color-foreground)]">
-              <span className="font-light">the</span>open<span className="text-[var(--color-primary)]">capital</span>
-            </p>
+            <OpenCapitalLogo
+              className="inline-flex items-center gap-2"
+              textClassName="text-[16px] font-semibold tracking-tight text-[var(--color-foreground)]"
+              markClassName="size-[18px] text-[var(--color-primary)]"
+            />
             <div className="flex flex-wrap items-center gap-1.5 text-[12px] text-[var(--color-muted-foreground)]">
               <span className="cursor-pointer underline-offset-2 hover:underline hover:text-[var(--color-foreground)] transition-colors">Termos de uso</span>
               <span className="text-[var(--color-border)]">·</span>
