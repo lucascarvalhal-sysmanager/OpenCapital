@@ -13,6 +13,8 @@ class ProductPayload(BaseModel):
     slug: str = Field(min_length=1, pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
     description: str = Field(min_length=1)
     image_url: str = Field(default="")
+    image_file_name: str | None = None
+    image_base64: str | None = None
     price_cash_cents: int = Field(gt=0)
     price_installment_total_cents: int = Field(gt=0)
     installments: int = Field(ge=1)

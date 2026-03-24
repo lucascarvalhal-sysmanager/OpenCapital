@@ -1,7 +1,7 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
-import { Loader2, Package, Pencil, Plus, Save, Trash2 } from "lucide-react";
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ImagePlus, Loader2, Package, Pencil, Plus, Save, Trash2, X } from "lucide-react";
 
 import { AdminPageShell } from "@/components/admin/admin-page-shell";
 import { Badge } from "@/components/ui/badge";
@@ -86,6 +86,19 @@ function fmtDate(iso: string): string {
   }
 }
 
+async function fileToBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const value = String(reader.result || "");
+      const base64 = value.includes(",") ? value.split(",")[1] : value;
+      resolve(base64);
+    };
+    reader.onerror = () => reject(new Error("Falha ao ler arquivo"));
+    reader.readAsDataURL(file);
+  });
+}
+
 /* ---------- Page ---------- */
 
 export default function AdminProductsPage() {
@@ -100,6 +113,9 @@ export default function AdminProductsPage() {
   const [form, setForm] = useState<ProductForm>(DEFAULT_FORM);
   const [showForm, setShowForm] = useState(false);
   const [autoSlug, setAutoSlug] = useState(true);
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const loadData = useCallback(async () => {
     setIsLoading(true);
@@ -153,6 +169,8 @@ export default function AdminProductsPage() {
     setEditingId(null);
     setForm(DEFAULT_FORM);
     setAutoSlug(true);
+    setImageFile(null);
+    setImagePreview(null);
     setShowForm(true);
   }
 
@@ -170,6 +188,8 @@ export default function AdminProductsPage() {
       status: product.status,
     });
     setAutoSlug(false);
+    setImageFile(null);
+    setImagePreview(product.image_url || null);
     setShowForm(true);
   }
 
@@ -178,6 +198,22 @@ export default function AdminProductsPage() {
     setEditingId(null);
     setForm(DEFAULT_FORM);
     setAutoSlug(true);
+    setImageFile(null);
+    setImagePreview(null);
+  }
+
+  function handleImageSelect(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setImageFile(file);
+    setImagePreview(URL.createObjectURL(file));
+  }
+
+  function clearImage() {
+    setImageFile(null);
+    setImagePreview(null);
+    setForm((f) => ({ ...f, image_url: "" }));
+    if (fileInputRef.current) fileInputRef.current.value = "";
   }
 
   async function handleSubmit(e: FormEvent) {
@@ -185,15 +221,21 @@ export default function AdminProductsPage() {
     setIsSaving(true);
     setError(null);
     try {
+      const body: Record<string, unknown> = { ...form };
+      if (imageFile) {
+        body.image_base64 = await fileToBase64(imageFile);
+        body.image_file_name = imageFile.name;
+      }
+
       if (editingId) {
         await apiRequest(`/api/v1/admin/products/${editingId}`, {
           method: "PATCH",
-          body: form,
+          body,
         });
       } else {
         await apiRequest("/api/v1/admin/products", {
           method: "POST",
-          body: form,
+          body,
         });
       }
       cancelForm();
@@ -288,11 +330,38 @@ export default function AdminProductsPage() {
               </div>
 
               <div>
-                <label className="mb-1 block text-caption font-medium text-muted-foreground">URL da Imagem</label>
-                <Input
-                  value={form.image_url}
-                  onChange={(e) => setForm((f) => ({ ...f, image_url: e.target.value }))}
-                  placeholder="https://..."
+                <label className="mb-1 block text-caption font-medium text-muted-foreground">Imagem do Produto</label>
+                {imagePreview ? (
+                  <div className="relative inline-block">
+                    <img
+                      src={imagePreview}
+                      alt="Preview"
+                      className="h-32 w-auto rounded-lg border border-border object-cover"
+                    />
+                    <button
+                      type="button"
+                      onClick={clearImage}
+                      className="absolute -right-2 -top-2 flex size-6 items-center justify-center rounded-full bg-foreground text-background hover:bg-foreground/80"
+                    >
+                      <X className="size-3.5" />
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="flex h-32 w-full items-center justify-center gap-2 rounded-lg border-2 border-dashed border-border text-caption text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
+                  >
+                    <ImagePlus className="size-5" />
+                    Clique para selecionar imagem
+                  </button>
+                )}
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/gif"
+                  onChange={handleImageSelect}
+                  className="hidden"
                 />
               </div>
 

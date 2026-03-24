@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import base64
+import binascii
+
 from fastapi import APIRouter, Depends, Query, Request, Response
 
 from app.api.deps import require_role
@@ -7,13 +10,54 @@ from app.core.response import success_response
 from app.core.security import UserContext
 from app.schemas.admin_products import ProductPayload
 from app.services.admin_products_service import AdminProductsService
+from app.services.file_service import FileService
 
 router = APIRouter(prefix="/api/v1/admin/products", tags=["admin-products"])
 ADMIN_USER_DEP = Depends(require_role("admin"))
 
+ALLOWED_IMAGE_TYPES = {"image/png", "image/jpeg", "image/webp", "image/gif"}
+MAX_IMAGE_SIZE = 5 * 1024 * 1024  # 5MB
+
 
 def get_admin_products_service() -> AdminProductsService:
     return AdminProductsService()
+
+
+def get_file_service() -> FileService:
+    return FileService()
+
+
+def _process_image_upload(payload: ProductPayload) -> str | None:
+    """If image_base64 is provided, upload to Firebase Storage and return the public URL."""
+    if not payload.image_base64 or not payload.image_file_name:
+        return None
+
+    try:
+        file_bytes = base64.b64decode(payload.image_base64, validate=True)
+    except (binascii.Error, ValueError):
+        return None
+
+    if len(file_bytes) > MAX_IMAGE_SIZE:
+        from app.core.exceptions import AppException
+        raise AppException(code="FILE_TOO_LARGE", detail="Imagem excede limite de 5MB", status_code=422)
+
+    # Detect extension from filename
+    ext = payload.image_file_name.rsplit(".", 1)[-1].strip().lower() if "." in payload.image_file_name else "png"
+    if ext not in {"png", "jpg", "jpeg", "webp", "gif"}:
+        ext = "png"
+
+    from uuid import uuid4
+    from app.core.firebase import get_storage_bucket
+
+    object_name = f"products/{uuid4().hex}.{ext}"
+    bucket = get_storage_bucket()
+    blob = bucket.blob(object_name)
+
+    content_type = f"image/{ext}" if ext != "jpg" else "image/jpeg"
+    blob.upload_from_string(file_bytes, content_type=content_type)
+    blob.make_public()
+
+    return blob.public_url
 
 
 @router.get("")
@@ -49,9 +93,13 @@ def create_product(
     user: UserContext = ADMIN_USER_DEP,
 ):
     request_id = getattr(request.state, "request_id", None)
-    data = get_admin_products_service().create_product(
-        payload=payload.model_dump(), user_uid=user.uid,
-    )
+
+    image_url = _process_image_upload(payload)
+    dump = payload.model_dump(exclude={"image_base64", "image_file_name"})
+    if image_url:
+        dump["image_url"] = image_url
+
+    data = get_admin_products_service().create_product(payload=dump, user_uid=user.uid)
     return success_response(data, request_id=request_id)
 
 
@@ -63,8 +111,14 @@ def update_product(
     user: UserContext = ADMIN_USER_DEP,
 ):
     request_id = getattr(request.state, "request_id", None)
+
+    image_url = _process_image_upload(payload)
+    dump = payload.model_dump(exclude={"image_base64", "image_file_name"})
+    if image_url:
+        dump["image_url"] = image_url
+
     data = get_admin_products_service().update_product(
-        product_id=product_id, payload=payload.model_dump(), user_uid=user.uid,
+        product_id=product_id, payload=dump, user_uid=user.uid,
     )
     return success_response(data, request_id=request_id)
 
