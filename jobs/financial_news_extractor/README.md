@@ -217,4 +217,3 @@ PYTHONPATH=$(pwd) agents/.venv/bin/pytest jobs/financial_news_extractor/tests/ -
 
 **Notícias duplicadas no banco:**
 - A consulta de idempotência verifica `link`. Certifique-se de que o campo `link` está indexado no Firestore para performance em produção.
-

@@ -75,7 +75,7 @@ jobs:
               "secrets": "",
               "cpu": "1",
               "memory": "1Gi",
-              "timeout": "30m"
+              "timeout": "45m"
             }
           ]'
 
