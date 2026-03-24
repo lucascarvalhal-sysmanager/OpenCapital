@@ -302,4 +302,3 @@ PYTHONPATH=$(pwd) agents/.venv/bin/pytest agents/financial_news_curator/tests/ -
 **`news_classifier.md` ou `news_*.md` não são criados**
 - Verifique permissão de escrita na pasta `agents/financial_news_curator/`.
 - Em ambientes containerizados, certifique-se de que o diretório de trabalho é gravável.
-
