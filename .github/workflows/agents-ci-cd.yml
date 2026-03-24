@@ -104,7 +104,7 @@ jobs:
               "secrets": "",
               "deploy_flags": "",
               "cpu": "2",
-              "memory": "2Gi",
+              "memory": "4Gi",
               "timeout": "5m"
             }
           ]'
