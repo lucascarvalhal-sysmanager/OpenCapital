@@ -9,6 +9,7 @@ class Settings(BaseSettings):
     app_name: str = "ai-finance-app-backend"
     log_level: str = "INFO"
     frontend_url: str = "http://localhost:3000"
+    checkout_url: str = "http://localhost:3001"
     firebase_project_id: str | None = None
     firebase_storage_bucket: str | None = None
     firebase_credentials_json: str | None = None

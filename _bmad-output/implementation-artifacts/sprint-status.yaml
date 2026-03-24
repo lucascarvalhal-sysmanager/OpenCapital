@@ -159,8 +159,8 @@ development_status:
   # Epic 14: Checkout & Billing (Modulo Independente — Stripe)
   # Aprovado via Sprint Change Proposal 2026-03-24
   # Substitui Hotmart. Subdominio checkout.theopencapital.com.br
-  epic-14: backlog
-  14-1-setup-do-modulo-checkout-frontend: backlog
+  epic-14: in-progress
+  14-1-setup-do-modulo-checkout-frontend: review
   14-2-pagina-de-cadastro-do-checkout: backlog
   14-3-pagina-de-pagamento-stripe: backlog
   14-4-pagina-de-confirmacao: backlog

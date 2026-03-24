@@ -41,7 +41,7 @@ logger = structlog.get_logger("app")
 
 app = FastAPI(title=settings.app_name)
 
-allow_origins = [settings.frontend_url]
+allow_origins = [settings.frontend_url, settings.checkout_url]
 if settings.app_env.lower() == "production" and "*" in allow_origins:
     raise RuntimeError("CORS wildcard is forbidden in production")
 
@@ -62,7 +62,7 @@ async def security_headers_middleware(request: Request, call_next):
         csrf_exempt = ("/api/v1/webhooks", "/api/v1/checkout", "/api/v1/signals")
         if not any(request.url.path.startswith(p) for p in csrf_exempt):
             origin = request.headers.get("Origin")
-            if origin != settings.frontend_url:
+            if origin not in (settings.frontend_url, settings.checkout_url):
                 request_id = getattr(request.state, "request_id", None)
                 body, status_code = error_response(
                     code="CSRF_FAILED",
