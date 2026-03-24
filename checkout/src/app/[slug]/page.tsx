@@ -5,7 +5,6 @@ import { CheckoutHeader } from "@/components/CheckoutHeader";
 import { CheckoutStepper } from "@/components/CheckoutStepper";
 import { ProductSidebar } from "@/components/ProductSidebar";
 import { RegistrationForm } from "@/components/RegistrationForm";
-import { SecurityBadges } from "@/components/SecurityBadges";
 import { CheckoutFooter } from "@/components/CheckoutFooter";
 import { WhatsAppFAB } from "@/components/WhatsAppFAB";
 import type { Product } from "@/types/product";
@@ -29,23 +28,22 @@ export default async function ProductPage({ params }: PageProps) {
   }
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="flex min-h-screen flex-col bg-white">
       <CheckoutHeader />
       <CheckoutStepper currentStep={1} />
 
       <main className="flex-1">
-        <div className="mx-auto max-w-5xl px-6 py-8">
-          {/* Split layout: product sidebar + registration form */}
-          <div className="grid gap-8 lg:grid-cols-[380px_1fr]">
-            {/* Left — Product info (visible on desktop, stacked on mobile) */}
-            <div className="order-first">
+        <div className="mx-auto max-w-6xl px-6 py-8">
+          {/* Split layout: sidebar (left) | form (right) */}
+          <div className="grid gap-10 lg:grid-cols-[380px_1fr]">
+            {/* Left — Product info */}
+            <aside className="order-2 lg:order-1">
               <ProductSidebar product={product} />
-            </div>
+            </aside>
 
             {/* Right — Registration form */}
-            <div className="space-y-6">
+            <div className="order-1 lg:order-2">
               <RegistrationForm productSlug={slug} />
-              <SecurityBadges />
             </div>
           </div>
         </div>

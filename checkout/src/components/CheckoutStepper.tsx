@@ -13,41 +13,30 @@ type CheckoutStepperProps = {
 
 export function CheckoutStepper({ currentStep }: CheckoutStepperProps) {
   return (
-    <div className="sticky top-14 z-40 border-b border-border bg-white">
-      <div className="mx-auto flex max-w-5xl items-center justify-center gap-2 px-6 py-3 sm:gap-4">
+    <div className="sticky top-0 z-40 border-b border-border bg-white">
+      <div className="mx-auto flex max-w-2xl items-center justify-between px-6 py-4">
         {STEPS.map((step, i) => {
           const isActive = step.num === currentStep;
           const isComplete = step.num < currentStep;
 
           return (
-            <div key={step.num} className="flex items-center gap-2 sm:gap-4">
-              {i > 0 && (
+            <div key={step.num} className="flex items-center" style={{ flex: i < STEPS.length - 1 ? 1 : "none" }}>
+              {/* Step indicator */}
+              <div className="flex items-center gap-2.5">
                 <div
                   className={cn(
-                    "hidden h-px w-8 sm:block",
-                    isComplete ? "bg-primary" : "bg-border",
-                  )}
-                />
-              )}
-
-              <div className="flex items-center gap-2">
-                {/* Circle */}
-                <div
-                  className={cn(
-                    "flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-bold transition-colors",
-                    isComplete && "bg-primary text-white",
-                    isActive && "bg-primary text-white",
-                    !isActive && !isComplete && "bg-muted text-muted-foreground",
+                    "flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-bold transition-all",
+                    isComplete && "bg-stepper-complete text-white",
+                    isActive && "bg-stepper-active text-white",
+                    !isActive && !isComplete && "border-2 border-stepper-inactive bg-white text-stepper-inactive",
                   )}
                 >
-                  {isComplete ? <Check className="size-4" /> : step.num}
+                  {isComplete ? <Check className="size-4" strokeWidth={3} /> : step.num}
                 </div>
-
-                {/* Label */}
                 <span
                   className={cn(
-                    "hidden text-sm sm:block",
-                    isActive && "font-semibold text-foreground",
+                    "hidden text-[13px] sm:block",
+                    isActive && "font-semibold text-primary",
                     isComplete && "font-medium text-primary",
                     !isActive && !isComplete && "text-muted-foreground",
                   )}
@@ -55,6 +44,18 @@ export function CheckoutStepper({ currentStep }: CheckoutStepperProps) {
                   {step.label}
                 </span>
               </div>
+
+              {/* Connector line */}
+              {i < STEPS.length - 1 && (
+                <div className="mx-4 h-px flex-1 bg-stepper-line">
+                  <div
+                    className={cn(
+                      "h-full bg-stepper-complete transition-all duration-500",
+                      isComplete ? "w-full" : "w-0",
+                    )}
+                  />
+                </div>
+              )}
             </div>
           );
         })}

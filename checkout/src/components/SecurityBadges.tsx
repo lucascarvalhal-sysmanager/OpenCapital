@@ -1,25 +1,26 @@
 import { Lock, ShieldCheck, Star } from "lucide-react";
 
-const BADGES = [
-  { icon: Lock, label: "Compra", accent: "Segura" },
-  { icon: Star, label: "Conteudo 100%", accent: "Exclusivo" },
-  { icon: ShieldCheck, label: "Seus dados", accent: "Protegidos" },
-] as const;
-
 export function SecurityBadges() {
   return (
-    <div className="flex flex-wrap items-center justify-center gap-4">
-      {BADGES.map((badge) => (
-        <div
-          key={badge.accent}
-          className="flex items-center gap-2 rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground"
-        >
-          <badge.icon className="size-4 text-primary" />
-          <span>
-            {badge.label} <strong className="text-foreground">{badge.accent}</strong>
-          </span>
-        </div>
-      ))}
+    <div className="flex flex-wrap items-center justify-center gap-6 py-4">
+      <div className="flex flex-col items-center gap-1.5 text-center">
+        <Lock className="size-5 badge-icon-green" />
+        <span className="text-xs text-muted-foreground">
+          Sua compra<br /><strong className="text-foreground">Segura</strong>
+        </span>
+      </div>
+      <div className="flex flex-col items-center gap-1.5 text-center">
+        <Star className="size-5 badge-icon-blue" />
+        <span className="text-xs text-muted-foreground">
+          Conteudo 100%<br /><strong className="text-foreground">Exclusivo</strong>
+        </span>
+      </div>
+      <div className="flex flex-col items-center gap-1.5 text-center">
+        <ShieldCheck className="size-5 badge-icon-red" />
+        <span className="text-xs text-muted-foreground">
+          Seus dados<br /><strong className="text-foreground">Protegidos</strong>
+        </span>
+      </div>
     </div>
   );
 }
