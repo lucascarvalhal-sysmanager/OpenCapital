@@ -50,17 +50,23 @@ jobs:
             {
               "folder": "assets_extractor",
               "job_name": "assets-extractor",
-              "env_vars": ""
+              "service_account": "",
+              "env_vars": "",
+              "secrets": ""
             },
             {
               "folder": "assets_extractor_backfill",
               "job_name": "assets-extractor-backfill",
-              "env_vars": ""
+              "service_account": "",
+              "env_vars": "",
+              "secrets": ""
             },
             {
               "folder": "financial_news_extractor",
               "job_name": "financial-news-extractor",
-              "env_vars": "RSS_FEEDS=${{ vars.RSS_FEEDS }}"
+              "service_account": "${{ vars.NEWS_EXTRACTOR_SA }}",
+              "env_vars": "RSS_FEEDS=${{ vars.NEWS_EXTRACTOR_RSS_FEED }}",
+              "secrets": ""
             }
           ]'
 
@@ -131,13 +137,22 @@ jobs:
       - name: Deploy to Cloud Run Job
         run: |
           SA_FLAG=""
-          if [ -n "${{ vars.GCP_CLOUD_RUN_JOBS_RUNTIME_SA }}" ]; then
-            SA_FLAG="--service-account=${{ vars.GCP_CLOUD_RUN_JOBS_RUNTIME_SA }}"
+          FINAL_SA="${{ matrix.job.service_account }}"
+          if [ -z "$FINAL_SA" ]; then
+            FINAL_SA="${{ vars.GCP_CLOUD_RUN_JOBS_RUNTIME_SA }}"
+          fi
+          if [ -n "$FINAL_SA" ]; then
+            SA_FLAG="--service-account=$FINAL_SA"
           fi
 
           ENV_VARS="GOOGLE_CLOUD_PROJECT=${{ vars.GCP_PROJECT_ID }}"
           if [ -n "${{ matrix.job.env_vars }}" ]; then
             ENV_VARS="$ENV_VARS,${{ matrix.job.env_vars }}"
+          fi
+
+          SECRETS_FLAG=""
+          if [ -n "${{ matrix.job.secrets }}" ]; then
+            SECRETS_FLAG="--set-secrets=${{ matrix.job.secrets }}"
           fi
 
           if gcloud run jobs describe ${{ matrix.job.job_name }} --region ${{ vars.GCP_REGION }} >/dev/null 2>&1; then
@@ -146,12 +161,14 @@ jobs:
               --image ${{ env.IMAGE_URI }} \
               --region ${{ vars.GCP_REGION }} \
               $SA_FLAG \
-              --set-env-vars "$ENV_VARS"
+              --set-env-vars "$ENV_VARS" \
+              $SECRETS_FLAG
           else
             echo "Creating new Job: ${{ matrix.job.job_name }}"
             gcloud run jobs create ${{ matrix.job.job_name }} \
               --image ${{ env.IMAGE_URI }} \
               --region ${{ vars.GCP_REGION }} \
               $SA_FLAG \
-              --set-env-vars "$ENV_VARS"
+              --set-env-vars "$ENV_VARS" \
+              $SECRETS_FLAG
           fi
