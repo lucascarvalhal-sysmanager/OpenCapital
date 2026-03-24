@@ -161,7 +161,7 @@ development_status:
   # Substitui Hotmart. Subdominio checkout.theopencapital.com.br
   epic-14: in-progress
   14-1-setup-do-modulo-checkout-frontend: review
-  14-2-pagina-de-cadastro-do-checkout: backlog
+  14-2-pagina-de-cadastro-do-checkout: review
   14-3-pagina-de-pagamento-stripe: backlog
   14-4-pagina-de-confirmacao: backlog
   14-5-webhooks-stripe-e-provisionamento: backlog
