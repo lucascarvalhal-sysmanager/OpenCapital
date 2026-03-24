@@ -3,35 +3,39 @@ stepsCompleted: [1, 2, 3, 4, 5, 6, 7, 8]
 lastStep: 8
 status: 'complete'
 completedAt: '2026-03-05'
+lastEdited: '2026-03-24'
 inputDocuments: [product-brief-ai-finance-app-2026-03-02.md, prd.md, ux-design-specification.md]
 workflowType: 'architecture'
 project_name: 'ai-finance-app'
 user_name: 'Alex'
 date: '2026-03-05'
 rewriteReason: 'PRD atualizado: Firebase Auth + Firestore, remoção PostgreSQL/Redis/JWT, 2 workspaces, Panda Video API + Zoom'
+editHistory:
+  - date: '2026-03-24'
+    changes: 'Migracao Hotmart → Stripe checkout proprio. Monorepo 2 → 3 workspaces (+ checkout). Novo Cloud Run service. Stripe como dependencia. Catalogo de produtos. Colecoes orders/products/webhook_events adicionadas'
 ---
 
 # Architecture Decision Document
 
-_Reescrita completa baseada no PRD atualizado (2026-03-05). Mudanças estruturais: Firebase Auth + Firestore substitui PostgreSQL/Redis/JWT, monorepo reduzido para 2 workspaces (frontend + backend), educação via Panda Video API + Zoom._
+_Reescrita completa baseada no PRD atualizado (2026-03-05). Atualizado em 2026-03-24: migracao Hotmart → Stripe checkout proprio, monorepo expandido para 3 workspaces (frontend + backend + checkout), novo Cloud Run service para checkout._
 
 ## Project Context Analysis
 
 ### Requirements Overview
 
 **Requisitos Funcionais:**
-54 FRs organizados em 9 dominios funcionais. O core arquitetural gira em torno da infraestrutura de consumo de agentes de IA (FR7-FR11) expostos por runtimes externos e consumidos pela plataforma via facade backend. Modos de operacao (FR12-FR15) e aprendizado adaptativo (FR16-FR19) sao Phase 2. Suportado por autenticacao Firebase Auth + Hotmart webhooks (FR1-FR6), dashboard de performance (FR20-FR24), educacao integrada com Panda Video + Zoom (FR25-FR31), gamificacao transversal (FR32-FR38), input operacional batch (FR39-FR42), painel administrativo (FR43-FR46), suporte e compliance (FR47-FR54).
+62 FRs organizados em 10 dominios funcionais. O core arquitetural gira em torno da infraestrutura de consumo de agentes de IA (FR7-FR11) expostos por runtimes externos e consumidos pela plataforma via facade backend. Modos de operacao (FR12-FR15) e aprendizado adaptativo (FR16-FR19) sao Phase 2. Suportado por autenticacao Firebase Auth + checkout proprio Stripe (FR1-FR6, FR80-FR87), dashboard de performance (FR20-FR24), educacao integrada com Panda Video + Zoom (FR25-FR31), gamificacao transversal (FR32-FR38), painel administrativo com catalogo de produtos (FR43-FR46, FR85), suporte e compliance (FR47-FR54), checkout e billing independente (FR80-FR87).
 
 Implicacoes arquiteturais:
 - Firebase Auth + Firestore como stack unica de backend — simplifica infra, elimina ORM e migrations
 - Agentes de IA consumidos (nao construidos) — plataforma precisa de registry + camada de abstracao de runtime para consumir APIs externas sem acoplamento de UX
 - Panda Video API para videos gravados + Zoom para aulas ao vivo — duas integracoes externas de educacao
 - Admin cadastra agentes dinamicamente — registry em Firestore com CRUD
-- Dados fluem de multiplas fontes (operador, Hotmart, Panda Video) para multiplos consumidores (dashboards, gamificacao)
+- Dados fluem de multiplas fontes (checkout Stripe, Panda Video, Pluggy) para multiplos consumidores (dashboards, gamificacao)
 
 **Requisitos Nao-Funcionais:**
 - **Performance:** FCP < 2s, TTI < 4s, dashboard < 3s, streaming < 500ms quando aplicavel, API < 1s, Lighthouse > 70
-- **Seguranca:** TLS 1.3, AES-256 em repouso, Firebase Auth com custom claims, RBAC 4 roles, validacao webhooks Hotmart, rate limiting, CSRF/XSS prevention
+- **Seguranca:** TLS 1.3, AES-256 em repouso, Firebase Auth com custom claims, RBAC 4 roles, validacao webhooks Stripe (signing secret), rate limiting, CSRF/XSS prevention
 - **Escalabilidade:** 10.000 usuarios simultaneos, suporte a 10x sem redesign, streams apenas sob demanda, Firestore com design de colecoes otimizado
 - **Confiabilidade:** 99.9% uptime, zero data loss, failover automatico, degradacao graciosa por agente
 - **Compliance:** LGPD completo, CNPI/CVM (auditoria), logs imutaveis, disclaimer obrigatorio
@@ -41,17 +45,16 @@ Implicacoes arquiteturais:
 
 - Dominio primario: Full-stack (SPA + API + Firebase + runtime abstraction + optional streaming + batch processing)
 - Nivel de complexidade: Alto
-- Componentes arquiteturais estimados: ~10-12 (auth, API, agent registry, agent runtime integration, optional streaming, gamification engine, education service, operator panel, admin panel, audit logger, file storage)
+- Componentes arquiteturais estimados: ~12-14 (auth, API, agent registry, agent runtime integration, optional streaming, gamification engine, education service, checkout module, product catalog, stripe billing, admin panel, audit logger, file storage)
 
 ### Technical Constraints & Dependencies
 
 - **Runtimes de agentes externos:** Agentes provisionados externamente em Cloud Run — comunicacao via HTTP/stream, necessita timeout, retry, circuit breaker e normalizacao de contrato
-- **Hotmart:** Billing 100% externo — plataforma depende de webhooks para provisionamento. Sem Hotmart, sem acesso
-- **Firebase Auth:** Autenticacao gerenciada — custom claims para RBAC, provisionamento via webhook Hotmart
+- **Stripe:** Billing proprio via checkout em subdominio dedicado (`checkout.theopencapital.com.br`). PaymentIntent API para Pix e cartao. Webhooks para lifecycle de pagamento (succeeded, failed, refunded). Stripe Elements para PCI compliance
+- **Firebase Auth:** Autenticacao gerenciada — custom claims para RBAC, provisionamento via checkout Stripe
 - **Firebase Firestore:** Banco de dados principal — NoSQL document-based, security rules para isolamento por usuario
 - **Panda Video:** API para videos gravados — listagem, organizacao por categorias, embed do player. Dependencia externa
 - **Zoom:** Aulas ao vivo — link/embed de sala. Admin cadastra links na plataforma
-- **Nelogica:** Input manual via operador no MVP — sem API direta. Dados sao batch, nao real-time
 - **Chat de suporte:** Widget de terceiro embeddado — dependencia externa
 - **Horarios de operacao:** B3 (10h-17h) + cripto 24/7 — sistema precisa operar em dois regimes
 
@@ -87,10 +90,10 @@ Full-stack split (Next.js frontend + FastAPI backend) baseado nos requisitos do 
 | FastAPI scaffold manual | Backend production-ready, async, tipado | Sem ORM necessario (Firestore SDK direto) | Adotado para backend |
 | Firebase + Next.js (full-stack) | Tudo integrado | Lock-in total, menos controle no backend | Descartado — backend Python necessario para facade de runtime, auditoria e contratos |
 
-### Selected Starter: Monorepo com 2 Workspaces
+### Selected Starter: Monorepo com 3 Workspaces
 
 **Rationale:**
-O projeto exige dois dominios tecnologicos distintos (frontend SPA, API Python) com ciclos de deploy independentes. Firebase substitui a necessidade de um terceiro workspace de banco de dados/infra. Agentes sao consumidos via runtimes externos (time externo), nao construidos dentro do projeto. Cloud Run suporta deploy independente de cada servico e dos runtimes consumidos.
+O projeto exige tres dominios tecnologicos distintos: app principal (frontend SPA autenticado), checkout (frontend publico em subdominio) e API Python (backend compartilhado). Cada um com ciclo de deploy independente. Firebase substitui a necessidade de um workspace de banco de dados/infra. Agentes sao consumidos via runtimes externos (time externo), nao construidos dentro do projeto. Cloud Run suporta deploy independente de cada servico.
 
 **Initialization Commands:**
 
@@ -125,8 +128,9 @@ mkdir -p backend/app
 - Backend: pytest + httpx (async test client)
 
 **Code Organization:**
-- Monorepo com 2 workspaces independentes
-- Frontend: App Router (app/), components/, lib/, hooks/
+- Monorepo com 3 workspaces independentes
+- Frontend (app): App Router (app/), components/, lib/, hooks/
+- Checkout (publico): App Router, SSR, Stripe Elements, paginas de produto/cadastro/pagamento/confirmacao
 - Backend: app/api/ (routes), app/core/ (config, security), app/services/ (business logic)
 
 **Development Experience:**
@@ -141,7 +145,7 @@ mkdir -p backend/app
 
 **Critical Decisions (Block Implementation):**
 - Data architecture: Firebase Firestore + Firebase Auth (custom claims)
-- Auth: Hotmart webhooks -> Firebase Auth user creation + custom claims para RBAC
+- Auth: Checkout Stripe -> Firebase Auth user creation + custom claims para RBAC
 - API: REST (FastAPI) + streaming opcional sob demanda
 - Frontend: Next.js 16 + TanStack Query + Zustand
 - Deploy: GitHub Actions -> Cloud Run (DEV + PROD)
@@ -175,8 +179,7 @@ mkdir -p backend/app
 ```
 users/{userId}
   - email, displayName, role, traderLevel, xp, rank, streak, createdAt, updatedAt
-  - assessmentCompleted, termsAccepted, hotmartSubscriptionId
-  /subscriptions/{subId} - hotmart data, status, dates
+  - assessmentCompleted, termsAccepted, subscriptionStatus, subscriptionExpiresAt
 
 agent_configs/{agentId}
   - name, description, type, markets[], status (active/inactive)
@@ -223,12 +226,33 @@ users/{userId}/xp_events/{eventId}
 leaderboard/{period}
   - rankings[]: {userId, displayName, xp, rank, position}
   - updatedAt
+
+products/{productId}
+  - name, slug, description, imageUrl
+  - priceCashCents, priceInstallmentTotalCents, installments
+  - paymentMethods[] (pix, card), status (active/inactive)
+  - createdAt, updatedAt, createdBy
+
+orders/{orderId}
+  - orderId, userUid, productSlug
+  - amountCents, paymentMethod, installments
+  - status (pending/paid/failed/refunded)
+  - stripePaymentIntentId, xpromo
+  - createdAt, updatedAt, paidAt
+
+webhook_events/{eventId}
+  - status (processing/processed/ignored), eventType
+  - processedByRequestId, createdAt, updatedAt
+  (idempotencia — previne processamento duplicado de webhooks Stripe)
 ```
 
 **Firestore Security Rules (principios):**
 - Cada usuario le/escreve apenas seus proprios dados
 - `audit_logs`: apenas backend (Admin SDK) escreve; ninguem deleta
 - `agent_configs`: apenas role admin escreve
+- `products`: apenas role admin escreve; endpoint publico le produtos ativos
+- `orders`: backend (Admin SDK) escreve via checkout/webhooks; usuario le seus proprios
+- `webhook_events`: apenas backend (Admin SDK) escreve (idempotencia)
 - `education_*`: apenas role admin escreve, traders leem
 - `operations`: apenas role operador escreve, traders leem seus proprios dados
 - Rate limiting via Cloud Functions ou middleware backend
@@ -238,29 +262,45 @@ leaderboard/{period}
 | Decisao | Escolha | Rationale |
 |---------|---------|-----------|
 | Auth provider | Firebase Auth | Managed, SDKs oficiais Python/JS, custom claims, integracao Firestore |
-| User provisioning | Hotmart webhook -> backend cria user via Firebase Admin SDK | Compra no Hotmart = conta criada automaticamente |
+| User provisioning | Checkout Stripe -> backend cria user via Firebase Admin SDK | Registro no checkout + pagamento = conta criada e ativada |
 | RBAC | Firebase Auth custom claims (role: trader/operador/admin/suporte) | Propagado automaticamente no ID token, verificavel no frontend e backend |
 | Token strategy | Firebase ID tokens (1h auto-refresh) | Gerenciado pelo SDK, sem implementacao manual de JWT/refresh |
-| Webhook validation | Assinatura HMAC do Hotmart | Prevenir falsificacao de webhooks |
+| Webhook validation | Stripe webhook signing secret | Prevenir falsificacao de webhooks |
 | Encryption at rest | Firestore encryption (Google-managed) | Dados financeiros sensiveis, encryption transparente |
 | Encryption in transit | TLS 1.3 | Padrao de seguranca |
 | Rate limiting | Middleware FastAPI (in-memory ou Firestore counters) | Protecao contra abuso, por IP + por usuario |
 | LGPD | Consentimento explicito, soft-delete com retencao, endpoint de exclusao/portabilidade | Compliance obrigatorio |
 
-**Fluxo de autenticacao:**
+**Fluxo de autenticacao (checkout proprio):**
 
 ```
-1. Usuario compra no Hotmart
-2. Hotmart envia webhook POST /api/v1/webhooks/hotmart
-3. Backend valida assinatura HMAC
-4. Backend cria usuario no Firebase Auth (email + senha temporaria)
-5. Backend seta custom claims: {role: "trader", subscription: "active"}
-6. Backend cria documento em users/{userId} no Firestore
-7. Email enviado ao usuario com credenciais
-8. Usuario faz login via Firebase Auth (frontend SDK)
-9. Frontend recebe ID token com custom claims
-10. Todas as requests ao backend incluem ID token no header Authorization
-11. Backend verifica token via Firebase Admin SDK + checa custom claims
+1. Visitante acessa checkout.theopencapital.com.br e escolhe produto
+2. Visitante preenche cadastro em /[product-slug]/cadastro
+3. POST /api/v1/checkout/register -> backend cria usuario no Firebase Auth (email + senha)
+4. Backend seta custom claims: {role: "trader", subscription: "pending"}
+5. Backend cria documento em users/{userId} no Firestore
+6. Usuario avanca para /[product-slug]/pagamento
+7. POST /api/v1/checkout/create-payment-intent -> Stripe PaymentIntent criado
+8. Usuario paga via Pix ou cartao (Stripe Elements)
+9. Stripe envia webhook payment_intent.succeeded -> POST /api/v1/checkout/webhooks/stripe
+10. Backend valida webhook signing secret
+11. Backend atualiza custom claims: {subscription: "active", subscription_expires_at: +365d}
+12. Backend atualiza order status para "paid"
+13. Email de boas-vindas enviado via ActiveCampaign
+14. Usuario faz login no app principal via Firebase Auth (frontend SDK)
+15. Frontend recebe ID token com custom claims
+16. Todas as requests ao backend incluem ID token no header Authorization
+17. Backend verifica token via Firebase Admin SDK + checa custom claims
+```
+
+**Fluxo de revogacao (reembolso):**
+
+```
+1. Stripe envia webhook charge.refunded -> POST /api/v1/checkout/webhooks/stripe
+2. Backend valida webhook signing secret
+3. Backend atualiza order status para "refunded"
+4. Backend atualiza custom claims: {subscription: "cancelled"}
+5. Proximo request do usuario retorna 403
 ```
 
 ### API & Communication Patterns
@@ -302,12 +342,12 @@ leaderboard/{period}
 | Decisao | Escolha | Rationale |
 |---------|---------|-----------|
 | Cloud | GCP + Firebase | Cloud Run, Firebase (Auth + Firestore + Storage) |
-| Compute | Cloud Run (2 servicos: frontend + backend) | Serverless, auto-scaling, pay-per-use |
+| Compute | Cloud Run (3 servicos: frontend + backend + checkout) | Serverless, auto-scaling, pay-per-use |
 | Database | Firebase Firestore | Managed, serverless, auto-scaling, security rules |
 | Auth | Firebase Auth | Managed, custom claims, SDKs oficiais |
 | File storage | Firebase Storage | PDFs, planilhas, integrado com Firebase Auth |
-| Secrets | Google Secret Manager | Chaves API (Hotmart, Panda Video), webhook secrets |
-| CI/CD | GitHub Actions | 2 pipelines: frontend + backend, deploy automatico |
+| Secrets | Google Secret Manager | Chaves API (Stripe, Panda Video), Stripe webhook signing secret |
+| CI/CD | GitHub Actions | 3 pipelines: frontend + backend + checkout, deploy automatico |
 | Environments | DEV + PROD | Projetos Firebase separados (dev/prod), Cloud Run separado |
 | Monitoring | Cloud Monitoring + Cloud Logging | Nativo GCP, sem custo adicional |
 | DNS/SSL | Cloud Run managed HTTPS | TLS automatico |
@@ -319,11 +359,12 @@ leaderboard/{period}
 2. Backend FastAPI (auth middleware, Firestore integration, API REST)
 3. Frontend Next.js (setup, shadcn, Firebase Auth, routing)
 4. Integracao frontend <-> backend (TanStack Query + Firebase real-time)
-5. Integracoes externas (Hotmart webhooks, Panda Video API, Zoom)
-6. CI/CD GitHub Actions
+5. Integracoes externas (Stripe checkout/webhooks, Panda Video API, Zoom)
+6. Checkout frontend (Next.js SSR, subdominio)
+7. CI/CD GitHub Actions (3 pipelines)
 
 **Cross-Component Dependencies:**
-- Auth permeia tudo: Hotmart -> backend (Firebase Admin SDK) -> frontend (Firebase JS SDK) -> custom claims em cada endpoint
+- Auth permeia tudo: Checkout Stripe -> backend (Firebase Admin SDK) -> frontend (Firebase JS SDK) -> custom claims em cada endpoint
 - Firestore e compartilhado: backend escreve (Admin SDK), frontend le (JS SDK com security rules)
 - Audit logs sao escritos por: agent_service (recomendacoes), admin actions, operator panel (input dados)
 - Gamificacao escuta eventos de: educacao, login diario, exploracao de agentes — service layer no backend
@@ -388,21 +429,21 @@ backend/
 │   │   │   ├── dashboard_router.py    # FR20-FR24: performance, historico
 │   │   │   ├── education_router.py    # FR25-FR31: aulas, videos, biblioteca
 │   │   │   ├── gamification_router.py # FR32-FR38: XP, missoes, ranking
-│   │   │   ├── operator_router.py     # FR39-FR42: input Nelogica
-│   │   │   ├── admin_router.py        # FR43-FR46: CRUD, metricas
-│   │   │   ├── support_router.py      # FR47-FR49: suporte
-│   │   │   └── webhooks_router.py     # Hotmart webhooks
+│   │   │   ├── checkout_router.py      # FR80-FR87: registro, pagamento, orders, webhooks Stripe
+│   │   │   ├── admin_router.py        # FR43-FR46, FR85: CRUD, metricas, produtos
+│   │   │   └── support_router.py      # FR47-FR49: suporte
 │   │   ├── deps.py                    # get_current_user, require_role
 │   │   └── agents_stream_router.py   # Stream endpoints opcionais (agentes conversacionais)
 │   ├── services/
 │   │   ├── __init__.py
-│   │   ├── auth_service.py           # Firebase Auth, Hotmart webhook processing
+│   │   ├── auth_service.py           # Firebase Auth, user provisioning
 │   │   ├── user_service.py
 │   │   ├── agent_service.py          # Agent runtime abstraction + envelope canonico
 │   │   ├── dashboard_service.py
 │   │   ├── education_service.py      # Panda Video API + Zoom + materiais
 │   │   ├── gamification_service.py   # XP engine, events
-│   │   ├── operator_service.py
+│   │   ├── stripe_service.py          # Stripe PaymentIntent, webhooks, orders, provisionamento
+│   │   ├── product_service.py         # CRUD catalogo de produtos
 │   │   ├── audit_service.py          # Logging imutavel (Firestore)
 │   │   └── file_service.py           # Firebase Storage upload/download
 │   ├── core/
@@ -418,9 +459,10 @@ backend/
 │       ├── common.py                 # ApiResponse, PaginatedResponse, ErrorResponse
 │       ├── user.py
 │       ├── agent.py
+│       ├── checkout.py                # CheckoutUserRegistration, PaymentIntent, Order
+│       ├── product.py                 # Product CRUD schemas
 │       ├── education.py
-│       ├── gamification.py
-│       └── operator.py
+│       └── gamification.py
 ├── tests/
 │   ├── conftest.py                   # Fixtures: firebase mock, client, auth
 │   ├── api/
@@ -704,11 +746,11 @@ frontend/
 - Backend -> Agent Runtime: 3 retries com backoff exponencial (tenacity/httpx)
 - Backend -> Panda Video API: 2 retries com backoff
 - Frontend -> Backend: TanStack Query retry (3x, backoff)
-- Hotmart webhooks: Hotmart faz retry proprio; backend idempotente via `request_id`
+- Stripe webhooks: Stripe faz retry proprio; backend idempotente via `webhook_events` collection
 
 **Authentication Flow:**
 - Firebase ID token expirado -> SDK faz refresh automatico
-- Subscription cancelada (webhook Hotmart) -> custom claim atualizado -> proximo request retorna `403`
+- Subscription cancelada (webhook Stripe refund ou expiracao) -> custom claim atualizado -> proximo request retorna `403`
 - Frontend: `onAuthStateChanged` listener mantem estado sincronizado
 
 ### Enforcement Guidelines
@@ -745,8 +787,9 @@ ai-finance-app/
 ├── .gitignore
 ├── .github/
 │   └── workflows/
-│       ├── frontend-ci-cd.yml       # Build, test, deploy frontend
-│       └── backend-ci-cd.yml        # Build, test, deploy backend
+│       ├── frontend-ci-cd.yml       # Build, test, deploy frontend (app)
+│       ├── backend-ci-cd.yml        # Build, test, deploy backend
+│       └── checkout-ci-cd.yml       # Build, test, deploy checkout frontend
 │
 ├── frontend/
 │   ├── package.json
@@ -766,6 +809,45 @@ ai-finance-app/
 │   │   └── types/
 │   ├── __tests__/
 │   └── public/
+│
+├── checkout/                             # Checkout frontend (subdominio publico)
+│   ├── package.json
+│   ├── next.config.ts
+│   ├── tailwind.config.ts
+│   ├── tsconfig.json
+│   ├── components.json
+│   ├── .env.example
+│   ├── Dockerfile
+│   └── src/
+│       ├── app/
+│       │   ├── layout.tsx               # Root layout (Stripe provider, theme)
+│       │   ├── page.tsx                 # Vitrine de produtos
+│       │   └── [slug]/
+│       │       ├── cadastro/
+│       │       │   └── page.tsx         # Formulario de registro
+│       │       ├── pagamento/
+│       │       │   └── page.tsx         # Stripe Elements (Pix/cartao)
+│       │       └── confirmacao/
+│       │           └── page.tsx         # Confirmacao do pedido
+│       ├── components/
+│       │   ├── ui/                      # shadcn/ui components
+│       │   ├── ProductCard.tsx
+│       │   ├── CheckoutStepper.tsx
+│       │   ├── RegistrationForm.tsx
+│       │   ├── PaymentForm.tsx
+│       │   ├── PixPayment.tsx
+│       │   └── OrderConfirmation.tsx
+│       ├── hooks/
+│       │   ├── use-checkout.ts
+│       │   └── use-stripe.ts
+│       ├── lib/
+│       │   ├── api-client.ts
+│       │   ├── stripe.ts               # Stripe JS SDK init
+│       │   └── utils.ts
+│       └── types/
+│           ├── product.ts
+│           ├── checkout.ts
+│           └── order.ts
 │
 ├── backend/
 │   ├── requirements.txt
@@ -788,10 +870,12 @@ ai-finance-app/
 └── infra/
     ├── cloud-run/
     │   ├── frontend-service.yaml
-    │   └── backend-service.yaml
+    │   ├── backend-service.yaml
+    │   └── checkout-service.yaml        # Cloud Run service para checkout
     └── scripts/
         ├── deploy-frontend.sh
-        └── deploy-backend.sh
+        ├── deploy-backend.sh
+        └── deploy-checkout.sh
 ```
 
 ### Architectural Boundaries
@@ -800,18 +884,19 @@ ai-finance-app/
 
 | Boundary | Responsabilidade | Acesso |
 |----------|-----------------|--------|
-| `/api/v1/webhooks/` | Hotmart -> provisionamento | Publico (validacao HMAC) |
+| `/api/v1/checkout/` | Registro, pagamento, orders | Publico (checkout) + webhooks (signing secret) |
 | `/api/v1/users/`, `/api/v1/dashboard/` | Trader endpoints | RBAC: trader |
 | `/api/v1/agents/` | Registry e interacao com agentes | RBAC: trader |
 | `/api/v1/education/` | Aulas, videos, materiais | RBAC: trader |
 | `/api/v1/gamification/` | XP, missoes, ranking | RBAC: trader |
-| `/api/v1/operator/` | Input dados Nelogica | RBAC: operador |
-| `/api/v1/admin/` | CRUD, metricas, gestao | RBAC: admin |
+| `/api/v1/admin/` | CRUD, metricas, gestao, catalogo produtos | RBAC: admin |
 | `/api/v1/support/` | Historico do trader | RBAC: suporte |
 | `/api/v1/agents/{id}/stream` | Streaming opcional de agentes | RBAC: trader (token Firebase) |
 
 **Service Boundaries (Backend):**
-- `auth_service` -> Unica camada que fala com Firebase Auth Admin SDK e processa Hotmart webhooks
+- `auth_service` -> Unica camada que fala com Firebase Auth Admin SDK (user creation, custom claims)
+- `stripe_service` -> Unica camada que fala com Stripe API (PaymentIntent, webhooks, provisionamento/revogacao)
+- `product_service` -> CRUD de catalogo de produtos (Firestore collection `products`)
 - `agent_service` -> Unica camada que executa agentes via providers internos e normaliza respostas
 - `cloud_run_agent_provider` -> Implementacao inicial para runtimes expostos em Cloud Run
 - `education_service` -> Unica camada que fala com Panda Video API
@@ -830,13 +915,13 @@ ai-finance-app/
 
 | FR Category | Backend Router | Backend Service | Frontend Route | Frontend Components |
 |-------------|---------------|-----------------|----------------|-------------------|
-| FR1-FR6 Onboarding/Auth | `users_router`, `webhooks_router` | `auth_service`, `user_service` | `/login`, `/onboarding/*` | Login, Terms, Assessment |
+| FR1-FR6 Onboarding/Auth | `users_router`, `checkout_router` | `auth_service`, `stripe_service` | `/login`, `/onboarding/*`, `checkout/*` | Login, Terms, Assessment, Checkout |
+| FR80-FR87 Checkout/Billing | `checkout_router`, `admin_router` | `stripe_service`, `product_service` | `checkout.theopencapital.com.br/*` | ProductCard, RegistrationForm, PaymentForm, OrderConfirmation |
 | FR7-FR11 Registry Agentes | `agents_router` | `agent_service`, `audit_service` | `/agents`, `/agents/[id]` | AgentCard, AgentWorkspace, ConversationalAgentView, ActionAgentView |
 | FR20-FR24 Dashboard | `dashboard_router` | `dashboard_service` | `/dashboard` | PerformanceDashboard, NarrativeSummary |
 | FR25-FR31 Educacao | `education_router` | `education_service`, `file_service` | `/education/*` | CapitalSchoolSection, VideoPlayer, LiveClassCard |
 | FR32-FR38 Gamificacao | `gamification_router` | `gamification_service` | Sidebar (todas) | GamificationSidebar, XpBar, Missions |
-| FR39-FR42 Operador | `operator_router` | `operator_service` | `/panel` | OperatorPanel |
-| FR43-FR46 Admin | `admin_router` | Todos os services | `/admin/*` | AdminPanel, AgentRegistryCrud, EducationCrud |
+| FR43-FR46, FR85 Admin | `admin_router` | Todos os services, `product_service` | `/admin/*` | AdminPanel, AgentRegistryCrud, EducationCrud, ProductsCrud |
 | FR47-FR49 Suporte | `support_router` | `user_service` | `/support` | Chat widget (terceiro) |
 | FR50-FR54 RBAC/LGPD | `deps.py`, `middleware.py` | `auth_service`, `core/security` | Middleware Next.js | — |
 
@@ -855,7 +940,9 @@ Backend -> Firebase Storage: File upload/download (file_service.py)
 
 **External Integrations:**
 ```
-Hotmart -> Backend: Webhooks POST /api/v1/webhooks/hotmart (compra/cancelamento/vencimento)
+Stripe -> Backend: Webhooks POST /api/v1/checkout/webhooks/stripe (succeeded/failed/refunded)
+Stripe -> Checkout Frontend: Stripe Elements JS SDK para formulario de cartao (PCI compliant)
+Checkout Frontend -> Backend: REST API para registro, payment intent, orders
 Panda Video -> Backend: REST API para listagem e gestao de videos gravados
 Zoom -> Frontend: Link/embed de sala ao vivo (admin cadastra link)
 Chat suporte -> Frontend: Widget JS embed (support)
@@ -863,12 +950,12 @@ Chat suporte -> Frontend: Widget JS embed (support)
 
 **Data Flow:**
 ```
-Hotmart webhook -> auth_service -> Firebase Auth user criado -> assessment -> dashboard
+Visitante -> checkout frontend -> registro + pagamento -> Stripe PaymentIntent -> webhook succeeded -> stripe_service -> Firebase Auth user + claims -> assessment -> dashboard
 Trader -> tela de agente -> backend facade -> provider do runtime -> envelope canonico -> audit_logs -> dashboard
-Operador -> operator_service -> dados Nelogica -> Firestore -> dashboard todos os traders
 Acao do trader -> gamification_service -> XP + missoes + ranking -> Firestore -> real-time update
-Admin -> CRUD agentes/educacao -> Firestore -> reflete para traders
+Admin -> CRUD agentes/educacao/produtos -> Firestore -> reflete para traders e checkout
 Admin -> Panda Video API -> gestao de videos -> education_videos collection
+Stripe webhook refunded -> stripe_service -> claims cancelled -> acesso revogado
 ```
 
 ### Development Workflow
@@ -888,8 +975,9 @@ firebase emulators:start
 **Build & Deploy (GitHub Actions):**
 ```
 Push to main -> GitHub Actions ->
-  ├── frontend-ci-cd.yml -> Build Next.js -> Docker -> Cloud Run (frontend)
-  └── backend-ci-cd.yml -> Lint + Test -> Docker -> Cloud Run (backend)
+  ├── frontend-ci-cd.yml -> Build Next.js -> Docker -> Cloud Run (frontend app)
+  ├── backend-ci-cd.yml -> Lint + Test -> Docker -> Cloud Run (backend)
+  └── checkout-ci-cd.yml -> Build Next.js -> Docker -> Cloud Run (checkout, subdominio)
 
 Firebase rules: Deploy via firebase deploy --only firestore:rules,storage
 ```
@@ -902,11 +990,11 @@ Firebase rules: Deploy via firebase deploy --only firestore:rules,storage
 
 **Pattern Consistency:** Padroes de naming seguem convencoes idiomaticas de cada linguagem (snake_case Python, camelCase TypeScript, snake_case Firestore) com interceptor automatico na fronteira. Wrapper de API padronizado, testes separados, RBAC via Firebase custom claims — tudo alinhado com as decisoes tecnologicas.
 
-**Structure Alignment:** Monorepo com 2 workspaces independentes (frontend, backend) + pasta firebase para rules. Deploy independente via Cloud Run. Estrutura de diretorios mapeia com as categorias de FR. Boundaries claros entre services impedem acoplamento.
+**Structure Alignment:** Monorepo com 3 workspaces independentes (frontend, backend, checkout) + pasta firebase para rules. Deploy independente via Cloud Run (3 servicos). Estrutura de diretorios mapeia com as categorias de FR. Boundaries claros entre services impedem acoplamento.
 
 ### Requirements Coverage Validation
 
-**Functional Requirements Coverage:** 54 FRs mapeados para routers, services e componentes especificos. Cada FR tem localizacao exata na estrutura do projeto. FRs 12-19 (Phase 2) tem infraestrutura preparada mas nao implementados.
+**Functional Requirements Coverage:** 62 FRs mapeados para routers, services e componentes especificos (incluindo FR80-FR87 Checkout & Billing). Cada FR tem localizacao exata na estrutura do projeto. FRs 12-19 (Phase 2) tem infraestrutura preparada mas nao implementados.
 
 **Non-Functional Requirements Coverage:** Todos os NFRs enderecados: performance (SSR, Firestore cache, async), seguranca (TLS 1.3, Firebase Auth, custom claims, RBAC), escalabilidade (Cloud Run auto-scaling, Firestore auto-scaling), confiabilidade (Firebase managed, degradacao graciosa), compliance (LGPD endpoints, audit logs), acessibilidade (shadcn/ui WCAG 2.1 A).
 
@@ -937,13 +1025,13 @@ Nenhum gap critico. Gaps importantes sao detalhes de implementacao resolviveis n
 **Requirements Analysis**
 - [x] Project context thoroughly analyzed (54 FRs, 5 jornadas, 4 roles)
 - [x] Scale and complexity assessed (Alta, Full-stack, 10K users)
-- [x] Technical constraints identified (Hotmart, Nelogica, runtimes externos de agentes, Panda Video, Zoom)
+- [x] Technical constraints identified (Stripe, runtimes externos de agentes, Panda Video, Zoom, Pluggy)
 - [x] Cross-cutting concerns mapped (6 concerns: auditoria, RBAC, LGPD, gamificacao, degradacao, real-time)
 
 **Architectural Decisions**
 - [x] Critical decisions documented (Firebase Auth + Firestore, FastAPI, Next.js 16, Cloud Run)
 - [x] Technology stack fully specified (frontend, backend, Firebase, infra)
-- [x] Integration patterns defined (REST, streaming opcional, Firebase SDK, Panda Video API, Zoom, webhooks)
+- [x] Integration patterns defined (REST, streaming opcional, Firebase SDK, Stripe API, Panda Video API, Zoom, webhooks)
 - [x] Performance considerations addressed (Firestore cache, async, SSR, auto-scaling)
 
 **Implementation Patterns**
@@ -955,8 +1043,8 @@ Nenhum gap critico. Gaps importantes sao detalhes de implementacao resolviveis n
 **Project Structure**
 - [x] Complete directory structure defined
 - [x] Component boundaries established (API, service, data boundaries)
-- [x] Integration points mapped (7 internal, 4 external)
-- [x] Requirements to structure mapping complete (54 FRs -> routers, services, components)
+- [x] Integration points mapped (8 internal, 5 external — incluindo Stripe)
+- [x] Requirements to structure mapping complete (62 FRs -> routers, services, components)
 
 ### Architecture Readiness Assessment
 
@@ -967,7 +1055,7 @@ Nenhum gap critico. Gaps importantes sao detalhes de implementacao resolviveis n
 **Key Strengths:**
 - Firebase elimina complexidade de gerenciar banco, auth, storage e migrations separadamente
 - Stack 100% GCP/Firebase — integracao nativa, sem gerenciamento multi-cloud
-- 2 workspaces (vs 3 anterior) — simplifica CI/CD e desenvolvimento
+- 3 workspaces (frontend app + checkout + backend) — checkout isolado com deploy independente para uptime e release cycle proprio
 - Panda Video API + Zoom substituem solucao generica de iFrame — integracoes explicitas e controlaveis
 - Backend Python possibilita facade de runtime, observabilidade centralizada e normalizacao de contratos
 - Padroes detalhados com exemplos concretos previnem inconsistencia entre agentes de IA
@@ -977,7 +1065,8 @@ Nenhum gap critico. Gaps importantes sao detalhes de implementacao resolviveis n
 **Simplificacoes vs arquitetura anterior:**
 - Removido: PostgreSQL, SQLModel, Alembic, Redis/Memorystore, JWT manual, refresh tokens
 - Adicionado: Firebase Auth, Firestore, Firebase Storage, Firebase Security Rules, Panda Video API
-- Reduzido: 3 workspaces -> 2 workspaces (agentes consumidos, nao construidos)
+- Expandido: 2 -> 3 workspaces (checkout como modulo independente em subdominio)
+- Removido: Hotmart (billing externo) — substituido por Stripe (checkout proprio)
 
 **Areas for Future Enhancement:**
 - Message broker (Pub/Sub) para eventos — MVP usa service layer sincrono
@@ -998,5 +1087,7 @@ Nenhum gap critico. Gaps importantes sao detalhes de implementacao resolviveis n
 1. Firebase setup (projeto, Auth, Firestore, Storage, Security Rules, Emulators)
 2. Backend FastAPI (Firebase Admin SDK init, auth middleware, health check)
 3. Frontend Next.js (setup, shadcn, Firebase JS SDK, auth flow)
-4. Hotmart webhook integration (provisionamento de usuarios)
-5. CI/CD GitHub Actions (frontend + backend -> Cloud Run)
+4. CRUD de Produtos no admin (catalogo no Firestore)
+5. Checkout frontend (Next.js SSR, subdominio, Stripe Elements)
+6. Stripe integration (PaymentIntent, webhooks, provisionamento de usuarios)
+7. CI/CD GitHub Actions (frontend + backend + checkout -> Cloud Run)

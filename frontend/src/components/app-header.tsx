@@ -9,6 +9,7 @@ import {
   LogOut,
   Menu,
   Newspaper,
+  Package,
   ScrollText,
   Shield,
   User,
@@ -40,6 +41,7 @@ const NAV_BY_ROLE: Record<string, readonly NavItem[]> = {
     { href: "/admin/education", label: "Educacao Admin", icon: GraduationCap },
     { href: "/admin/agents", label: "Agentes Admin", icon: Brain },
     { href: "/admin/audit-logs", label: "Audit Logs", icon: ScrollText },
+    { href: "/admin/products", label: "Produtos Admin", icon: Package },
   ],
   operador: [
     { href: "/operator", label: "Painel Operador", icon: Wrench },

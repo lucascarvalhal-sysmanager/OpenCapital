@@ -1,0 +1,81 @@
+@import "tailwindcss";
+
+/* === Checkout Theme — Opt.me inspired, conversion-focused === */
+
+:root {
+  --color-background: #FFFFFF;
+  --color-foreground: #1A1A1A;
+  --color-muted: #F7F8FA;
+  --color-muted-foreground: #6B7280;
+  --color-border: #E5E7EB;
+
+  --color-primary: #22C55E;
+  --color-primary-foreground: #FFFFFF;
+  --color-primary-hover: #16A34A;
+
+  --color-error: #EF4444;
+  --color-error-foreground: #FFFFFF;
+
+  --color-card: #FFFFFF;
+  --color-card-foreground: #1A1A1A;
+
+  --color-sidebar: #F7F8FA;
+
+  --color-stepper-active: #22C55E;
+  --color-stepper-inactive: #D1D5DB;
+  --color-stepper-line: #E5E7EB;
+  --color-stepper-complete: #22C55E;
+}
+
+body {
+  font-family: "Inter", system-ui, -apple-system, sans-serif;
+  background-color: var(--color-background);
+  color: var(--color-foreground);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* iOS zoom prevention */
+input, select, textarea {
+  font-size: 16px;
+}
+
+/* Stepper connector animation */
+@keyframes stepper-fill {
+  from { width: 0; }
+  to { width: 100%; }
+}
+
+/* Smooth form transitions */
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-fade-up {
+  animation: fade-up 0.3s ease-out;
+}
+
+/* Coupon link style */
+.coupon-link {
+  background: none;
+  border: 1px dashed var(--color-border);
+  border-radius: 6px;
+  padding: 8px 12px;
+  font-size: 13px;
+  color: var(--color-primary);
+  cursor: pointer;
+  width: 100%;
+  text-align: center;
+  transition: border-color 0.2s;
+}
+.coupon-link:hover {
+  border-color: var(--color-primary);
+}
+
+/* Security badge icons */
+.badge-icon-green { color: #22C55E; }
+.badge-icon-blue { color: #3B82F6; }
+.badge-icon-red { color: #EF4444; }

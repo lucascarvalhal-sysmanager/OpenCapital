@@ -4,6 +4,8 @@ status: complete
 completedAt: '2026-03-11'
 inputDocuments: [prd.md, architecture.md]
 editHistory:
+  - date: '2026-03-24'
+    changes: 'Migracao Hotmart → Stripe. Story 1.4 deprecated, Story 1.8 trigger atualizado. Epic 14 (Checkout & Billing) com 6 stories. Story 7.4 (CRUD Produtos). FR80-FR87 adicionados. NFR13 atualizado. FR Coverage Map atualizado (70/70). Todas as referencias Hotmart substituidas'
   - date: '2026-03-11'
     changes: 'Adicionado Epic 9: Klarifeed — Noticias Financeiras por IA. FR55-FR61 no Requirements Inventory, FR Coverage Map atualizado (49/49), 6 stories (9.1-9.6) cobrindo backend (API, like, correlacao) e frontend (feed, artigo, dashboard)'
 ---
@@ -12,20 +14,20 @@ editHistory:
 
 ## Overview
 
-Este documento fornece o breakdown completo de epicos e historias para o ai-finance-app, decompondo os requisitos do PRD e Architecture em historias implementaveis. Stack Firebase (Auth + Firestore + Storage), monorepo 2 workspaces (Next.js 16 + FastAPI), deploy Cloud Run.
+Este documento fornece o breakdown completo de epicos e historias para o ai-finance-app, decompondo os requisitos do PRD e Architecture em historias implementaveis. Stack Firebase (Auth + Firestore + Storage), monorepo 3 workspaces (Next.js 16 app + Next.js 16 checkout + FastAPI), deploy Cloud Run. Billing via Stripe checkout proprio em subdominio dedicado.
 
 ## Requirements Inventory
 
 ### Functional Requirements
 
 **Onboarding & Autenticacao:**
-FR1: Conta criada automaticamente via webhook de compra do Hotmart
+FR1: Conta criada durante o fluxo de checkout proprio (registro + pagamento via Stripe)
 FR2: Acesso com credenciais recebidas por email
-FR3: Acesso revogado automaticamente via webhook cancelamento/vencimento
+FR3: Acesso revogado via webhook Stripe charge.refunded ou acao administrativa. Expiracao automatica por subscription_expires_at
 FR4: Aceite obrigatorio de termos de uso e disclaimer de risco antes do primeiro acesso
 FR5: Assessment inicial classifica nivel (iniciante/intermediario/avancado)
 FR6: Ambiente configurado automaticamente baseado no assessment
-FR63: Email de boas-vindas via ActiveCampaign com credenciais no provisionamento Hotmart
+FR63: Email de boas-vindas via ActiveCampaign com credenciais apos confirmacao de pagamento Stripe
 FR64: Reset de senha via flow custom com email via ActiveCampaign
 
 **Registry e Infraestrutura de Agentes de IA:**
@@ -103,12 +105,22 @@ FR79: Compartilhamento de artigos via link, WhatsApp, X (Twitter) e LinkedIn
 **Pagina Institucional (Publica):**
 FR71: Pagina institucional publica na raiz (`/`) com foco em credibilidade. Inspirada no Investing.com
 FR72: Integracao com noticias Klarifeed como vitrine de conteudo
-FR73: Secoes informacionais, mercados, diferenciais e CTA Hotmart
+FR73: Secoes informacionais, mercados, diferenciais e CTA checkout proprio
 
 **FAQ (Publico):**
 FR74: FAQ publico em `/faq` com categorias navegaveis e URLs individuais (`/faq/:slug`)
 FR75: Conteudo em arquivos Markdown versionados no repositorio
 FR76: 9 categorias: Cancelamento e Reembolso, Pagamento e Cobranca, Meu Plano, Primeiros Passos, Programa de Indicacao, Quem Somos, Area do Assinante, Dados e Seguranca, Privacidade e LGPD
+
+**Checkout & Billing (Modulo Independente):**
+FR80: Vitrine publica de produtos em subdominio dedicado (checkout.theopencapital.com.br)
+FR81: Fluxo de checkout em 3 etapas (cadastro, pagamento, confirmacao)
+FR82: Registro de usuario com dados pessoais e endereco
+FR83: Pagamento via Stripe (Pix e cartao 1x/12x)
+FR84: Webhooks Stripe para lifecycle de pagamento (succeeded, failed, refunded) com idempotencia
+FR85: Catalogo de produtos com CRUD administrativo
+FR86: Checkout busca dados dinamicamente do catalogo
+FR87: Order tracking (pending/paid/failed/refunded)
 
 Nota: FR12-FR19 sao Phase 2 (requerem agentes operacionais) e NAO estao incluidos neste breakdown.
 
@@ -126,7 +138,7 @@ NFR9: Firebase Auth com tokens gerenciados e custom claims para RBAC
 NFR10: RBAC 4 roles com permissoes estritamente segregadas
 NFR11: Logs imutaveis de recomendacoes dos agentes e acoes administrativas
 NFR12: LGPD — consentimento, exclusao, portabilidade, politica de retencao
-NFR13: Webhooks Hotmart — validacao de assinatura HMAC
+NFR13: Webhooks Stripe — validacao de webhook signing secret
 NFR14: Rate limiting, CSRF, XSS prevention, validacao de input
 NFR15: Isolamento — dados financeiros individuais nunca expostos a outros usuarios
 NFR16: Capacidade inicial 10.000 usuarios simultaneos
@@ -142,9 +154,10 @@ NFR24: Desktop experiencia primaria, tablet funcional, mobile desejavel
 ### Additional Requirements
 
 **Da Architecture:**
-- Starter template: Monorepo 2 workspaces (Next.js 16 + shadcn/ui + FastAPI + Firebase Admin SDK)
+- Starter template: Monorepo 3 workspaces (Next.js 16 app + Next.js 16 checkout + FastAPI + Firebase Admin SDK)
 - Firebase setup: Auth + Firestore + Storage + Security Rules + Emulators
-- CI/CD: GitHub Actions -> Cloud Run (2 servicos: frontend + backend)
+- CI/CD: GitHub Actions -> Cloud Run (3 servicos: frontend + backend + checkout)
+- Stripe: PaymentIntent API, Stripe Elements JS, webhook signing secret
 - Ambientes: DEV + PROD (projetos Firebase separados)
 - Health check endpoint: /api/v1/health
 - CORS policy: FastAPI CORSMiddleware
@@ -164,9 +177,9 @@ NFR24: Desktop experiencia primaria, tablet funcional, mobile desejavel
 
 | FR | Epic | Descricao |
 |----|------|-----------|
-| FR1 | Epic 1 | Conta via webhook Hotmart |
+| FR1 | Epic 14 | Conta via checkout Stripe |
 | FR2 | Epic 1 | Acesso com credenciais |
-| FR3 | Epic 1 | Revogacao via webhook |
+| FR3 | Epic 14 | Revogacao via webhook Stripe ou admin |
 | FR4 | Epic 1 | Aceite termos obrigatorio |
 | FR5 | Epic 1 | Assessment de nivel |
 | FR6 | Epic 1 | Ambiente baseado no assessment |
@@ -228,21 +241,29 @@ NFR24: Desktop experiencia primaria, tablet funcional, mobile desejavel
 | FR70 | Epic 10 | Dados para agentes e correlacao Klarifeed |
 | FR71 | Epic 11 | Pagina institucional publica |
 | FR72 | Epic 11 | Integracao Klarifeed na institucional |
-| FR73 | Epic 11 | Secoes informacionais e CTA |
+| FR73 | Epic 11 | Secoes informacionais e CTA checkout proprio |
 | FR74 | Epic 12 | FAQ publico com URLs por categoria |
 | FR75 | Epic 12 | Conteudo FAQ em Markdown versionado |
 | FR76 | Epic 12 | 9 categorias de FAQ |
 | FR77 | Epic 9 | SEO artigos Klarifeed (SSR/SSG, meta tags, structured data) |
 | FR78 | Epic 9 | Sitemap XML dinamico Klarifeed |
 | FR79 | Epic 9 | Compartilhamento artigos (link, WhatsApp, X, LinkedIn) |
+| FR80 | Epic 14 | Vitrine publica de produtos |
+| FR81 | Epic 14 | Fluxo checkout 3 etapas |
+| FR82 | Epic 14 | Registro usuario no checkout |
+| FR83 | Epic 14 | Pagamento Stripe (Pix + cartao) |
+| FR84 | Epic 14 | Webhooks Stripe lifecycle |
+| FR85 | Epic 7/14 | Catalogo produtos CRUD admin |
+| FR86 | Epic 14 | Checkout dinamico por catalogo |
+| FR87 | Epic 14 | Order tracking |
 
-Cobertura: 63/63 FRs mapeados (FR39-FR42 cancelados, substituidos por FR65-FR70).
+Cobertura: 71/71 FRs mapeados (FR39-FR42 cancelados, substituidos por FR65-FR70. FR80-FR87 adicionados para Checkout & Billing).
 
 ## Epic List
 
 ### Epic 1: Fundacao, Autenticacao & Onboarding
-Usuarios podem se cadastrar via Hotmart, acessar a plataforma com Firebase Auth, aceitar termos de uso, completar o assessment de nivel e ter acesso baseado em role (RBAC). Emails transacionais (boas-vindas com credenciais, reset de senha) via ActiveCampaign.
-**FRs cobertos:** FR1, FR2, FR3, FR4, FR5, FR6, FR50, FR54, FR63, FR64
+Usuarios acessam a plataforma com Firebase Auth, aceitam termos de uso, completam o assessment de nivel e tem acesso baseado em role (RBAC). Provisionamento via checkout proprio Stripe (Epic 14). Emails transacionais (boas-vindas com credenciais, reset de senha) via ActiveCampaign.
+**FRs cobertos:** FR2, FR4, FR5, FR6, FR50, FR54, FR64
 
 ### Epic 2: Dashboard do Trader & Performance
 Traders podem visualizar o desempenho da carteira com comparativo vs CDI, historico de operacoes e status de atualizacao de dados.
@@ -281,18 +302,22 @@ Trader conecta suas contas de investimento de bancos e corretoras brasileiras vi
 **FRs cobertos:** FR65, FR66, FR67, FR68, FR69, FR70
 
 ### Epic 11: Pagina Institucional (Publica)
-Pagina publica na raiz (`/`) com foco em credibilidade e informacao. Inspirada no Investing.com. Integra noticias do Klarifeed como vitrine de conteudo. Secoes sobre a plataforma, mercados suportados, diferenciais e CTA para Hotmart. SEO otimizado.
+Pagina publica na raiz (`/`) com foco em credibilidade e informacao. Inspirada no Investing.com. Integra noticias do Klarifeed como vitrine de conteudo. Secoes sobre a plataforma, mercados suportados, diferenciais e CTA para checkout proprio. SEO otimizado.
 **FRs cobertos:** FR71, FR72, FR73
 
 ### Epic 12: FAQ Publico
 FAQ publico em `/faq` com 9 categorias, cada uma com URL propria (`/faq/:slug`) para tracking. Conteudo em arquivos Markdown versionados no repositorio, renderizados no frontend. Categorias: Cancelamento e Reembolso, Pagamento e Cobranca, Meu Plano, Primeiros Passos, Programa de Indicacao, Quem Somos, Area do Assinante, Dados e Seguranca, Privacidade e LGPD.
 **FRs cobertos:** FR74, FR75, FR76
 
+### Epic 14: Checkout & Billing (Modulo Independente)
+Modulo independente de checkout em subdominio proprio (`checkout.theopencapital.com.br`). Vitrine publica de produtos, fluxo de cadastro + pagamento via Stripe (Pix e cartao), confirmacao de pedido. Deploy independente no Cloud Run. Backend compartilha API existente. Catalogo de produtos gerenciado no admin (Story 7.4).
+**FRs cobertos:** FR1, FR3, FR63, FR80, FR81, FR82, FR83, FR84, FR85, FR86, FR87
+
 ---
 
 ## Epic 1: Fundacao, Autenticacao & Onboarding
 
-Usuarios podem se cadastrar via Hotmart, acessar a plataforma com Firebase Auth, aceitar termos de uso, completar o assessment de nivel e ter acesso baseado em role (RBAC).
+Usuarios acessam a plataforma com Firebase Auth, aceitam termos de uso, completam o assessment de nivel e tem acesso baseado em role (RBAC). Provisionamento via checkout proprio Stripe (Epic 14).
 
 ### Story 1.1: Setup do Projeto e Infraestrutura Base
 
@@ -332,7 +357,7 @@ So that cada push na main faca build, teste e deploy automatico dos dois servico
 **Then** GitHub Action `frontend-ci-cd.yml` executa: lint, build Next.js, Docker build, deploy no Cloud Run (frontend)
 **And** GitHub Action `backend-ci-cd.yml` executa: lint, pytest, Docker build, deploy no Cloud Run (backend)
 **And** ambientes DEV e PROD estao configurados com projetos Firebase separados
-**And** secrets (Firebase credentials, Hotmart keys, Panda Video API key) estao no Google Secret Manager
+**And** secrets (Firebase credentials, Stripe keys, Panda Video API key) estao no Google Secret Manager
 **And** Cloud Run services estao configurados com HTTPS automatico
 **And** `infra/cloud-run/frontend-service.yaml` e `backend-service.yaml` existem
 **And** `infra/scripts/deploy-frontend.sh` e `deploy-backend.sh` existem
@@ -364,34 +389,12 @@ So that eu acesse apenas as funcionalidades permitidas para meu perfil.
 **And** rate limiting esta configurado no middleware FastAPI (por IP + por usuario)
 **And** protecoes CSRF e XSS estao ativas
 
-### Story 1.4: Webhooks Hotmart - Provisionamento e Revogacao
+### Story 1.4: ~~Webhooks Hotmart - Provisionamento e Revogacao~~ (DEPRECATED)
 
-As a comprador no Hotmart,
-I want que minha conta seja criada automaticamente ao comprar e revogada ao cancelar,
-So that eu tenha acesso imediato apos pagamento e perca acesso ao cancelar.
+**Status:** DEPRECATED — Substituida por Epic 14 (Checkout & Billing com Stripe).
+Provisionamento agora via checkout proprio com Stripe (Story 14.2, 14.3, 14.5). Revogacao via webhook charge.refunded (Story 14.5) ou acao administrativa.
 
-**Acceptance Criteria:**
-
-**Given** webhook de compra recebido do Hotmart em `POST /api/v1/webhooks/hotmart`
-**When** a assinatura HMAC e valida
-**Then** usuario e criado no Firebase Auth com email e senha temporaria
-**And** custom claims sao setados: `{role: "trader", subscription: "active"}`
-**And** documento e criado em `users/{userId}` no Firestore com dados do perfil
-**And** documento e criado em `users/{userId}/subscriptions/{subId}` com dados da assinatura Hotmart
-**And** email com credenciais e enviado ao usuario
-
-**Given** webhook de cancelamento ou vencimento recebido do Hotmart
-**When** a assinatura HMAC e valida
-**Then** custom claims sao atualizados: `{subscription: "cancelled"}`
-**And** documento de subscription e atualizado com status e data
-
-**Given** webhook com assinatura HMAC invalida
-**When** o endpoint recebe o request
-**Then** retorna 401 e nao processa o webhook
-
-**Given** webhook duplicado (mesmo request_id)
-**When** o endpoint recebe o request
-**Then** o processamento e idempotente (nao cria usuario duplicado)
+Aprovado em Sprint Change Proposal 2026-03-24.
 
 ### Story 1.5: Onboarding - Termos de Uso e Disclaimer
 
@@ -439,14 +442,14 @@ So that a plataforma se adapte ao meu conhecimento e experiencia.
 
 ### Story 1.8: Integracao ActiveCampaign - Email de Boas-Vindas
 
-As a novo usuario que comprou via Hotmart,
+As a novo usuario que completou o checkout com pagamento confirmado,
 I want receber um email de boas-vindas com minhas credenciais de acesso,
 So that eu saiba como acessar a plataforma imediatamente apos a compra.
 
 **Acceptance Criteria:**
 
-**Given** webhook de compra do Hotmart processado com sucesso (Story 1.4)
-**When** a conta do usuario e criada no Firebase Auth
+**Given** pagamento confirmado via webhook Stripe payment_intent.succeeded (Epic 14, Story 14.5)
+**When** a conta do usuario e ativada (subscription=active)
 **Then** backend envia email de boas-vindas via ActiveCampaign API com: email do usuario e senha temporaria
 **And** service `activecampaign_service.py` encapsula toda comunicacao com a API ActiveCampaign
 **And** API key do ActiveCampaign armazenada no Google Secret Manager
@@ -1015,6 +1018,30 @@ So that eu possa agir rapidamente antes que problemas escalonem.
 **And** admin pode marcar alertas como "tratados"
 **And** limites de alerta sao configuraveis pelo admin
 
+### Story 7.4: CRUD de Produtos no Admin
+
+As a admin,
+I want cadastrar, editar e gerenciar produtos disponiveis para venda,
+So that o checkout exiba produtos atualizados com precos e formas de pagamento corretos.
+
+**Acceptance Criteria:**
+
+**Given** um admin autenticado no painel administrativo
+**When** o admin acessa a secao de Produtos
+**Then** lista de produtos e exibida com: nome, slug, preco a vista, status (ativo/inativo), data de criacao
+
+**Given** o admin clicando em "Novo Produto"
+**When** o formulario de cadastro e exibido
+**Then** campos obrigatorios: nome, slug (auto-gerado a partir do nome, editavel), descricao, imagem (upload), preco a vista (centavos), preco parcelado total (centavos), numero de parcelas, formas de pagamento habilitadas (pix, cartao), status
+**And** validacao impede slug duplicado
+**And** ao salvar, documento e criado em `products/{productId}` no Firestore
+**And** endpoint publico `GET /api/v1/checkout/products/{slug}` retorna dados do produto ativo
+
+**Given** o admin editando um produto existente
+**When** o admin altera campos e salva
+**Then** documento e atualizado no Firestore com `updated_at`
+**And** produtos inativos nao aparecem no checkout publico
+
 ---
 
 ## Epic 8: Suporte, LGPD & Compliance
@@ -1278,7 +1305,7 @@ So that eu aprofunde meu entendimento do cenario financeiro de forma personaliza
 **When** o visitante clica no campo de pergunta ou tenta interagir com o agente
 **Then** modal de cadastro/login e exibido (ex: "Cadastre-se agora para conversar com nossa IA")
 **And** agente NAO e acionado — nenhuma chamada ao endpoint
-**And** modal inclui CTA para cadastro (Hotmart) e link para login
+**And** modal inclui CTA para cadastro (checkout.theopencapital.com.br) e link para login
 
 ### Story 9.8: SEO e Indexacao Publica dos Artigos Klarifeed
 
@@ -1520,16 +1547,16 @@ So that eu entenda o que o produto oferece e ganhe confianca antes de assinar.
 **Given** um visitante (sem login) acessando `/`
 **When** a pagina carrega
 **Then** pagina publica e renderizada sem exigir autenticacao
-**And** layout responsivo com secoes: hero (proposta de valor principal), mercados suportados (B3, indice, cripto), diferenciais da plataforma, como funciona, secao de noticias Klarifeed, CTA para aquisicao via Hotmart
+**And** layout responsivo com secoes: hero (proposta de valor principal), mercados suportados (B3, indice, cripto), diferenciais da plataforma, como funciona, secao de noticias Klarifeed, CTA para checkout proprio
 **And** design inspirado no Investing.com — limpo, credivel, informacional
-**And** navegacao com links para FAQ (`/faq`), login (`/login`) e CTA Hotmart
+**And** navegacao com links para FAQ (`/faq`), login (`/login`) e CTA checkout
 **And** meta tags SEO configuradas (title, description, og:image, og:title)
 **And** First Contentful Paint < 2s
 **And** pagina e server-side rendered (SSR) ou static (SSG) para SEO
 
 **Given** a pagina institucional carregada
 **When** o visitante visualiza a secao de CTA
-**Then** botao direciona para link de compra no Hotmart (externo)
+**Then** botao direciona para checkout proprio (checkout.theopencapital.com.br)
 
 ### Story 11.2: Integracao Klarifeed na Pagina Institucional
 
@@ -1605,3 +1632,154 @@ So that mudancas passem por review e estejam sempre sincronizadas com o deploy.
 **And** conteudo e escrito em Markdown padrao com perguntas como headings (`##`) e respostas como paragrafos
 **And** alteracoes no conteudo seguem o fluxo normal de git (branch, review, merge)
 **And** build do frontend processa os arquivos MD em tempo de build (SSG) ou em runtime (SSR)
+
+---
+
+## Epic 14: Checkout & Billing (Modulo Independente)
+
+Modulo independente de checkout em subdominio proprio (`checkout.theopencapital.com.br`). Vitrine publica de produtos, fluxo de cadastro + pagamento via Stripe (Pix e cartao), confirmacao de pedido. Deploy independente no Cloud Run. Backend compartilha API existente.
+
+### Story 14.1: Setup do Modulo Checkout (Frontend)
+
+As a visitante,
+I want acessar checkout.theopencapital.com.br e ver os produtos disponiveis,
+So that eu escolha o produto que quero comprar.
+
+**Acceptance Criteria:**
+
+**Given** o modulo checkout
+**When** o setup e executado
+**Then** workspace `checkout/` existe no monorepo com Next.js 16, TypeScript, Tailwind CSS 4, shadcn/ui
+**And** Dockerfile existe para build independente
+**And** pipeline CI/CD (GitHub Actions) faz build e deploy no Cloud Run
+**And** dominio `checkout.theopencapital.com.br` configurado com HTTPS
+**And** pagina inicial (/) exibe lista de produtos ativos buscados via `GET /api/v1/checkout/products`
+**And** cada produto exibe: imagem, titulo, descricao curta, preco a vista, preco parcelado, CTA "Assinar"
+**And** pagina e SSR para SEO e performance
+**And** design responsivo (mobile-first para conversao)
+
+### Story 14.2: Pagina de Cadastro do Checkout
+
+As a visitante que escolheu um produto,
+I want preencher meus dados pessoais para criar minha conta,
+So that eu possa prosseguir para o pagamento.
+
+**Acceptance Criteria:**
+
+**Given** um visitante em `/[product-slug]/cadastro`
+**When** a pagina carrega
+**Then** formulario exibe campos: nome completo, email, senha, confirmar senha, CPF, telefone, data de nascimento
+**And** secao de endereco: CEP (com auto-preenchimento via ViaCEP), rua, numero, complemento, bairro, cidade, estado
+**And** checkbox de aceite de termos de uso (obrigatorio)
+**And** checkbox de aceite de notificacoes (opcional)
+**And** validacao client-side: email valido, CPF valido (11 digitos), CEP valido (8 digitos), senhas coincidem, campos obrigatorios
+**And** ao submeter, `POST /api/v1/checkout/register` cria usuario no Firebase Auth e perfil no Firestore
+**And** se email ja existe, exibe mensagem e oferece opcao de login
+**And** apos registro bem-sucedido, redireciona para `/[product-slug]/pagamento`
+
+**Given** um usuario ja cadastrado que faz login
+**When** o login e bem-sucedido
+**Then** dados do perfil sao pre-preenchidos no formulario (nome, email, CPF, endereco)
+**And** usuario pode atualizar dados antes de prosseguir
+
+### Story 14.3: Pagina de Pagamento (Stripe)
+
+As a usuario cadastrado,
+I want escolher minha forma de pagamento e concluir a compra,
+So that meu acesso a plataforma seja ativado.
+
+**Acceptance Criteria:**
+
+**Given** um usuario autenticado em `/[product-slug]/pagamento`
+**When** a pagina carrega
+**Then** resumo do produto e exibido: nome, descricao, preco
+**And** opcoes de pagamento: Pix (a vista) e Cartao de Credito (a vista ou 12x)
+**And** ao selecionar forma de pagamento, preco e atualizado (a vista vs parcelado)
+
+**Given** o usuario seleciona Pix
+**When** `POST /api/v1/checkout/create-payment-intent` e chamado com payment_method=pix
+**Then** QR code Pix e exibido para pagamento
+**And** pagina aguarda confirmacao via polling ou webhook redirect
+**And** timeout de 30 minutos para pagamento Pix
+
+**Given** o usuario seleciona Cartao de Credito
+**When** `POST /api/v1/checkout/create-payment-intent` e chamado com payment_method=card
+**Then** Stripe Elements renderiza formulario de cartao (PCI compliant)
+**And** usuario pode selecionar a vista (1x) ou parcelado (12x)
+**And** ao confirmar, Stripe processa pagamento
+
+**Given** pagamento processado com sucesso
+**When** webhook payment_intent.succeeded e recebido
+**Then** order status atualizado para "paid"
+**And** custom claims do usuario atualizados: subscription=active, expires_at=+365 dias
+**And** email de boas-vindas disparado via ActiveCampaign
+**And** usuario redirecionado para `/[product-slug]/confirmacao`
+
+### Story 14.4: Pagina de Confirmacao
+
+As a usuario que completou o pagamento,
+I want ver a confirmacao do meu pedido,
+So that eu tenha certeza de que minha compra foi processada.
+
+**Acceptance Criteria:**
+
+**Given** um usuario em `/[product-slug]/confirmacao`
+**When** a pagina carrega
+**Then** exibe mensagem de sucesso com: nome do produto, valor pago, forma de pagamento, numero do pedido
+**And** CTA "Acessar a Plataforma" redireciona para o app principal (login automatico ou redirect para /login)
+**And** informacao de que email de boas-vindas foi enviado
+
+**Given** pagamento pendente ou falho
+**When** o usuario tenta acessar a confirmacao
+**Then** exibe status do pedido e opcao de tentar novamente
+
+### Story 14.5: Webhooks Stripe e Provisionamento
+
+As a plataforma,
+I want processar webhooks do Stripe automaticamente,
+So that acessos sejam provisionados e revogados corretamente.
+
+**Acceptance Criteria:**
+
+**Given** webhook `payment_intent.succeeded` recebido em `POST /api/v1/checkout/webhooks/stripe`
+**When** a assinatura do webhook e validada via signing secret
+**Then** order e atualizada para status "paid" com paid_at
+**And** custom claims do usuario: `{role: "trader", subscription: "active", subscription_expires_at: +365d}`
+**And** perfil do usuario atualizado: subscription_status=active
+**And** email de boas-vindas disparado
+**And** processamento e idempotente (webhook_events collection previne duplicatas)
+
+**Given** webhook `payment_intent.payment_failed`
+**When** recebido e validado
+**Then** order atualizada para status "failed"
+
+**Given** webhook `charge.refunded`
+**When** recebido e validado
+**Then** order atualizada para status "refunded"
+**And** custom claims atualizados: subscription=cancelled
+**And** perfil atualizado: subscription_status=cancelled
+
+**Given** webhook com assinatura invalida
+**When** o endpoint recebe o request
+**Then** retorna 401 e nao processa
+
+### Story 14.6: Integracao Checkout com Catalogo de Produtos
+
+As a visitante,
+I want que os precos e detalhes dos produtos sejam sempre atualizados,
+So that eu veja informacoes corretas no checkout.
+
+**Acceptance Criteria:**
+
+**Given** admin ativou um produto no painel (Story 7.4)
+**When** visitante acessa checkout.theopencapital.com.br
+**Then** produto aparece na vitrine com dados atualizados
+
+**Given** admin desativou um produto
+**When** visitante tenta acessar `/[product-slug]/cadastro`
+**Then** exibe mensagem "Produto indisponivel" e redireciona para vitrine
+
+**Given** admin alterou preco de um produto
+**When** visitante acessa pagina de pagamento
+**Then** PaymentIntent e criado com preco atual do catalogo (nao hardcoded)
+**And** endpoint `GET /api/v1/checkout/products/{slug}` retorna dados atualizados

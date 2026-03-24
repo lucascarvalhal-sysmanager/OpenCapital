@@ -13,11 +13,13 @@ classification:
   domain: Fintech
   complexity: high
   projectContext: greenfield
-  billing: Hotmart (external) - webhooks for purchase/cancellation/expiration
+  billing: Stripe (checkout proprio) - modulo independente em subdominio, PaymentIntent API, webhooks payment/refund
   database: Firebase (Firestore)
   auth: Firebase Auth
-lastEdited: '2026-03-17'
+lastEdited: '2026-03-24'
 editHistory:
+  - date: '2026-03-24'
+    changes: 'Migracao Hotmart → Stripe checkout proprio. Hotmart deprecated. Novo dominio funcional: Checkout & Billing (FR80-FR87). Modulo independente em subdominio. Catalogo de produtos no admin. FR1/FR3/FR63/FR73 atualizados. Integration Requirements: Hotmart removido, Stripe adicionado. Security/Risk/Compliance atualizados'
   - date: '2026-03-17'
     changes: 'Página Institucional pública (FR71-FR73) inspirada em Investing.com com integração Klarifeed. FAQ público (FR74-FR76) com conteúdo MD versionado, 9 categorias, URLs individuais para tracking. SEO atualizado para páginas públicas. Klarifeed SEO (FR77-FR78): artigos públicos indexáveis, meta tags dinâmicas, structured data NewsArticle, sitemap XML dinâmico. FR61 redefinido: leitura pública, agente exclusivo assinantes'
   - date: '2026-03-15'
@@ -41,7 +43,7 @@ O ai-finance-app é uma plataforma web B2C de inteligência artificial para o me
 
 A plataforma consome agentes de IA especializados expostos por APIs dedicadas em Cloud Run e operados por um time externo. No MVP, a plataforma entrega a infraestrutura completa de consumo: registry de agentes com metadata de runtime, interface de interação para modos conversacional e action, logs de auditoria e feedback — pronta para operar conforme os agentes forem disponibilizados. Educação integrada via vídeos gravados (Panda Video), aulas ao vivo (Zoom) e biblioteca de materiais (PDFs, planilhas). Klarifeed — feed de notícias financeiras geradas por IA a partir de fontes oficiais, curadas e condensadas para consumo na plataforma, com correlação à carteira do usuário. Gamificação com XP, ranks, streaks, missões e leaderboard impulsiona engajamento. Mercados suportados: B3 (ações), índice e cripto.
 
-Modelo B2C com assinatura de R$ 299/mês via Hotmart. Metas: 10.000 usuários no 2º trimestre, R$ 5M MRR, churn 3-5%, performance da carteira recomendada 1.5x CDI.
+Modelo B2C com assinatura via checkout proprio (Stripe) em subdominio dedicado. Catalogo de produtos gerenciado no admin. Metas: 10.000 usuários no 2º trimestre, R$ 5M MRR, churn 3-5%, performance da carteira recomendada 1.5x CDI.
 
 ### O Diferencial
 
@@ -62,7 +64,7 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 | Domínio | Fintech — trading, investimentos, criptomoedas |
 | Complexidade | Alta — mercado regulado, dados sensíveis, risco real de capital |
 | Contexto | Greenfield — produto novo, construção do zero |
-| Billing | Hotmart (externo) — webhooks compra/cancelamento/vencimento |
+| Billing | Stripe (checkout proprio) — modulo independente em subdominio, PaymentIntent API, webhooks payment/refund |
 | Stack de IA | APIs de agentes em Cloud Run consumidas via backend facade (agentes desenvolvidos por time separado) |
 | Banco de dados | Firebase (Firestore) |
 | Autenticação | Firebase Auth |
@@ -96,7 +98,7 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 - **Acertividade dos agentes:** >= 70% (dependência externa — time de agentes)
 - **Feedback loop:** Sistema de feedback integrado para medir qualidade percebida dos agentes
 - **Disponibilidade:** 99.9% uptime — B3 (10h-17h) + 24/7 cripto
-- **Hotmart:** Webhooks funcionando com < 5min de latência para provisionamento
+- **Stripe:** Webhooks processados com < 1min de latencia para provisionamento. Checkout disponivel com uptime 99.9%
 - **Input Nelogica:** Interface de operador funcional com validação de dados
 - **Firebase:** Auth e Firestore operacionais com security rules configuradas
 
@@ -107,7 +109,7 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 | Lucratividade vs CDI | 1.5x CDI | 30 dias | Dashboard de carteira |
 | Acertividade agentes | >= 70% | Contínuo | Tracking de recomendações |
 | Usuários ativos | 10.000 | 2º trimestre | Base de assinantes |
-| MRR | R$ 5M | Acelerado | Hotmart + analytics |
+| MRR | R$ 5M | Acelerado | Stripe Dashboard + admin analytics |
 | Churn | 3-5% | Mensal | Cancelamentos / base |
 | NPS | > 50 | Trimestral | Pesquisa in-app |
 | DAU/MAU | > 40% | Contínuo | Analytics de uso |
@@ -122,7 +124,7 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 
 **Capabilities do MVP:**
 
-1. **Plataforma SPA** com autenticação via Firebase Auth + provisionamento via webhooks Hotmart (compra/cancelamento/vencimento)
+1. **Plataforma SPA** com autenticacao via Firebase Auth + provisionamento via checkout proprio com Stripe (pagamento/cancelamento/reembolso)
 2. **Registry de agentes de IA** — cadastro, visualização e gerenciamento de agentes consumidos pela plataforma. Admin cadastra informações dos agentes (nome, descrição, tipo, mercados, status, metadata de runtime, configurações e modo de interação). Agentes desenvolvidos por time separado
 3. **Infraestrutura de runtime de agentes** — camada de integração backend pronta (circuit breaker, timeout, retry, logs, contrato canônico) para consumir agentes expostos por APIs externas em Cloud Run
 4. **3 mercados suportados:** B3 (ações), índice, cripto (estrutura de dados pronta)
@@ -162,7 +164,7 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 
 ### Jornada 1: Lucas — O Iniciante Ambicioso (Trader - Happy Path)
 
-**Cena de Abertura:** Lucas, 28 anos, CLT, vê um anúncio no Instagram sobre multiplicar dinheiro com IA. Nunca operou na bolsa. Paga R$ 299 no Hotmart.
+**Cena de Abertura:** Lucas, 28 anos, CLT, vê um anúncio no Instagram sobre multiplicar dinheiro com IA. Nunca operou na bolsa. Acessa checkout.theopencapital.com.br, escolhe o produto, preenche cadastro e paga via Stripe (Pix ou cartao).
 
 **Ação Crescente:** Recebe email com credenciais. Acessa a plataforma, faz o assessment — classificado como iniciante. Dashboard limpo com comparativo vs CDI, ecossistema de IAs (registry com agentes cadastrados), e sua jornada (rank Trader, 0 XP). No dashboard, a seção Klarifeed exibe uma notícia de capa e 3 chamadas correlacionadas aos ativos da sua carteira — Lucas descobre que a IA não só opera, mas também o mantém informado sobre o que impacta seus investimentos. Acessa aulas ao vivo via Zoom e vídeos gravados na biblioteca Panda Video. Explora materiais de apoio (PDFs, planilhas). Completa missões do dia e ganha XP.
 
@@ -170,15 +172,15 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 
 **Resolução:** Após 30 dias, 1.5x CDI. Começa a aportar mais capital. De operador estressado, virou investidor tranquilo e informado. Quando agentes de IA estiverem operacionais (Phase 2), a experiência será ainda mais autônoma.
 
-**Requisitos revelados:** Integração Hotmart → provisionamento automático, assessment de nível, dashboard vs CDI, Klarifeed (notícias correlacionadas à carteira), educação (aulas ao vivo, gravações, biblioteca), gamificação (XP, missões, rank), registry de agentes.
+**Requisitos revelados:** Checkout proprio (Stripe) → provisionamento automatico, assessment de nivel, dashboard vs CDI, Klarifeed (noticias correlacionadas a carteira), educacao (aulas ao vivo, gravacoes, biblioteca), gamificacao (XP, missoes, rank), registry de agentes.
 
 ---
 
 ### Jornada 2: Carla — A Trader Frustrada (Recuperação)
 
-**Cena de Abertura:** Carla, 35 anos, já perdeu R$ 15.000 em cursos e operações. Usa TradingView, conhece candlestick, mas o emocional sabota. A um passo de desistir.
+**Cena de Abertura:** Carla, 35 anos, já perdeu R$ 15.000 em cursos e operações. Usa TradingView, conhece candlestick, mas o emocional sabota. A um passo de desistir. Acessa o checkout, faz cadastro e paga via Stripe.
 
-**Ação Crescente:** Paga no Hotmart, assessment — intermediária. Acessa a plataforma, explora o ecossistema de agentes e os materiais educacionais. Acompanha o dashboard com os resultados do operador. Navega até o Klarifeed e encontra um editorial sobre demissões em uma fintech — algo que impacta diretamente um ativo que ela acompanhava. Dá like na notícia. Engaja com gamificação e aulas ao vivo.
+**Ação Crescente:** Assessment — intermediária. Acessa a plataforma, explora o ecossistema de agentes e os materiais educacionais. Acompanha o dashboard com os resultados do operador. Navega até o Klarifeed e encontra um editorial sobre demissões em uma fintech — algo que impacta diretamente um ativo que ela acompanhava. Dá like na notícia. Engaja com gamificação e aulas ao vivo.
 
 **Clímax:** Com a educação integrada, o Klarifeed trazendo contexto macro sobre seus ativos e o acompanhamento via dashboard, Carla começa a entender seus erros e o mercado de forma mais ampla. Quando os agentes estiverem operacionais (Phase 2), o modo guiado e a gestão de risco adaptativa potencializarão sua recuperação.
 
@@ -234,7 +236,7 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 
 | Jornada | Capabilities Reveladas |
 |---------|----------------------|
-| Lucas (Iniciante) | Integração Hotmart, assessment, dashboard vs CDI, Klarifeed (notícias correlacionadas à carteira), educação (aulas ao vivo, biblioteca), gamificação (XP, missões, rank), registry de agentes |
+| Lucas (Iniciante) | Checkout Stripe, assessment, dashboard vs CDI, Klarifeed (noticias correlacionadas a carteira), educacao (aulas ao vivo, biblioteca), gamificacao (XP, missoes, rank), registry de agentes |
 | Carla (Frustrada) | Dashboard de performance, Klarifeed (notícias contextualizadas, like), educação integrada, gamificação. Phase 2: modo guiado, gestão de risco adaptativa, padrões de erro |
 | Ricardo (Operador) | Painel de input, validação, processamento batch, integração dashboards |
 | Admin (Sócios) | Painel admin, CRUD registry agentes IA, CRUD aulas/biblioteca, CRUD conteúdo, dashboard métricas, alertas |
@@ -247,7 +249,7 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 - **CNPI (Apimec):** Equipe possui certificação — base legal para emissão de recomendações e relatórios de análise de investimentos
 - **CVM:** Posicionamento como analista (CNPI), não consultor de valores mobiliários (CVM 592). Recomendações dos agentes classificadas como relatórios de análise
 - **LGPD:** Conformidade obrigatória — dados financeiros sensíveis. Requer: consentimento explícito, política de retenção, direito de exclusão, portabilidade
-- **Cripto (BC/CVM):** KYC delegado ao Hotmart. Plataforma faz recomendações apenas — sem custódia de criptoativos
+- **Cripto (BC/CVM):** KYC proprio via formulario de cadastro (CPF, dados pessoais). Plataforma faz recomendacoes apenas — sem custodia de criptoativos
 - **Termos de uso:** Disclaimer de riscos, limitação de responsabilidade, aceite obrigatório no onboarding
 
 ### Technical Constraints
@@ -262,29 +264,30 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 
 | Integração | Detalhes |
 |-----------|----------|
-| Hotmart | Webhooks compra/cancelamento/vencimento → provisionamento e revogação. KYC delegado. Validação de assinatura |
+| ~~Hotmart~~ | ~~DEPRECATED — substituido por Stripe. Sprint Change Proposal 2026-03-24~~ |
+| Stripe | Checkout proprio via PaymentIntent API. Pix e cartao (1x/12x). Webhooks: payment_intent.succeeded, payment_intent.payment_failed, charge.refunded. Webhook signing secret para validacao. Stripe Elements para PCI compliance |
 | Pluggy (Open Finance) | Conexão com instituições financeiras brasileiras via Open Finance. Widget Pluggy Connect para autenticação. API para investimentos (posições, saldos, tipos) e transações (aplicações, resgates). Sync diário via Cloud Run scheduler + sync manual sob demanda. Substitui input manual Nelogica |
 | APIs de agentes em Cloud Run | Consumo de agentes provisionados por time externo. Comunicação segura via backend facade, timeout handling, retry, circuit breaker e normalização de contrato |
-| Firebase Auth | Autenticação de usuários, custom claims para RBAC, provisionamento via webhook Hotmart |
+| Firebase Auth | Autenticacao de usuarios, custom claims para RBAC, provisionamento via checkout Stripe |
 | Firebase Firestore | Banco de dados principal. Security rules para isolamento de dados por usuário |
 | Panda Video | API para vídeos gravados — listagem, organização por categorias, embed do player |
 | Zoom | Aulas ao vivo — link/embed de sala, sem streaming próprio |
 | Biblioteca de materiais | Upload/download de PDFs e planilhas — storage próprio |
 | Klarifeed (coleção `news`) | Notícias financeiras geradas por IA já armazenadas no Firestore. Campos: title, slug, macrotheme, theme, paragraphs (com referências por parágrafo), thumbnail, status, published_at, year, month, day. Leitura pela plataforma |
-| ActiveCampaign | Plataforma de email transacional e automação. MVP: email de boas-vindas (com credenciais) no provisionamento via Hotmart + reset de senha custom. Futuro: campanhas, automações, nurturing. Comunicação via API REST com API key |
+| ActiveCampaign | Plataforma de email transacional e automacao. MVP: email de boas-vindas (com credenciais) apos pagamento confirmado via Stripe + reset de senha custom. Futuro: campanhas, automacoes, nurturing. Comunicacao via API REST com API key |
 | Chat de suporte | Widget de terceiro embeddado |
 
 ## Functional Requirements
 
 ### Onboarding & Autenticação
 
-- FR1: Conta criada automaticamente via webhook de compra do Hotmart
+- FR1: Conta criada durante o fluxo de checkout proprio (registro + pagamento via Stripe)
 - FR2: Acesso com credenciais recebidas por email
-- FR3: Acesso revogado automaticamente via webhook cancelamento/vencimento
+- FR3: Acesso revogado via webhook Stripe charge.refunded ou acao administrativa. Expiracao automatica por subscription_expires_at
 - FR4: Aceite obrigatório de termos de uso e disclaimer de risco antes do primeiro acesso
 - FR5: Assessment inicial classifica nível (iniciante/intermediário/avançado)
 - FR6: Ambiente configurado automaticamente baseado no assessment
-- FR63: Email de boas-vindas enviado via ActiveCampaign com credenciais de acesso (email + senha temporária) no momento da criação da conta via webhook Hotmart
+- FR63: Email de boas-vindas enviado via ActiveCampaign com credenciais de acesso apos confirmacao de pagamento via Stripe (webhook payment_intent.succeeded)
 - FR64: Reset de senha via flow custom — usuário solicita, backend gera link seguro e dispara email via ActiveCampaign. Não utiliza o flow nativo do Firebase Auth
 
 ### Registry e Infraestrutura de Agentes de IA
@@ -378,13 +381,24 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 
 - FR71: Página institucional pública (sem login) acessível na raiz (`/`) com foco em credibilidade e informação sobre a plataforma. Inspirada no Investing.com
 - FR72: Página institucional integra notícias recentes do Klarifeed como vitrine de conteúdo gerado por IA, exibindo artigos públicos selecionados
-- FR73: Página institucional inclui seções informacionais sobre a plataforma, mercados suportados, diferenciais e CTA para aquisição via Hotmart
+- FR73: Pagina institucional inclui secoes informacionais sobre a plataforma, mercados suportados, diferenciais e CTA para checkout proprio (checkout.theopencapital.com.br)
 
 ### FAQ (Público)
 
 - FR74: FAQ público acessível em `/faq` com categorias navegáveis, cada categoria com URL própria (`/faq/:slug`) para tracking
 - FR75: Conteúdo do FAQ armazenado em arquivos Markdown versionados no repositório, renderizados no frontend
 - FR76: FAQ organizado em 9 categorias: Cancelamento e Reembolso, Pagamento e Cobrança, Meu Plano, Primeiros Passos, Programa de Indicação, Quem Somos, Área do Assinante, Dados e Segurança, Privacidade e LGPD
+
+### Checkout & Billing (Modulo Independente)
+
+- FR80: Vitrine publica de produtos em subdominio dedicado (`checkout.theopencapital.com.br`) com listagem de produtos ativos, imagem, titulo, preco e detalhes
+- FR81: Fluxo de checkout em 3 etapas: cadastro (`/[product-slug]/cadastro`), pagamento (`/[product-slug]/pagamento`), confirmacao (`/[product-slug]/confirmacao`)
+- FR82: Registro de usuario no checkout com: nome, email, senha, CPF, telefone, data de nascimento, endereco completo, aceite de termos
+- FR83: Pagamento via Stripe com suporte a Pix (a vista) e cartao de credito (a vista ou 12x)
+- FR84: Webhook Stripe processa payment_intent.succeeded (provisiona acesso), payment_intent.payment_failed (marca falha), charge.refunded (revoga acesso) com idempotencia
+- FR85: Catalogo de produtos no Firestore com CRUD administrativo: nome, slug, descricao, imagem, precos, formas de pagamento, status
+- FR86: Checkout busca dados do produto dinamicamente do catalogo (preco nao hardcoded)
+- FR87: Order tracking — pedido criado com status pending, atualizado para paid/failed/refunded via webhook
 
 ### Suporte & Acesso
 
@@ -420,7 +434,7 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 - **RBAC:** 4 roles com permissões estritamente segregadas
 - **Auditoria:** Logs imutáveis de recomendações dos agentes e ações administrativas
 - **LGPD:** Consentimento, exclusão, portabilidade, política de retenção
-- **Webhooks Hotmart:** Validação de assinatura para prevenir falsificação
+- **Webhooks Stripe:** Validacao de webhook signing secret para prevenir falsificacao
 - **Proteção:** Rate limiting, CSRF, XSS prevention, validação de input
 - **Isolamento:** Dados financeiros individuais nunca expostos a outros usuários
 
@@ -453,7 +467,7 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 - **SPA:** Framework frontend moderno, navegação sem reload
 - **Real-time:** Streaming opcional apenas nas páginas de interação com agentes que o exigirem
 - **Browser:** Chrome (últimas 2 versões) como target primário
-- **Autenticação:** Firebase Auth com provisionamento via webhook Hotmart e custom claims para RBAC
+- **Autenticacao:** Firebase Auth com provisionamento via checkout Stripe e custom claims para RBAC
 - **State management:** Gerenciamento complexo (dados de mercado, estado dos agentes, perfil do trader)
 - **Embeds:** Panda Video player (vídeos gravados), Zoom (aulas ao vivo), widget de terceiro para chat de suporte
 
@@ -466,7 +480,7 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 | Scope vs timeline (1 semana para MVP plataforma) | Alta | Alto | Escopo focado em plataforma + infraestrutura de agentes. Desenvolvimento com agentes de IA acelera drasticamente |
 | Dependência do time de agentes para entrega | Alta | Alto | Plataforma funciona sem agentes (educação, gamificação, dashboard). Agentes são incrementais |
 | Integração Firebase (Auth + Firestore) | Baixa | Médio | Firebase é stack madura com SDKs oficiais para Python e JS. Documentação extensa |
-| Integração Hotmart (3 webhooks) | Baixa | Alto | Webhooks padrão Hotmart, bem documentados. Retry automático + monitoramento |
+| Integracao Stripe (checkout + webhooks) | Baixa | Alto | Stripe API madura, SDKs oficiais Python/JS. Webhook retry automatico. PCI compliance via Stripe Elements |
 | Dados do operador incorretos | Média | Alto | Validação rigorosa no input, revisão antes de publicação, rollback |
 | Indisponibilidade durante pregão | Baixa | Alto | SLA 99.9%, monitoramento, alertas, failover automático |
 

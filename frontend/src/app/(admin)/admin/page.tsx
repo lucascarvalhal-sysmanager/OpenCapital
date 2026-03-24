@@ -8,6 +8,7 @@ import {
   BarChart3,
   BookOpen,
   Bot,
+  Package,
   CheckCircle2,
   ChevronRight,
   Loader2,
@@ -165,6 +166,15 @@ const MODULES = [
     accent: "from-orange-500/20 to-orange-600/5",
     iconBg: "bg-orange-500/10 text-orange-400",
     tag: "Day Trade",
+  },
+  {
+    href: "/admin/products",
+    label: "Produtos",
+    description: "Cadastro e gestao de produtos disponiveis para venda no checkout",
+    icon: Package,
+    accent: "from-teal-500/20 to-teal-600/5",
+    iconBg: "bg-teal-500/10 text-teal-400",
+    tag: "Catalogo",
   },
 ] as const;
 
