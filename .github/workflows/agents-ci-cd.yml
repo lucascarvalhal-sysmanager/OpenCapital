@@ -160,13 +160,8 @@ jobs:
         run: |
           IMAGE_URI="${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/agents/${{ matrix.agent.service_name }}:${{ github.sha }}"
           
-          if [ -f "agents/${{ matrix.agent.folder }}/requirements.txt" ]; then
-            echo "=> Building from agents/${{ matrix.agent.folder }}/Dockerfile with component context"
-            docker build -f agents/${{ matrix.agent.folder }}/Dockerfile -t "$IMAGE_URI" agents/${{ matrix.agent.folder }}/
-          else
-            echo "=> Building from agents/${{ matrix.agent.folder }}/Dockerfile with shared context"
-            docker build -f agents/${{ matrix.agent.folder }}/Dockerfile -t "$IMAGE_URI" agents/
-          fi
+          echo "=> Building from agents/${{ matrix.agent.folder }}/Dockerfile with shared context"
+          docker build -f agents/${{ matrix.agent.folder }}/Dockerfile -t "$IMAGE_URI" agents/
           
           echo "=> Pushing to Artifact Registry"
           docker push "$IMAGE_URI"
