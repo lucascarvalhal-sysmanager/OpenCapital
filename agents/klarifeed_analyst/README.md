@@ -240,3 +240,4 @@ session = await runner.session_service.create_session(
 **Sessão sem state correto**
 - Confirme que o backend está injetando todos os campos obrigatórios no state antes de iniciar a sessão.
 - Campos ausentes resultam em substituição pela string vazia no prompt.
+

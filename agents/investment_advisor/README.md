@@ -129,3 +129,4 @@ export CLOUD_RUN_ID_TOKEN="$(gcloud auth print-identity-token)"
 * Adicionar validação de evidência mínima antes de recomendar ativos específicos.
 * Padronizar saída com schema estruturado (alocação, risco, horizonte, premissas).
 * Criar suíte de testes para validar uso correto das sub-tools (`search_agent` vs `recommendation_agent`) por cenário.
+
