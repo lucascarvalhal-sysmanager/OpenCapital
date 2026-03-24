@@ -4,6 +4,8 @@ status: complete
 inputDocuments: [product-brief-ai-finance-app-2026-03-02.md, prd.md]
 lastEdited: '2026-03-05'
 editHistory:
+  - date: '2026-03-24'
+    changes: 'Migracao Hotmart → Stripe checkout proprio. Novo fluxo UX: Checkout & Billing em subdominio dedicado (checkout.theopencapital.com.br). Layout split inspirado em Opt.me. Stepper fixo 3 etapas. Identificacao com captura de lead. Pagamento Pix/cartao via Stripe Elements. Badges de seguranca. WhatsApp flutuante. Jornada de onboarding e suporte atualizadas'
   - date: '2026-03-05'
     changes: 'Removidas referências a modos autônomo/guiado (Phase 2 no PRD). Educação ajustada: Capital School → Educação com Panda Video (vídeos gravados) + Zoom (aulas ao vivo) + biblioteca de materiais, alinhado com PRD.'
 ---
@@ -596,18 +598,16 @@ Coluna direita (~35%) — "SUA JORNADA":
 
 ### Jornada 1: Onboarding (Todos os Traders)
 
-**Trigger:** Compra no Hotmart → webhook cria conta → email com credenciais
+**Trigger:** Checkout proprio (Stripe) → conta criada no cadastro → pagamento confirmado → email com credenciais
 
 ```mermaid
 flowchart TD
-    A[Compra no Hotmart] --> B[Webhook cria conta]
-    B --> C[Email com credenciais temporárias]
-    C --> D[Primeiro acesso à plataforma]
-    D --> E[Tela: Trocar Senha]
-    E --> F[Nova senha definida]
-    F --> G[Tela: Termos de Uso + Disclaimer de Risco]
-    G -->|Aceita| H[Tela: Assessment de Nível]
-    G -->|Recusa| G1[Não pode prosseguir — exibe explicação]
+    A[Checkout: pagamento confirmado via Stripe] --> B[Conta ativada - subscription active]
+    B --> C[Email de boas-vindas via ActiveCampaign]
+    C --> D[Primeiro acesso a plataforma]
+    D --> E[Tela: Termos de Uso + Disclaimer de Risco]
+    E -->|Aceita| H[Tela: Assessment de Nível]
+    E -->|Recusa| E1[Não pode prosseguir — exibe explicação]
     H --> I[Quiz: 3-5 perguntas sobre experiência]
     I --> J{Classificação}
     J -->|Iniciante| K[Configura nível iniciante — conteúdo simplificado]
@@ -620,7 +620,7 @@ flowchart TD
 ```
 
 **Detalhes do fluxo:**
-- **Trocar senha:** Campo senha atual (temporária) + nova senha + confirmação. Validação de força mínima.
+- **Senha:** Usuario ja definiu senha no cadastro do checkout. Sem necessidade de troca obrigatoria no primeiro acesso.
 - **Termos de uso:** Scroll obrigatório + checkbox de aceite. Disclaimer de risco financeiro em destaque. Obrigatório — sem aceite, sem acesso.
 - **Assessment:** Quiz rápido (3-5 perguntas):
   - Já operou na bolsa? (Nunca / Pouco / Regularmente)
@@ -766,11 +766,11 @@ flowchart TD
     E -->|Dados não atualizados| F[Explica ciclo de atualização do operador]
     E -->|Erro na plataforma| G[Registra bug + workaround]
     E -->|Dúvida operacional| H[Orienta com base no nível do trader]
-    E -->|Problema de assinatura| I[Verifica status Hotmart]
+    E -->|Problema de assinatura| I[Verifica status no Stripe/admin]
     F --> J[Trader entende e aguarda]
     G --> K[Escala para time técnico]
     H --> L[Trader resolve dúvida]
-    I --> M[Resolve ou escala para Hotmart]
+    I --> M[Resolve via admin ou Stripe Dashboard]
 ```
 
 ### Journey Patterns
@@ -1377,3 +1377,362 @@ O ai-finance-app é primariamente desktop (operação, análise) mas deve funcio
 - [ ] Lighthouse Accessibility score ≥ 90
 - [ ] Nenhum erro crítico no axe DevTools
 - [ ] Testado em celular real (iOS ou Android)
+
+---
+
+## Checkout & Billing — UX Specification (Modulo Independente)
+
+### Visao Geral
+
+Modulo de checkout independente em `checkout.theopencapital.com.br`. Aplicacao publica (sem auth obrigatorio na vitrine), otimizada para conversao, responsiva mobile-first. Referencia visual: **Opt.me** (Empiricus).
+
+**Principios de design do checkout:**
+- **Conversao acima de tudo:** Cada elemento serve para reduzir fricção e aumentar confiança
+- **Captura de lead na etapa 1:** Email/CPF capturado antes do cadastro completo — garante lead mesmo sem conversao
+- **Confianca visual:** Badges de seguranca, logos de certificacao e dados da empresa sempre visiveis
+- **Suporte acessivel:** Botao WhatsApp flutuante em todas as paginas para contato imediato
+- **Informacao do produto sempre visivel:** Split layout com produto a esquerda em todas as etapas
+
+### Layout Global do Checkout
+
+**Estrutura persistente (todas as paginas):**
+
+```
+┌──────────────────────────────────────────────────────┐
+│  HEADER: Logo TheOpenCapital (centralizado)          │
+├──────────────────────────────────────────────────────┤
+│  STEPPER FIXO (sticky top):                          │
+│  ● 1. Identificação  ○ 2. Pagamento  ○ 3. Compra    │
+│         realizada                                     │
+├──────────────────────────────────────────────────────┤
+│                                                      │
+│  ┌─────────────────┐  ┌──────────────────────────┐  │
+│  │   COL ESQUERDA  │  │     COL DIREITA          │  │
+│  │                 │  │                          │  │
+│  │  Foto produto/  │  │  Formulario da etapa     │  │
+│  │  autor          │  │  atual                   │  │
+│  │                 │  │                          │  │
+│  │  Nome produto   │  │                          │  │
+│  │  Autor          │  │                          │  │
+│  │  Descricao      │  │                          │  │
+│  │                 │  │                          │  │
+│  │  Plano (radio)  │  │                          │  │
+│  │                 │  │                          │  │
+│  │  Resumo compra  │  │                          │  │
+│  │  - Descontos    │  │                          │  │
+│  │  - Cupom        │  │                          │  │
+│  │  - Total        │  │                          │  │
+│  │                 │  │                          │  │
+│  │  Beneficios     │  │  ┌──────────────────┐    │  │
+│  │  (lista)        │  │  │  BADGES SEGURANCA│    │  │
+│  │                 │  │  │  🔒 Compra Segura│    │  │
+│  │  Disclaimer     │  │  │  ✓ 100% Exclusivo│    │  │
+│  │  legal          │  │  │  🛡 Dados Proteg.│    │  │
+│  │                 │  │  └──────────────────┘    │  │
+│  └─────────────────┘  └──────────────────────────┘  │
+│                                                      │
+├──────────────────────────────────────────────────────┤
+│  FOOTER:                                             │
+│  Logo TheOpenCapital | Termos | Privacidade | Ajuda  │
+│  Endereco empresa | Copyright | CNPJ                 │
+├──────────────────────────────────────────────────────┤
+│  [WhatsApp FAB] — botao flutuante canto inf. direito │
+└──────────────────────────────────────────────────────┘
+```
+
+**Responsividade mobile (< 768px):**
+- Layout empilhado: info do produto no topo, formulario abaixo
+- Stepper compactado (numeros + indicador de progresso)
+- Resumo da compra colapsavel (toggle para expandir)
+- Beneficios colapsados por padrao (accordion)
+- Botao WhatsApp mantido como FAB
+
+### Stepper Horizontal (Fixo)
+
+**Comportamento:**
+- Fixado no topo (sticky) — acompanha scroll em todas as etapas
+- 3 etapas: `1. Identificação` → `2. Pagamento` → `3. Compra realizada`
+- Etapa ativa: cor primaria (verde), texto bold, circulo preenchido
+- Etapas futuras: cinza claro, circulo vazio
+- Etapas completas: checkmark verde, linha conectora preenchida
+- Nao e clicavel para voltar (navegacao linear)
+- Transicao suave entre etapas com animacao de progresso
+
+### Coluna Esquerda — Informacoes do Produto (Persistente)
+
+**Conteudo (presente em TODAS as etapas):**
+
+1. **Imagem do produto/autor:** Avatar circular ou imagem retangular do produto. Minimo 120x120px
+2. **Nome do produto:** Tipografia h2, bold. Ex: "Robo 3 Rendas"
+3. **Autor/responsavel:** Subtitulo com "Por [Nome]"
+4. **Descricao curta:** 2-3 linhas sobre o produto
+5. **Selecao de plano (radio buttons):**
+   - Opcao selecionada destacada com borda primaria
+   - Exibe preco original, preco promocional e percentual de desconto
+   - Ex: `● Adquira já! Em até 12x de R$ 129,00 ou R$ 1.350,00 à vista (10% de desconto)`
+6. **Resumo da compra:**
+   - Linha: `(-) Descontos` → `R$ 0,00`
+   - Link: "Possui cupom de desconto?" → expande campo de input
+   - Linha: `Créditos aplicados` → `R$ 0,00`
+   - **Total (destaque):** `12x de R$ 129,00` (tipografia h3, bold)
+7. **Lista de beneficios:** "Confira tudo que você vai receber ao garantir hoje:"
+   - Bullet points com checkmarks verdes
+   - Ex: "12 meses de acesso", "Tutorial completo", "Canal no Telegram", "3 Meses de Carteira"
+8. **Disclaimer legal:** Texto pequeno (12px) sobre o provedor do conteudo, responsabilidade, regulamentacao
+
+### Etapa 1 — Identificacao (Captura de Lead)
+
+**Objetivo:** Capturar email/CPF como lead ANTES do cadastro completo. Fundamental para remarketing e recuperacao de carrinho abandonado.
+
+```mermaid
+flowchart TD
+    A[Visitante acessa /product-slug] --> B[Exibe: Informe seu e-mail ou CPF]
+    B --> C{Email/CPF informado}
+    C -->|Email novo| D[Formulario completo: Crie sua conta]
+    C -->|Email existente| E[Redireciona para login inline]
+    E --> F[Login com email + senha]
+    F --> G[Dados pre-preenchidos]
+    G --> H[Etapa 2: Pagamento]
+    D --> I[Preenche dados pessoais + endereco]
+    I --> J[Aceita termos + notificacoes]
+    J --> K[CTA: Criar minha conta e continuar]
+    K --> H
+```
+
+**Sub-etapa 1a — Campo inicial (tela limpa):**
+- Titulo: "Informe seu e-mail ou CPF"
+- Campo unico: input com placeholder "E-mail ou CPF"
+- Deteccao automatica: se contem `@` → email; se apenas digitos → CPF
+- CTA: botao verde "Continuar"
+- **Lead capturado neste momento** (salvar no Firestore para remarketing)
+
+**Sub-etapa 1b — Formulario completo "Crie sua conta":**
+- Aparece apos informar email/CPF novo
+- **Secao 1: Informacoes essenciais**
+  - Nome completo (text)
+  - Data de nascimento (date input com mascara DD/MM/AAAA)
+  - CPF (input com mascara 000.000.000-00) — pre-preenchido se informado na 1a
+  - Celular (input com mascara (00) 0 0000-0000)
+  - E-mail (text) — pre-preenchido da 1a
+  - Senha (password com indicador de forca)
+- **Secao 2: Endereco**
+  - CEP (input com mascara 00000-000 + auto-preenchimento via ViaCEP)
+  - Endereco (text) — preenchido automaticamente pelo CEP
+  - Numero (text)
+  - Complemento (text, opcional)
+  - Bairro (text) — preenchido automaticamente
+  - Cidade (text, readonly) — preenchido automaticamente
+  - Estado (select, readonly) — preenchido automaticamente
+- **Aceites:**
+  - ☐ "Li e concordo com os **Termos de Uso** e a **Politica de Privacidade**" (obrigatorio)
+  - ☐ "Aceito receber notificacoes via SMS, WhatsApp e Telegram" (opcional)
+- **CTA:** Botao verde full-width "Criar minha conta e continuar"
+- **Link:** "Ja possui uma conta? **Fazer login**"
+
+**Badges de seguranca (abaixo do CTA):**
+- 3 badges em linha horizontal com icones:
+  - 🔒 "Sua compra **Segura**"
+  - ✓ "Conteudo 100% **Exclusivo**"
+  - 🛡 "Seus dados **Protegidos**"
+
+**Info metodos de pagamento (abaixo dos badges):**
+- Titulo: "Informacoes sobre os metodos de pagamento"
+- Texto com telefone de suporte: "Ligue **4003-207** para falarmos sobre as opcoes"
+- Bullets informativos:
+  - "✓ Aprenda online em qualquer lugar"
+  - "✓ Melhor custo beneficio"
+  - "✓ Teste sem compromisso nos primeiros dias"
+
+**Validacoes client-side:**
+- Email: formato valido, feedback em tempo real
+- CPF: 11 digitos, validacao de digitos verificadores
+- CEP: 8 digitos, feedback se nao encontrado
+- Senha: minimo 8 caracteres, indicador visual de forca
+- Campos obrigatorios: borda vermelha + mensagem inline se vazio ao submeter
+- Termos: checkbox obrigatorio — CTA desabilitado se nao marcado
+
+### Etapa 2 — Pagamento
+
+**Objetivo:** Pagamento rapido e seguro via Stripe. Opcoes Pix (a vista) e Cartao de Credito (a vista ou 12x).
+
+```mermaid
+flowchart TD
+    A[Usuario chega na etapa 2] --> B[Resumo do produto + preco]
+    B --> C{Seleciona forma de pagamento}
+    C -->|Pix| D[Exibe QR Code + codigo copiavel]
+    C -->|Cartao| E[Stripe Elements: formulario de cartao]
+    D --> F[Countdown 30min + polling status]
+    E --> G{1x ou 12x?}
+    G -->|1x| H[Preco a vista]
+    G -->|12x| I[Preco parcelado]
+    H --> J[Confirma pagamento]
+    I --> J
+    J --> K[Processing spinner + feedback]
+    K -->|Sucesso| L[Etapa 3: Confirmacao]
+    K -->|Falha| M[Mensagem de erro + tentar novamente]
+    F -->|Pago| L
+    F -->|Timeout| N[Expirado — gerar novo QR code]
+```
+
+**Layout da etapa 2:**
+- Coluna esquerda: produto + resumo (persistente, com total atualizado conforme forma de pagamento)
+- Coluna direita:
+  - **Titulo:** "Escolha a forma de pagamento"
+  - **Toggle/tabs:** `Pix` | `Cartao de Credito`
+  - Conteudo muda conforme selecao
+
+**Pix:**
+- QR code centralizado (minimo 200x200px)
+- Codigo Pix copiavel (campo + botao "Copiar")
+- Countdown visual: "Expira em 29:45" (30 minutos)
+- Instrucoes: "Abra o app do seu banco, escaneie o QR code ou cole o codigo"
+- Polling automatico a cada 5s para verificar status
+- Ao confirmar: transicao automatica para etapa 3
+
+**Cartao de Credito:**
+- Stripe Elements embeddado (CardElement ou PaymentElement)
+  - Numero do cartao
+  - Data de validade
+  - CVV
+  - Nome no cartao
+- Selecao de parcelas: radio buttons `1x de R$ X.XXX,00` | `12x de R$ XXX,00`
+- Ao selecionar parcelas, total na coluna esquerda atualiza
+- CTA: botao verde "Finalizar pagamento"
+- Loading state: spinner + "Processando seu pagamento..." (desabilita botao)
+- Erro: mensagem inline vermelha + opcao de tentar novamente
+
+**Seguranca visual:**
+- Icone de cadeado ao lado do titulo
+- Texto: "Pagamento processado com seguranca pela Stripe"
+- Logo Stripe em tamanho discreto
+- Badges de seguranca mantidos abaixo do formulario
+
+### Etapa 3 — Compra Realizada
+
+**Objetivo:** Confirmacao do pedido, sensacao de conquista, redirecionamento para a plataforma.
+
+**Layout da etapa 3:**
+- Coluna esquerda: produto + resumo (persistente, com status "Pago")
+- Coluna direita:
+  - **Icone:** Checkmark animado (verde, grande, bounce-in)
+  - **Titulo:** "Compra realizada com sucesso!"
+  - **Subtitulo:** "Sua assinatura ja esta ativa"
+  - **Detalhes do pedido:**
+    - Produto: [nome]
+    - Valor: [valor pago]
+    - Forma de pagamento: [Pix / Cartao Xxxx]
+    - Numero do pedido: [order_id]
+  - **Info email:** "Enviamos um email de boas-vindas para [email] com suas credenciais de acesso"
+  - **CTA principal:** Botao verde full-width "Acessar a Plataforma" → redireciona para app principal (`/login` ou auto-login)
+  - **CTA secundario:** Link discreto "Ver detalhes do pedido"
+
+**Emocao desejada:** Conquista + antecipacao. O usuario acabou de investir e quer comecar. O CTA deve ser irresistivel.
+
+### Vitrine de Produtos (Pagina Inicial do Checkout)
+
+**URL:** `checkout.theopencapital.com.br/`
+
+**Layout:**
+- Header: logo centralizado
+- Grid de produtos (1 coluna mobile, 2-3 colunas desktop)
+- Cada produto como card:
+  - Imagem do produto (16:9 ou 1:1)
+  - Nome do produto (h3)
+  - Descricao curta (2 linhas, truncada)
+  - Preco: "A partir de **12x de R$ XXX,00**"
+  - CTA: botao "Assinar" → redireciona para `/[product-slug]`
+- Footer com dados da empresa, termos, privacidade
+- WhatsApp FAB presente
+
+**Se apenas 1 produto ativo:** Redirecionar automaticamente para `/[product-slug]` (skip vitrine)
+
+### Componentes Reutilizaveis do Checkout
+
+| Componente | Descricao | Usado em |
+|------------|-----------|----------|
+| `CheckoutStepper` | Stepper horizontal fixo, 3 etapas, sticky top | Todas as paginas |
+| `ProductSidebar` | Coluna esquerda com info do produto, plano, resumo, beneficios | Etapas 1, 2, 3 |
+| `SecurityBadges` | 3 badges (Segura, Exclusivo, Protegidos) com icones | Etapas 1, 2 |
+| `PaymentInfoSection` | Info sobre metodos de pagamento + telefone suporte | Etapa 1 |
+| `CouponField` | Campo expansivel para cupom de desconto | ProductSidebar |
+| `WhatsAppFAB` | Botao flutuante WhatsApp, canto inferior direito | Todas as paginas |
+| `CheckoutFooter` | Footer com logo, termos, privacidade, endereco, CNPJ | Todas as paginas |
+| `LeadCaptureInput` | Campo email/CPF com deteccao automatica | Etapa 1a |
+| `RegistrationForm` | Formulario completo com secoes e validacao | Etapa 1b |
+| `PixPayment` | QR code + codigo copiavel + countdown | Etapa 2 |
+| `CardPayment` | Stripe Elements + selecao de parcelas | Etapa 2 |
+| `OrderConfirmation` | Checkmark animado + detalhes do pedido + CTAs | Etapa 3 |
+
+### Fluxo Mermaid Completo do Checkout
+
+```mermaid
+flowchart TD
+    START[Visitante acessa checkout.theopencapital.com.br] --> VIT{Quantos produtos ativos?}
+    VIT -->|1 produto| REDIR[Redirect para /product-slug]
+    VIT -->|Multiplos| GRID[Vitrine: grid de produtos]
+    GRID --> SEL[Visitante clica em produto]
+    SEL --> REDIR
+    REDIR --> E1A[Etapa 1a: Informe email ou CPF]
+    E1A --> LEAD[Lead capturado no Firestore]
+    LEAD --> CHECK{Email existe?}
+    CHECK -->|Novo| E1B[Etapa 1b: Formulario completo - Crie sua conta]
+    CHECK -->|Existente| LOGIN[Login inline]
+    LOGIN --> PREFILL[Dados pre-preenchidos]
+    PREFILL --> E2[Etapa 2: Pagamento]
+    E1B --> REG[POST /checkout/register]
+    REG --> E2
+    E2 --> PAY{Forma de pagamento}
+    PAY -->|Pix| PIX[QR Code + countdown 30min]
+    PAY -->|Cartao| CARD[Stripe Elements + parcelas]
+    PIX -->|Confirmado| E3[Etapa 3: Compra realizada]
+    PIX -->|Timeout| EXPIRE[Expirado - novo QR]
+    CARD --> PROCESS[Processando pagamento...]
+    PROCESS -->|Sucesso| E3
+    PROCESS -->|Falha| RETRY[Erro - tentar novamente]
+    RETRY --> E2
+    E3 --> CTA[CTA: Acessar a Plataforma]
+    CTA --> APP[Redirect para app principal]
+```
+
+### Paleta e Tipografia do Checkout
+
+**Paleta:**
+- Fundo: branco (#FFFFFF)
+- Texto primario: cinza escuro (#1A1A1A)
+- Texto secundario: cinza medio (#6B7280)
+- Cor primaria (CTAs, stepper ativo, badges): verde (#22C55E)
+- Cor de erro: vermelho (#EF4444)
+- Bordas e separadores: cinza claro (#E5E7EB)
+- Fundo do sidebar produto: cinza muito claro (#F9FAFB)
+
+**Tipografia:**
+- Familia: Inter (ou system font stack)
+- Titulos: 24px bold (h2), 20px semibold (h3)
+- Corpo: 16px regular
+- Campos: 14px regular
+- Disclaimer/legal: 12px regular, cor secundaria
+- CTA: 16px bold, uppercase opcional
+
+**Espacamento:**
+- Padding lateral: 24px mobile, 48px desktop
+- Gap entre colunas: 48px desktop
+- Gap entre secoes: 32px
+- Gap entre campos de formulario: 16px
+
+### Checklist Pre-Deploy do Checkout
+
+- [ ] Stepper fixo funciona em scroll (sticky top)
+- [ ] Layout split responsivo: 2 colunas desktop → 1 coluna mobile
+- [ ] Lead capturado no Firestore na etapa 1a (antes do cadastro)
+- [ ] Validacao CPF com digitos verificadores
+- [ ] Auto-preenchimento CEP via ViaCEP
+- [ ] Stripe Elements renderiza corretamente (Pix + cartao)
+- [ ] QR code Pix legivel em mobile (minimo 200px)
+- [ ] Polling de status Pix funciona (a cada 5s)
+- [ ] Badges de seguranca visiveis em todas as etapas
+- [ ] WhatsApp FAB presente em todas as paginas
+- [ ] Footer com dados legais (CNPJ, endereco, termos, privacidade)
+- [ ] Mobile: touch targets >= 44px
+- [ ] Mobile: formulario nao causa zoom (font-size >= 16px nos inputs)
+- [ ] Lighthouse Performance score >= 80 (checkout e critico para conversao)
+- [ ] Testado em celular real (iOS Safari + Android Chrome)
