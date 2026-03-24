@@ -10,10 +10,13 @@ load_dotenv()
 
 root_agent = Agent(
     name="print_and_trade_agent",
-    model="gemini-2.5-pro",
+    model="gemini-2.5-flash",
     description=print_and_trade_agent.description,
     instruction=print_and_trade_agent.instruction,
     generate_content_config = types.GenerateContentConfig(
+        automatic_function_calling=types.AutomaticFunctionCallingConfig(
+            maximum_remote_calls=5
+        ),
         temperature = 0.5,
         top_p = 0.2,
         top_k = 15,
@@ -28,7 +31,7 @@ root_agent = Agent(
     ),
     planner=BuiltInPlanner(
         thinking_config=types.ThinkingConfig(
-            include_thoughts=True,
+            thinking_budget=0
         )
     ),
     output_key="trade_response_json",
