@@ -102,3 +102,4 @@ O script irá conectar nos servidores da Cedro, assinar todos os ativos configur
 - [ ] **Monitoramento e Alertas:** Implementar alertas automáticos para gaps > 5 minutos, falhas de conexão persistentes e anomalias de volume.
 - [ ] **Validação Automática:** Implementar rotina periódica de validação OHLC, deduplicação e consistência de transições close→open.
 
+
