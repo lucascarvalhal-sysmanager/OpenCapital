@@ -33,7 +33,7 @@ describe("ShareButtons", () => {
 
   it("copy button calls navigator.clipboard.writeText with public URL", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.assign(navigator, {
+    vi.stubGlobal("navigator", {
       clipboard: { writeText },
     });
 
