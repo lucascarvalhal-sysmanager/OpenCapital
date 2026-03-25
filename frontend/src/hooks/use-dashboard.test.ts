@@ -104,7 +104,7 @@ describe("use-dashboard helpers", () => {
     expect(query).not.toContain("asset=");
   });
 
-  it("usa endpoint dedicado para acertividade e status", () => {
+  it("usa endpoint dedicado para assertividade e status", () => {
     expect(getAccuracyStatusPath()).toBe("/api/v1/dashboard/accuracy-status");
   });
 });

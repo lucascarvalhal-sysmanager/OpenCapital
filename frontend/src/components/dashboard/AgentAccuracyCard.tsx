@@ -52,7 +52,7 @@ export function AgentAccuracyCard({ data, isLoading, error, onRetry }: AgentAccu
         <div className="mb-2 flex items-center gap-2">
           <Target className="size-3.5 text-primary/50" />
           <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground/50">
-            Acertividade
+            Assertividade
           </span>
         </div>
         <p className="text-[12px] text-muted-foreground/60">{error}</p>
@@ -158,7 +158,7 @@ export function AgentAccuracyCard({ data, isLoading, error, onRetry }: AgentAccu
           <>
             <span className="text-[10px] text-muted-foreground/30">·</span>
             <span className="text-[10px] text-muted-foreground/40">
-              {formatPercent(accuracyPct)} acertividade
+              {formatPercent(accuracyPct)} assertividade
             </span>
           </>
         )}

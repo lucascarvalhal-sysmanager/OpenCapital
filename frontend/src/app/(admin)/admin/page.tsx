@@ -355,7 +355,7 @@ export default function AdminPage() {
             <div className="flex items-center gap-2">
               <Target className="size-4 text-primary/60" />
               <h2 className="text-caption font-semibold uppercase tracking-wider text-muted-foreground">
-                Acertividade dos Agentes
+                Assertividade dos Agentes
               </h2>
             </div>
             <Link
@@ -378,7 +378,7 @@ export default function AdminPage() {
               color="emerald"
             />
             <AccuracySummaryCard
-              label="Acertividade"
+              label="Assertividade"
               value={accuracy?.summary.overall_accuracy_pct}
               format={fmtPct}
               isLoading={accuracyLoading}

@@ -208,7 +208,7 @@ export function useDashboard() {
 
       setAccuracyStatus(normalizeAccuracyStatusPayload(payload));
     } catch (err) {
-      setAccuracyError(err instanceof Error ? err.message : "Falha ao carregar acertividade");
+      setAccuracyError(err instanceof Error ? err.message : "Falha ao carregar assertividade");
       setAccuracyStatus(null);
     } finally {
       setIsAccuracyLoading(false);

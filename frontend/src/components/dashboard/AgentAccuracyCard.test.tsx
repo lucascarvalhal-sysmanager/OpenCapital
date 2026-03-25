@@ -68,7 +68,7 @@ describe("AgentAccuracyCard", () => {
     expect(html).toContain("200");
     expect(html).toContain("50");
     expect(html).toContain("4"); // Math.round(6 * 66.67 / 100) = 4
-    expect(html).toContain("66.67% acertividade");
+    expect(html).toContain("66.67% assertividade");
   });
 
   it("renderiza alta confianca para muitas chamadas", () => {
