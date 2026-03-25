@@ -1,9 +1,11 @@
 "use client";
 
+import { useState } from "react";
 import {
   ArrowDown,
   ArrowUp,
   Activity,
+  Filter,
   TrendingUp,
   TrendingDown,
   Minus,
@@ -104,15 +106,44 @@ export function LiveSignalsPanel({ data }: { data: LiveSignalsResponse | null })
     );
   }
 
-  const entries = Object.entries(data.signals);
+  const allEntries = Object.entries(data.signals);
+  const symbols = allEntries.map(([s]) => s).sort();
+
+  const [symbolFilter, setSymbolFilter] = useState<string>("");
+  const entries = symbolFilter
+    ? allEntries.filter(([s]) => s === symbolFilter)
+    : allEntries;
 
   return (
     <div className="space-y-4">
+      {/* Filter by symbol */}
+      <div className="flex items-center gap-2">
+        <Filter className="size-3.5 text-muted-foreground" />
+        <select
+          value={symbolFilter}
+          onChange={(e) => setSymbolFilter(e.target.value)}
+          className="h-8 rounded-md border border-border/40 bg-card/60 px-2 text-sm text-foreground backdrop-blur-sm"
+        >
+          <option value="">Todos os ativos</option>
+          {symbols.map((s) => (
+            <option key={s} value={s}>{s}</option>
+          ))}
+        </select>
+        {symbolFilter && (
+          <button
+            onClick={() => setSymbolFilter("")}
+            className="text-xs text-muted-foreground hover:text-foreground"
+          >
+            Limpar
+          </button>
+        )}
+      </div>
+
       {/* Summary cards */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="rounded-lg border border-border/40 bg-card/60 p-4 backdrop-blur-sm">
           <p className="text-overline text-muted-foreground/60">ATIVOS</p>
-          <p className="mt-1 text-price font-bold">{data.count}</p>
+          <p className="mt-1 text-price font-bold">{entries.length}</p>
         </div>
         <div className="rounded-lg border border-border/40 bg-card/60 p-4 backdrop-blur-sm">
           <p className="text-overline text-muted-foreground/60">REFRESH</p>
