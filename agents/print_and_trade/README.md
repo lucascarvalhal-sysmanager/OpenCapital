@@ -16,27 +16,21 @@ Em operações de curtíssimo prazo, analisar apenas a imagem de um candle reque
 
 ## Regra de Decisão
 
-A saída final do agente deve obrigatoriamente ser uma destas:
+O agente segue uma hierarquia de decisão rigorosa antes de fornecer qualquer recomendação:
 
-* **COMPRA**
-* **VENDA**
-* **FICAR_DE_FORA**
-* **FOTO_INVALIDA**
+1. **Validação de Domínio:** Se a imagem não for um gráfico financeiro (ex: foto de animais, objetos, paisagens, instrumentos musicais), o agente deve retornar **`FOTO_INVALIDA`**.
+2. **Suficiência de Dados:** Se a imagem for um gráfico, mas não for possível identificar o ativo (ticker) ou os níveis de preço necessários para uma operação segura, o agente deve retornar **`FICAR_DE_FORA`**.
+3. **Análise Técnica:** Somente se os dados estiverem claros, o agente fornece uma recomendação de **`COMPRA`** ou **`VENDA`**.
 
-Quando o sinal for fraco, mas as premissas de entrada ainda existirem, o agente reflete isso na probabilidade (`confidence`). O agente apenas escolhe `FICAR_DE_FORA` nos seguintes cenários de guardrail:
-1. Não é possível encontrar o ativo (ticker) na imagem.
-2. Não é possível encontrar os valores de entrada e saída (preço atual).
-
-O agente deve usar o guardrail `FOTO_INVALIDA` quando:
-1. A imagem não é um gráfico ou não tem contexto de investimento (ex: foto de cachorro, paisagem, etc).
-
-Nesses casos, a `confidence` pode ser baixa e a tese (`main_reason`) vai justificar o motivo da escolha.
+Quando o sinal for fraco, mas as premissas de entrada existirem, o agente reflete isso na probabilidade (`confidence`). 
 
 Escala de confidence recomendada:
 * **50-55:** sinal fraco
 * **56-65:** sinal moderado
 * **66-75:** sinal forte
 * **76-90:** sinal muito forte
+
+Nesses casos de guardrail (`FOTO_INVALIDA` ou `FICAR_DE_FORA`), a `confidence` será baixa e a tese (`main_reason`) vai justificar detalhadamente o motivo da recusa.
 
 ## Contrato de Resposta
 
