@@ -10,7 +10,7 @@ from app.core.firebase import get_firebase_app
 
 LIST_FIELDS = (
     "title", "slug", "macrotheme", "theme", "thumbnail",
-    "published_at", "year", "month", "day", "title_references",
+    "published_at", "createdAt", "priority", "year", "month", "day", "title_references",
 )
 
 
@@ -32,7 +32,8 @@ class NewsService:
         query = (
             self.db.collection("news")
             .where(filter=FieldFilter("status", "==", "published"))
-            .order_by("published_at", direction=firestore.Query.DESCENDING)
+            .order_by("createdAt", direction=firestore.Query.DESCENDING)
+            .order_by("priority", direction=firestore.Query.ASCENDING)
         )
 
         if macrotheme:
@@ -59,9 +60,9 @@ class NewsService:
             item = {"id": doc.id}
             for field in LIST_FIELDS:
                 value = data.get(field)
-                if field == "published_at" and value is not None and hasattr(value, "isoformat"):
+                if field in ("published_at", "createdAt") and value is not None and hasattr(value, "isoformat"):
                     value = value.isoformat()
-                elif field == "published_at" and value is not None and hasattr(value, "timestamp"):
+                elif field in ("published_at", "createdAt") and value is not None and hasattr(value, "timestamp"):
                     value = datetime.fromtimestamp(value.timestamp(), tz=UTC).isoformat()
                 elif field == "thumbnail" and isinstance(value, dict):
                     value = value.get("url") or None

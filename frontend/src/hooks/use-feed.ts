@@ -19,6 +19,8 @@ export interface NewsItem {
   theme: string;
   thumbnail: string | null;
   published_at: string;
+  createdAt: string;
+  priority: number;
   year: number;
   month: number;
   day: number;
