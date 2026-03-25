@@ -55,7 +55,7 @@ jobs:
               "service_account": "${{ vars.ASSETS_EXTRACTOR_SA }}",
               "env_vars": "GOOGLE_CLOUD_PROJECT=pc-open-capital-dev|CEDRO_DATASET=sbx|CEDRO_TABLE=market_candles_1m|CEDRO_B3_HOST=cd302.cedrotech.com|CEDRO_B3_FAILOVER=cd102.cedrotech.com|CEDRO_B3_USER=ports-socket|CEDRO_FX_HOST=datafeed1.cedrotech.com|CEDRO_FX_FAILOVER=datafeed2.cedrotech.com|CEDRO_FX_USER=ports-socket02",
               "secrets": "CEDRO_FX_PASS=cedro-fx-pass:latest|CEDRO_B3_PASS=cedro-b3-pass:latest",
-              "deploy_flags": "",
+              "deploy_flags": "--no-cpu-throttling --min-instances=1",
               "cpu": "1",
               "memory": "1Gi",
               "timeout": "10m"
