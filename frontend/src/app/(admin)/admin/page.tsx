@@ -168,6 +168,15 @@ const MODULES = [
     tag: "Day Trade",
   },
   {
+    href: "/admin/signals-live",
+    label: "Signals Live",
+    description: "Sinais em tempo real e validacao de performance para todos os ativos",
+    icon: BarChart3,
+    accent: "from-indigo-500/20 to-indigo-600/5",
+    iconBg: "bg-indigo-500/10 text-indigo-400",
+    tag: "Signals",
+  },
+  {
     href: "/admin/products",
     label: "Produtos",
     description: "Cadastro e gestao de produtos disponiveis para venda no checkout",
