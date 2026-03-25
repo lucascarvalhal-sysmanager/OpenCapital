@@ -4,84 +4,105 @@ O **Print & Trade** é um agente de Inteligência Artificial especializado em an
 
 ## Como o Agente Raciocina
 
-Em operações de curtíssimo prazo, analisar apenas a imagem de um candle é arriscado. O *Print & Trade* utiliza uma **Arquitetura Híbrida** para a tomada de decisão:
+Em operações de curtíssimo prazo, analisar apenas a imagem de um candle requer precisão. O *Print & Trade* utiliza o modelo **`gemini-2.5-flash`** (otimizado para velocidade) e opera de forma puramente visual:
 
-1. **Visão Computacional (LLM):** O modelo `gemini-2.5-pro` analisa a imagem enviada pelo usuário, identificando o ativo, o *timeframe* e o padrão visual (ex: um martelo se formando).
-2. **Contexto Quantitativo (Tools):** O agente não chuta. Ele aciona ferramentas no backend (Python) para buscar o estado exato dos indicadores matemáticos naquele segundo.
-3. **Validação Estatística (BigQuery):** O agente consulta o banco de dados histórico para saber: *"Quantas vezes esse padrão funcionou neste ativo, com este volume, nos últimos X dias?"*
-4. **Veredito:** O cruzamento do visual com a estatística gera sempre uma recomendação final de Compra (Call) ou Venda (Put). Quando os sinais estiverem mistos, o agente ainda precisa escolher um lado e explicitar a confiança mais baixa.
+1. **Visão Computacional (LLM):** Analisa a imagem do gráfico para identificar a estrutura de mercado, tendência atual, níveis de suporte/resistência e padrões de candlestick.
+2. **Sem Uso de Ferramentas Externas:** Atualmente, o agente **não utiliza ferramentas (tools) de consulta a banco de dados ou indicadores externos**. Toda a análise é derivada exclusivamente do processamento da imagem enviada e do conhecimento interno do modelo.
+3. **Frieza e Objetividade:** Suas recomendações são baseadas na confluência de fatores técnicos identificáveis visualmente e em contexto institucional (tamanho de pavios, volume visual, consolidação ou exaustão).
+4. **Posicionamento Obrigatório & Guardrails:** O agente **deve sempre** assumir uma posição direcional clara (`COMPRA` ou `VENDA`). Contudo, o agente utiliza o guardrail de `FICAR_DE_FORA` nos casos em que a análise for inviável (ex: ativo não encontrado, falta de preços ou imagem inválida).
+5. **Cálculo de Incerteza (Edge):** Quando as informações para a operação estão presentes mas o sinal for fraco, o agente reflete a incerteza na probabilidade (`confidence`) do sinal.
 
 ---
 
-## Ferramentas (Tools) Disponíveis
-
-O agente foi equipado com três ferramentas principais que consultam o Google BigQuery para embasar suas decisões. O uso de ferramentas em código (ao invés de pedir ao LLM para escrever SQL) garante **velocidade**, **redução de custos** e **zero alucinação matemática**.
-
-### 1. `get_current_indicators(symbol: str)`
-Retorna o "Raio-X" exato do mercado no minuto atual.
-* **O que faz:** Busca os últimos 150 minutos do ativo no BigQuery e calcula em milissegundos os principais indicadores técnicos usando a biblioteca `ta`.
-* **Retorno:** RSI (14), MACD (Linha, Sinal e Histograma), Médias Móveis Exponenciais (EMA 20 e 50), Bandas de Bollinger e atributos derivados de regime como inclinação das médias, posição dentro das bandas, retornos recentes e volatilidade intraday.
-* **Por que existe:** O LLM consegue "ver" se o preço subiu na imagem, mas não consegue calcular se o RSI está em 71.5 (sobrecomprado). A tool entrega a matemática pronta.
-
-### 2. `get_key_levels(symbol: str)`
-Identifica as trincheiras invisíveis do mercado (Suporte e Resistência).
-* **Fonte principal:** `pc-open-capital-dev.sbx.mv_daily_volume_profile`
-* **O que faz:** Usa a materialized view de volume profile dos últimos 15 dias para consolidar o volume negociado por nível de preço e cruza isso com o último preço do ativo.
-* **Retorno:** As 3 zonas de suporte e 3 zonas de resistência mais fortes e mais próximas do preço atual.
-* **Por que existe:** Um "Engolfo de Alta" no meio do nada não significa muito. O mesmo padrão em cima de um suporte com altíssimo volume histórico é uma forte indicação de compra.
-
-### 3. `get_pattern_winrate(symbol: str, pattern_name: str)`
-A "bola de cristal" baseada em probabilidade real para **Opções Binárias**.
-* **Fonte principal:** `pc-open-capital-dev.sbx.vw_candles_with_patterns`
-* **O que faz:** Consulta a view lógica de candles com padrões pré-calculados, filtra as ocorrências do padrão solicitado nos últimos 60 dias e verifica o que aconteceu no candle seguinte.
-* **Padrões suportados:** `hammer`, `inverted_hammer`, `engulfing_bullish`, `engulfing_bearish`, `harami_bullish`, `harami_bearish`, `piercing_line`, `dark_cloud_cover`, `morning_star`, `evening_star`, `doji_dragonfly`, `doji_gravestone`, `shooting_star` (com aliases em PT/EN).
-* **Retorno:** A taxa de vitória (*Win Rate*), total de ocorrências, quantidade de acertos históricos, direção esperada do padrão, `probability_of_success`, `confidence_score`, `statistical_confidence` e uma recomendação sempre direcional (`buy` ou `sell`).
-* **Por que existe:** Para validar teses de curtíssimo prazo (como a próxima vela vai se comportar).
-
-### 4. `get_trade_recommendation(symbol: str, pattern_name: str, visual_direction: str | None = None)`
-Scorer determinístico do backend para **Day Trade**.
-* **Fonte principal:** `pc-open-capital-dev.sbx.vw_pattern_future_candles` + indicadores atuais + níveis de preço.
-* **O que faz:** Consolida, em uma única chamada, os indicadores atuais, a proximidade de suportes/resistências e o backtest do padrão em múltiplos cenários de risco/retorno (`1.5`, `1.7`, `1.85`, `2.0`).
-* **Retorno:** Direção recomendada (`buy`, `sell` ou `stay_out`), `probability`, nível de confiança, melhor `risk_reward_ratio`, componentes do score, snapshot contextual e matriz histórica dos cenários testados.
-* **Por que existe:** Para tirar do LLM a responsabilidade de arbitrar a confiança final e evitar que uma estatística crua e generalista derrube sinais com contexto técnico forte.
-
-### 5. `get_day_trade_backtest(symbol: str, pattern_name: str, risk_reward_ratio: float)`
-Simulador individual de operações institucionais para **Day Trade**.
-* **Fonte principal:** `pc-open-capital-dev.sbx.vw_pattern_future_candles`
-* **O que faz:** Mantém a simulação por cenário isolado para debug, auditoria e comparação.
-* **Retorno:** Total de entradas acionadas, Wins, Losses, Win Rate real e a **Expectativa Matemática** daquele `risk_reward_ratio`.
-
 ## Regra de Decisão
 
-A saída final do agente deve ser uma destas:
+A saída final do agente deve obrigatoriamente ser uma destas:
 
-* **COMPRAR / Call**
-* **VENDER / Put**
-* **FICAR DE FORA**
+* **COMPRA**
+* **VENDA**
+* **FICAR_DE_FORA**
 
-Quando houver conflito entre leitura visual e dados quantitativos, o agente deve:
+Quando o sinal for fraco, mas as premissas de entrada ainda existirem, o agente reflete isso na probabilidade (`confidence`). O agente apenas escolhe `FICAR_DE_FORA` nos seguintes cenários de guardrail:
+1. Não é possível encontrar o ativo (ticker) na imagem.
+2. Não é possível encontrar os valores de entrada e saída (preço atual).
+3. A imagem não é um gráfico ou não tem contexto de investimento.
 
-1. Priorizar a direção com maior probabilidade histórica.
-2. Usar RSI, MACD, médias e suporte/resistência para desempatar.
-3. Responder `FICAR DE FORA` caso o gráfico não permita identificar o ativo/timeframe com precisão ou a confiança final ficar abaixo de 65%.
+Nesses casos, a `confidence` pode ser baixa e a tese (`main_reason`) vai justificar o motivo de ter ficado de fora.
+
+Escala de confidence recomendada:
+* **50-55:** sinal fraco
+* **56-65:** sinal moderado
+* **66-75:** sinal forte
+* **76-90:** sinal muito forte
 
 ## Contrato de Resposta
 
-O payload final normalizado pelo agente segue este contrato JSON:
+O payload final normalizado pelo agente segue o contrato `FullTradeAnalysisContract` estruturado em JSON:
 
 ```json
 {
-  "decision": "compra",
-  "probability": 71,
-  "symbol": "PETR4",
-  "identified_patterns": ["martelo"],
-  "thesis": "Martelo em suporte com confirmacao."
+  "signal": {
+    "decision": "COMPRA",
+    "confidence": 71,
+    "technical_score": 85,
+    "confluence": "3/5"
+  },
+  "market": {
+    "symbol": "PETR4",
+    "timeframe": "M5",
+    "trend": "alta"
+  },
+  "analysis": {
+    "patterns": [
+      "martelo"
+    ],
+    "context": "descrição curta do contexto técnico",
+    "main_reason": "motivo técnico principal do sinal"
+  },
+  "levels": {
+    "support": [
+      24.5
+    ],
+    "resistance": [
+      26.0
+    ]
+  },
+  "trade_setup": {
+    "entry": 25.0,
+    "stop_loss": 24.0,
+    "targets": [
+      {
+        "label": "TP1",
+        "price": 26.0,
+        "probability": 75,
+        "risk_reward": "1:1"
+      }
+    ]
+  },
+  "risk": {
+    "invalidation": "condição que invalida o setup",
+    "warnings": [
+      "lista de riscos"
+    ]
+  }
 }
 ```
 
-Regras:
-* `symbol` sai normalizado em maiúsculas.
-* `identified_patterns` sai sempre em pt-BR, mesmo que o modelo responda em inglês (`morning star` -> `estrela da manhã`, `hammer` -> `martelo`).
+Regras aplicadas no processamento da resposta:
+* O `symbol` sai normalizado em maiúsculas (ex: "PETR4").
+* A lista de `analysis.patterns` sai sempre em pt-BR, mesmo que o modelo responda ou identifique o padrão com nomes em inglês (`morning star` -> `estrela da manhã`, `hammer` -> `martelo`).
+
+---
+
+## Repositório de Ferramentas (Extra)
+
+O arquivo `tools.py` no diretório do agente contém implementações de indicadores técnicos e consultas ao BigQuery. Embora estas funções **não estejam sendo chamadas pelo agente Gemini** no momento, elas servem como biblioteca de suporte para validações externas e futuras integrações quantitativas.
+
+As ferramentas disponíveis em código são:
+* `get_current_indicators`: Cálculo de RSI, MACD, EMA e Bollinger via dados do BigQuery.
+* `get_key_levels`: Identificação de suportes e resistências baseada em volume profile.
+* `get_day_trade_backtest`: Simulação de performance histórica de padrões.
+* `get_trade_recommendation`: Scorer determinístico de sinais.
 
 ---
 
