@@ -11,8 +11,8 @@ from dotenv import load_dotenv
 from google.adk.runners import InMemoryRunner
 from google.genai import types
 
-from agent import classifier_agent, redator_agent, editor_agent
-from callbacks import CLASSIFIER_FILE
+from .agent import classifier_agent, redator_agent, editor_agent
+from .callbacks import CLASSIFIER_FILE
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
