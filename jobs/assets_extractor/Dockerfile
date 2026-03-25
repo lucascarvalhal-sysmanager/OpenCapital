@@ -18,5 +18,7 @@ RUN pip install --upgrade pip && \
 
 COPY . /app/
 
-# Cloud Run Job: processo deve terminar apos a execucao
+EXPOSE 8080
+
+# Cloud Run Service: processo roda continuamente escutando na porta 8080
 ENTRYPOINT ["python", "job.py"]

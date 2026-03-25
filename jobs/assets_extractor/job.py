@@ -320,6 +320,26 @@ def socket_listener_thread(servidor_config):
                 pass
             time.sleep(5)
 
+# ================= HEALTH CHECK SERVER =================
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+class HealthCheckHandler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200)
+        self.send_header("Content-type", "text/plain")
+        self.end_headers()
+        self.wfile.write(b"OK")
+
+    def log_message(self, format, *args):
+        # Silencia logs de health check para não sujar o stdout
+        return
+
+def run_health_check_server():
+    port = int(os.getenv("PORT", 8080))
+    server = HTTPServer(("0.0.0.0", port), HealthCheckHandler)
+    print(f"[HEALTH] Servidor de health check rodando na porta {port}")
+    server.serve_forever()
+
 # ================= SCRIPT PRINCIPAL =================
 def main():
     total_ativos = sum(len(s["ativos"]) for s in SERVIDORES)
@@ -328,11 +348,15 @@ def main():
     for srv in SERVIDORES:
         print(f"  {srv['nome']}: {srv['hosts'][0]} → failover {srv['hosts'][1]}")
 
-    # 1. Inicia thread BQ writer
+    # 1. Inicia servidor de Health Check (Requisito Cloud Run Service)
+    health_thread = threading.Thread(target=run_health_check_server, daemon=True)
+    health_thread.start()
+
+    # 2. Inicia thread BQ writer
     writer = threading.Thread(target=bq_writer_thread, daemon=True)
     writer.start()
 
-    # 2. Inicia 1 thread listener por servidor
+    # 3. Inicia 1 thread listener por servidor
     for servidor in SERVIDORES:
         t = threading.Thread(target=socket_listener_thread, args=(servidor,), daemon=True)
         t.start()
@@ -342,7 +366,7 @@ def main():
     print(f"\n[MAIN] Todas as threads iniciadas. Escutando...")
     print(f"[MAIN] Pressione Ctrl+C para parar.\n")
 
-    # 3. Main thread mostra status a cada 60s
+    # 4. Main thread mostra status a cada 60s
     try:
         while True:
             time.sleep(60)
