@@ -21,13 +21,16 @@ A saída final do agente deve obrigatoriamente ser uma destas:
 * **COMPRA**
 * **VENDA**
 * **FICAR_DE_FORA**
+* **FOTO_INVALIDA**
 
 Quando o sinal for fraco, mas as premissas de entrada ainda existirem, o agente reflete isso na probabilidade (`confidence`). O agente apenas escolhe `FICAR_DE_FORA` nos seguintes cenários de guardrail:
 1. Não é possível encontrar o ativo (ticker) na imagem.
 2. Não é possível encontrar os valores de entrada e saída (preço atual).
-3. A imagem não é um gráfico ou não tem contexto de investimento.
 
-Nesses casos, a `confidence` pode ser baixa e a tese (`main_reason`) vai justificar o motivo de ter ficado de fora.
+O agente deve usar o guardrail `FOTO_INVALIDA` quando:
+1. A imagem não é um gráfico ou não tem contexto de investimento (ex: foto de cachorro, paisagem, etc).
+
+Nesses casos, a `confidence` pode ser baixa e a tese (`main_reason`) vai justificar o motivo da escolha.
 
 Escala de confidence recomendada:
 * **50-55:** sinal fraco
