@@ -96,7 +96,6 @@ def init_candle(symbol, minute_str):
 
 # ================= THREAD: PERSISTÊNCIA (BIGQUERY) =================
 def bq_writer_thread():
-    bq_client = bigquery.Client()
     print("[THREAD BQ] Iniciada. Aguardando virada de minuto...")
     ultimo_minuto_salvo = ""
     candles_ja_salvos = set()  # Rastreia symbol+ts já enviados ao BQ
@@ -157,13 +156,19 @@ def bq_writer_thread():
             removidos = len(linhas_para_salvar) - len(linhas_dedup)
             if linhas_dedup:
                 print(f"\n[BQ] Salvando {len(linhas_dedup)} candles do minuto {minuto_fechado}" + (f" ({removidos} ja salvos/duplicados)" if removidos else "") + "...")
-                errors = bq_client.insert_rows_json(TABLE_ID, linhas_dedup)
-                if errors:
-                    print(f"[ERRO BQ] Falha na insercao: {errors}")
-                else:
-                    print(f"[BQ] {len(linhas_dedup)} candles salvos com sucesso!")
-                    for key in dedup:
-                        candles_ja_salvos.add(key)
+                try:
+                    # Instancia o cliente localmente para evitar conexões TCP ociosas (SSL EOF)
+                    bq_client = bigquery.Client()
+                    errors = bq_client.insert_rows_json(TABLE_ID, linhas_dedup)
+                    if errors:
+                        print(f"[ERRO BQ] Falha na insercao: {errors}")
+                    else:
+                        print(f"[BQ] {len(linhas_dedup)} candles salvos com sucesso!")
+                        for key in dedup:
+                            candles_ja_salvos.add(key)
+                except Exception as e:
+                    print(f"[ERRO BQ] Exception ao tentar salvar: {e}")
+                
                 # Limpa chaves antigas (mais de 5 min) para não crescer infinito
                 minuto_limite = (datetime.now() - timedelta(minutes=5)).strftime("%Y-%m-%dT%H:%M:00")
                 candles_ja_salvos = {k for k in candles_ja_salvos if k.split('_')[1] >= minuto_limite}
