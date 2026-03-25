@@ -73,7 +73,7 @@ jobs:
             },
             {
               "folder": "klarifeed_analyst",
-              "service_name": "klarifeed-analyst",
+              "service_name": "agent-klarifeed-analyst",
               "type": "service",
               "service_account": "${{ vars.KLARIFEED_ANALYST_ADVISOR_SA }}",
               "env_vars": "GOOGLE_GENAI_USE_VERTEXAI=True|GOOGLE_CLOUD_LOCATION=us-central1|GOOGLE_CLOUD_PROJECT=pc-open-capital-dev",
