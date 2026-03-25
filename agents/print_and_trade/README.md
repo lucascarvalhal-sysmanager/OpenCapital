@@ -9,7 +9,7 @@ Em operações de curtíssimo prazo, analisar apenas a imagem de um candle reque
 1. **Visão Computacional (LLM):** Analisa a imagem do gráfico para identificar a estrutura de mercado, tendência atual, níveis de suporte/resistência e padrões de candlestick.
 2. **Sem Uso de Ferramentas Externas:** Atualmente, o agente **não utiliza ferramentas (tools) de consulta a banco de dados ou indicadores externos**. Toda a análise é derivada exclusivamente do processamento da imagem enviada e do conhecimento interno do modelo.
 3. **Frieza e Objetividade:** Suas recomendações são baseadas na confluência de fatores técnicos identificáveis visualmente e em contexto institucional (tamanho de pavios, volume visual, consolidação ou exaustão).
-4. **Posicionamento Obrigatório & Guardrails:** O agente **deve sempre** assumir uma posição direcional clara (`COMPRA` ou `VENDA`). Contudo, o agente utiliza o guardrail de `FICAR_DE_FORA` nos casos em que a análise for inviável (ex: ativo não encontrado, falta de preços ou imagem inválida).
+4. **Posicionamento Obrigatório & Guardrails:** O agente **deve sempre** assumir uma posição direcional clara (`COMPRA` ou `VENDA`). Contudo, o agente utiliza o guardrail de `FOTO_INVALIDA` nos casos em que a análise for inviável (ex: ativo não encontrado, falta de preços ou imagem fora do contexto financeiro).
 5. **Cálculo de Incerteza (Edge):** Quando as informações para a operação estão presentes mas o sinal for fraco, o agente reflete a incerteza na probabilidade (`confidence`) do sinal.
 
 ---
@@ -18,11 +18,10 @@ Em operações de curtíssimo prazo, analisar apenas a imagem de um candle reque
 
 O agente segue uma hierarquia de decisão rigorosa antes de fornecer qualquer recomendação:
 
-1. **Validação de Domínio:** Se a imagem não for um gráfico financeiro (ex: foto de animais, objetos, paisagens, instrumentos musicais), o agente deve retornar **`FOTO_INVALIDA`**.
-2. **Suficiência de Dados:** Se a imagem for um gráfico, mas não for possível identificar o ativo (ticker) ou os níveis de preço necessários para uma operação segura, o agente deve retornar **`FICAR_DE_FORA`**.
-3. **Análise Técnica:** Somente se os dados estiverem claros, o agente fornece uma recomendação de **`COMPRA`** ou **`VENDA`**.
+1. **Validação de Domínio & Suficiência de Dados:** Se a imagem não for um gráfico financeiro (ex: foto de animais, objetos, paisagens) OU se for um gráfico mas faltar informações cruciais para a operação (como não ser possível identificar o ativo ou os níveis de preço), o agente deve retornar **`FOTO_INVALIDA`**.
+2. **Análise Técnica:** Somente se os dados estiverem claros, o agente fornece obrigatoriamente uma recomendação de **`COMPRA`** ou **`VENDA`**. A opção de ficar de fora não existe se os dados estiverem visíveis; o agente tem o dever de se posicionar.
 
-Quando o sinal for fraco, mas as premissas de entrada existirem, o agente reflete isso na probabilidade (`confidence`). 
+Quando o sinal for fraco, o agente reflete isso na probabilidade (`confidence`). 
 
 Escala de confidence recomendada:
 * **50-55:** sinal fraco
@@ -30,7 +29,7 @@ Escala de confidence recomendada:
 * **66-75:** sinal forte
 * **76-90:** sinal muito forte
 
-Nesses casos de guardrail (`FOTO_INVALIDA` ou `FICAR_DE_FORA`), a `confidence` será baixa e a tese (`main_reason`) vai justificar detalhadamente o motivo da recusa.
+No caso do guardrail (`FOTO_INVALIDA`), a `confidence` será baixa e a tese (`main_reason`) vai justificar detalhadamente o motivo da recusa (se a foto era de outro domínio ou se faltaram dados como ticker/preços).
 
 ## Contrato de Resposta
 

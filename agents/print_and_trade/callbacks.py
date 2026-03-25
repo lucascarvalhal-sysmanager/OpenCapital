@@ -51,7 +51,7 @@ class TradeSetup(BaseModel):
     targets: list[Target] = Field(default_factory=list)
 
 class Signal(BaseModel):
-    decision: Literal["COMPRA", "VENDA", "FICAR_DE_FORA", "FOTO_INVALIDA"] = "COMPRA"
+    decision: Literal["COMPRA", "VENDA", "FOTO_INVALIDA"] = "COMPRA"
     confidence: int = Field(default=50, ge=0, le=100)
     technical_score: int = Field(default=50, ge=0, le=100)
     confluence: str = ""
@@ -61,7 +61,7 @@ class Signal(BaseModel):
         if not v:
             return "COMPRA"
         v = str(v).strip().upper().replace(" ", "_").replace("Á", "A").replace("Í", "I")
-        return v if v in ["COMPRA", "VENDA", "FICAR_DE_FORA", "FOTO_INVALIDA"] else "COMPRA"
+        return v if v in ["COMPRA", "VENDA", "FOTO_INVALIDA"] else "COMPRA"
 
 def _normalize_symbol(value: Any) -> str:
     text = str(value or "").strip().upper()
@@ -258,7 +258,7 @@ def _coerce_trade_contract(text: str) -> FullTradeAnalysisContract:
         signal_data = payload.get("signal")
         if isinstance(signal_data, dict):
             decision_raw = str(signal_data.get("decision", "")).strip().upper().replace(" ", "_").replace("Á", "A").replace("Í", "I")
-            if decision_raw in ["COMPRA", "VENDA", "FICAR_DE_FORA", "FOTO_INVALIDA"]:
+            if decision_raw in ["COMPRA", "VENDA", "FOTO_INVALIDA"]:
                 fallback.signal.decision = decision_raw # type: ignore
             conf = signal_data.get("confidence")
             if isinstance(conf, int): fallback.signal.confidence = conf
