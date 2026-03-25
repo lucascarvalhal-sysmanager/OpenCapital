@@ -289,9 +289,11 @@ def socket_listener_thread(servidor_config):
         try:
             sock, host_conectado = connect_with_failover(hosts, port, user, passwd, nome)
 
-            for ativo in ativos:
-                sock.sendall(f"SQT {ativo}\r\n".encode('utf-8'))
-                time.sleep(0.1)
+            # Envia as assinaturas em lote rápido para não encher o buffer TCP de leitura
+            # e evitar que a Cedro feche a conexão (Broken Pipe)
+            bloco_assinaturas = "".join([f"SQT {ativo}\r\n" for ativo in ativos])
+            sock.sendall(bloco_assinaturas.encode('utf-8'))
+            
             print(f"[{nome}] {len(ativos)} ativos assinados em {host_conectado}. Escutando...")
 
             buffer = ""
