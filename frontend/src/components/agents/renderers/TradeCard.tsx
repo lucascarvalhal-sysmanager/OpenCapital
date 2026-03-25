@@ -32,7 +32,7 @@ type TradeDecision = "compra" | "venda" | "neutro" | "ficar_de_fora";
 
 type TargetLevel = {
   label: string;
-  price: number;
+  price: number | string;
   probability: number;
   risk_reward: string;
 };
@@ -57,13 +57,13 @@ type TradeAnalysis = {
 };
 
 type TradeLevels = {
-  support?: number[];
-  resistance?: number[];
+  support?: (number | string)[];
+  resistance?: (number | string)[];
 };
 
 type TradeSetup = {
-  entry?: number;
-  stop_loss?: number;
+  entry?: number | string;
+  stop_loss?: number | string;
   targets?: TargetLevel[];
 };
 
@@ -178,12 +178,12 @@ function parseTrade(raw: Record<string, unknown>): ParsedTrade {
         main_reason: typeof ana.main_reason === "string" ? ana.main_reason : undefined,
       },
       levels: {
-        support: Array.isArray(lvl.support) ? (lvl.support as number[]) : undefined,
-        resistance: Array.isArray(lvl.resistance) ? (lvl.resistance as number[]) : undefined,
+        support: Array.isArray(lvl.support) ? (lvl.support as (number | string)[]) : undefined,
+        resistance: Array.isArray(lvl.resistance) ? (lvl.resistance as (number | string)[]) : undefined,
       },
       trade_setup: {
-        entry: typeof setup.entry === "number" ? setup.entry : undefined,
-        stop_loss: typeof setup.stop_loss === "number" ? setup.stop_loss : undefined,
+        entry: typeof setup.entry === "number" || typeof setup.entry === "string" ? setup.entry : undefined,
+        stop_loss: typeof setup.stop_loss === "number" || typeof setup.stop_loss === "string" ? setup.stop_loss : undefined,
         targets: Array.isArray(setup.targets) ? (setup.targets as TargetLevel[]) : undefined,
       },
       risk: {
@@ -214,8 +214,14 @@ function parseTrade(raw: Record<string, unknown>): ParsedTrade {
   };
 }
 
-function fmtPrice(v: number): string {
-  return v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+function fmtPrice(v: number | string): string {
+  if (typeof v === "string") {
+    const num = parseFloat(v);
+    if (isNaN(num)) return v;
+    if (v.includes(".") && v.split(".")[1].length === 3) return v.replace(".", ",");
+    return num.toLocaleString("pt-BR", { minimumFractionDigits: 3, maximumFractionDigits: 4 });
+  }
+  return v.toLocaleString("pt-BR", { minimumFractionDigits: 3, maximumFractionDigits: 4 });
 }
 
 /* ═══════════════════════════════════════════════════════════════

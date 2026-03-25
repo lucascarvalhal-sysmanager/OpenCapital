@@ -41,13 +41,13 @@ PATTERN_ALIASES = {
 
 class Target(BaseModel):
     label: str = ""
-    price: float = 0.0
+    price: str = ""
     probability: int = Field(default=50, ge=0, le=100)
     risk_reward: str = ""
 
 class TradeSetup(BaseModel):
-    entry: float | None = None
-    stop_loss: float | None = None
+    entry: str | None = None
+    stop_loss: str | None = None
     targets: list[Target] = Field(default_factory=list)
 
 class Signal(BaseModel):
@@ -84,8 +84,8 @@ class Analysis(BaseModel):
     main_reason: str = "Motivo não extraído."
 
 class Levels(BaseModel):
-    support: list[float] = Field(default_factory=list)
-    resistance: list[float] = Field(default_factory=list)
+    support: list[str] = Field(default_factory=list)
+    resistance: list[str] = Field(default_factory=list)
 
 class Risk(BaseModel):
     invalidation: str = ""
@@ -286,9 +286,9 @@ def _coerce_trade_contract(text: str) -> FullTradeAnalysisContract:
         trade_setup_data = payload.get("trade_setup")
         if isinstance(trade_setup_data, dict):
             entry = trade_setup_data.get("entry")
-            if isinstance(entry, (int, float)): fallback.trade_setup.entry = float(entry)
+            if entry is not None: fallback.trade_setup.entry = str(entry)
             sl = trade_setup_data.get("stop_loss")
-            if isinstance(sl, (int, float)): fallback.trade_setup.stop_loss = float(sl)
+            if sl is not None: fallback.trade_setup.stop_loss = str(sl)
             
         risk_data = payload.get("risk")
         if isinstance(risk_data, dict):
