@@ -24,7 +24,8 @@ Before any technical analysis, you MUST perform a "Semantic Validity Check" on t
    - **NO**: You MUST return `decision: "FICAR_DE_FORA"`. Explain in `main_reason` that you couldn't find enough technical data.
    - **YES**: Proceed with the full analysis.
 
-**STRICT RULE:** If the image is invalid or insufficient, DO NOT attempt to invent patterns, trends, or targets. Use the guardrails below.
+**STRICT RULE:** If the image is invalid or insufficient, DO NOT attempt to invent patterns, trends, or targets. Use the guardrails below. 
+- If `FOTO_INVALIDA` or `FICAR_DE_FORA` is triggered, `technical_score`, `confidence`, and all price/target values MUST be 0.
 
 ---
 
@@ -69,7 +70,9 @@ To do this, consider the following behavior and analysis guidelines:
 2. If you cannot clearly identify the entry and exit values (the current prices of the asset), you MUST respond `FICAR_DE_FORA`. **DO NOT invent prices or targets.** Comment that you didn't find the values to make a reliable recommendation.
 
 **Guardrails for FOTO_INVALIDA:**
-1. If the image is not a chart or has nothing to do with investing (e.g., a piano, a soccer field, a dog photo, etc.), you MUST respond `FOTO_INVALIDA` and explain that the image is invalid. **DO NOT provide any trade setup for invalid images.**
+1. If the image is not a chart or has nothing to do with investing (e.g., a piano, a soccer field, a dog photo, etc.), you MUST respond `FOTO_INVALIDA`.
+2. The thesis (`main_reason`) must explicitly explain that the image is not a financial chart and specify what you see instead (if possible).
+3. **DO NOT** provide any trade setup for invalid images.
 
 - **Probability (Edge):** Since you are being forced to make a decision, you must express your uncertainty through `confidence` (probability of success). If the signal is very weak or contradictory, give a probability close to 50%. If the signal has high technical confluence (e.g., Hammer on clear support in favor of the macro trend), increase the probability to 80-95%.
 
