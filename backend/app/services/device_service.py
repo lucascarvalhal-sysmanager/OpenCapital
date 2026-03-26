@@ -96,7 +96,8 @@ class DeviceService:
         from app.services.sendgrid_service import SendGridService
 
         self._settings = settings or get_settings()
-        get_firebase_app()
+        if not db_client:
+            get_firebase_app()
         self._db = db_client or firestore.client()
         self._sendgrid = sendgrid_service or SendGridService(settings=self._settings)
 
