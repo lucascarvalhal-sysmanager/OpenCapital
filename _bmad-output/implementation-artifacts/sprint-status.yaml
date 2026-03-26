@@ -56,7 +56,7 @@ development_status:
   1-11-codigo-de-verificacao-no-login-2fa: ready-for-dev  # Depende de 1.10
   1-12-device-management-limite-2-dispositivos: ready-for-dev  # Depende de 1.10
   1-13-gate-de-assinatura-ativa-e-renovacao: ready-for-dev  # Independente, critica
-  1-14-sessao-longa-firebase-auth-persistence: ready-for-dev  # Independente, rapida
+  1-14-sessao-longa-firebase-auth-persistence: review  # Independente, rapida
   epic-1-retrospective: optional
 
   # Epic 2: Dashboard do Trader & Performance

@@ -10,7 +10,7 @@ import { FormEvent, useMemo, useState } from "react";
 
 import { OpenCapitalLogo } from "@/components/brand/open-capital-logo";
 import { NetworkBackground } from "@/components/login/network-background";
-import { auth } from "@/lib/firebase";
+import { auth, ensurePersistence } from "@/lib/firebase";
 import { cn } from "@/lib/utils";
 
 const syne = Syne({
@@ -97,6 +97,11 @@ export default function LoginPage() {
     try {
       if (!auth) {
         throw new Error("Firebase nao configurado no frontend.");
+      }
+      try {
+        await ensurePersistence();
+      } catch (e) {
+        console.warn("Failed to set persistence, proceeding with default:", e);
       }
       const credential = await signInWithEmailAndPassword(auth, email, password);
       const idToken = await credential.user.getIdToken();
