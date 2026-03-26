@@ -151,14 +151,24 @@ export function AgentFlowLayout({ agent }: AgentFlowLayoutProps) {
   }
 
   return (
-    <div className="mx-auto flex h-full max-w-4xl flex-col gap-6 px-6 py-6">
+    <div className="mx-auto flex min-h-screen max-w-4xl flex-col gap-6 px-6 py-6">
       {/* Header */}
-      <header className="flex items-start gap-4">
-        <div className={`flex size-12 shrink-0 items-center justify-center rounded-xl ${colors.bg}`}>
-          <Icon className={`size-6 ${colors.text}`} />
-        </div>
+      <header className="flex items-center gap-4">
+        {agent.slug === "print-and-trade" ? (
+          <img 
+            src="/icons/print-and-trade/logo.svg" 
+            alt={agent.name} 
+            className="size-14 shrink-0" 
+            width={56}
+            height={56}
+          />
+        ) : (
+          <div className={`flex size-12 shrink-0 items-center justify-center rounded-xl ${colors.bg}`}>
+            <Icon className={`size-6 ${colors.text}`} />
+          </div>
+        )}
         <div className="min-w-0 flex-1">
-          <h1 className="text-h3 font-semibold">{agent.name}</h1>
+          <h1 className="text-h2 font-bold leading-tight">{agent.name}</h1>
           <p className="mt-0.5 text-data text-muted-foreground">{agent.tagline}</p>
         </div>
       </header>
@@ -175,19 +185,38 @@ export function AgentFlowLayout({ agent }: AgentFlowLayoutProps) {
       {/* Input: image-only mode */}
       {!result && agent.imageOnly && (
         <Card className="border border-border">
-          <CardContent className="flex flex-col items-center justify-center py-12">
-            <button
-              type="button"
-              className="flex flex-col items-center gap-3 rounded-xl border-2 border-dashed border-muted-foreground/30 px-12 py-8 transition-colors hover:border-primary/50 hover:bg-primary/5"
+          <CardContent className="flex flex-col items-center justify-center p-6 sm:p-12">
+            <div
+              className="group flex w-full flex-col items-center justify-center gap-6 py-16 px-4 transition-all hover:bg-primary/5 active:scale-[0.98] cursor-pointer"
+              style={{
+                border: "2px dashed rgba(var(--muted-foreground-rgb, 100, 116, 139), 0.3)",
+                borderRadius: "1.5rem",
+              }}
               onClick={() => fileInputRef.current?.click()}
-              disabled={isLoading}
+              aria-disabled={isLoading}
             >
-              <Upload className={`size-8 ${colors.text}`} />
-              <span className="text-data font-medium text-foreground">Carregar imagem</span>
-              <span className="text-caption text-muted-foreground">
-                Clique para selecionar o print do grafico
-              </span>
-            </button>
+              {agent.slug === "print-and-trade" ? (
+                <>
+                  <img 
+                    src="/icons/print-and-trade/upload-arrow.svg" 
+                    alt="Upload" 
+                    className="w-16 sm:w-20 object-contain transition-opacity group-hover:opacity-50" 
+                    style={{ opacity: 0.3 }}
+                  />
+                  <div className="flex items-center justify-center bg-[#2279fc] px-8 py-3.5 text-[15px] font-medium text-white shadow-sm transition-all hover:bg-[#2279fc]/90 whitespace-nowrap" style={{ borderRadius: "0.75rem" }}>
+                    Suba o print e opere
+                  </div>
+                </>
+              ) : (
+                <>
+                  <Upload className={`size-8 ${colors.text}`} />
+                  <span className="text-data font-medium text-foreground">Carregar imagem</span>
+                  <span className="text-caption text-muted-foreground">
+                    Clique para selecionar o print do grafico
+                  </span>
+                </>
+              )}
+            </div>
             <input
               ref={fileInputRef}
               type="file"

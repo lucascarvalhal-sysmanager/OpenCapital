@@ -100,7 +100,7 @@ export function AppHeader() {
               <OpenCapitalLogo
                 className="inline-flex items-center gap-2"
                 textClassName="text-[15px] font-semibold tracking-tight text-foreground"
-                markClassName="size-5 text-signal-green transition-transform group-hover:scale-110"
+                markClassName="size-5 text-foreground transition-transform group-hover:scale-110"
               />
             </Link>
 

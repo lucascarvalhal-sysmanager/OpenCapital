@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="Camada_2" data-name="Camada 2" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 85.93 78.28">
+  <defs>
+    <style>
+      .cls-1 {
+        fill: #2279fc;
+      }
+    </style>
+  </defs>
+  <g id="Camada_1-2" data-name="Camada 1">
+    <g>
+      <rect class="cls-1" x="71.89" y="64.29" width="6.99" height="7"/>
+      <rect class="cls-1" x="7.05" y="64.29" width="6.99" height="7"/>
+      <rect class="cls-1" x="78.94" y="36.19" width="7" height="28.11"/>
+      <rect class="cls-1" x="14.04" y="71.29" width="57.85" height="6.99"/>
+      <rect class="cls-1" y="36.19" width="7" height="28.11"/>
+      <polygon class="cls-1" points="32.23 21.66 25.03 21.66 25.03 14.44 32.23 14.44 32.23 7.22 39.39 7.22 39.39 0 46.61 0 46.61 7.22 53.77 7.22 53.77 14.36 60.99 14.36 60.99 21.58 53.77 21.58 53.77 57.54 32.23 57.54 32.23 21.66"/>
+    </g>
+  </g>
+</svg>
