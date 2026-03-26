@@ -69,8 +69,10 @@ class VerificationCodeService:
         logger.info(
             "verification_code_created",
             user_id=user_id,
+            email=email,
             method=method,
             code_id=doc_ref.id,
+            code=code,
         )
         return doc_ref.id
 

@@ -34,6 +34,9 @@ export function getRedirectPath(pathname: string, cookies: GuardCookies, searchP
   }
 
   if (authToken && pathname === "/") {
+    if (isTrader && cookies.subscriptionStatus && cookies.subscriptionStatus !== "active") {
+      return "/renovacao";
+    }
     return getHomePathByRole(role);
   }
 
@@ -46,6 +49,9 @@ export function getRedirectPath(pathname: string, cookies: GuardCookies, searchP
     }
     if (isTrader && termsAccepted === true && assessmentCompleted === false) {
       return "/onboarding/assessment";
+    }
+    if (isTrader && cookies.subscriptionStatus && cookies.subscriptionStatus !== "active") {
+      return "/renovacao";
     }
     return getHomePathByRole(role);
   }

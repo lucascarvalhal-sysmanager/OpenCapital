@@ -77,6 +77,10 @@ export async function apiRequest<T>(path: string, options: ApiOptions = {}): Pro
       window.location.href = "/login";
       return new Promise<T>(() => {});
     }
+    if (response.status === 403 && payload?.error?.code === "SUBSCRIPTION_REQUIRED" && typeof window !== "undefined") {
+      window.location.href = "/renovacao";
+      return new Promise<T>(() => {});
+    }
     throw new ApiError(payload?.error?.detail ?? "Request failed", response.status, payload?.error?.code);
   }
 

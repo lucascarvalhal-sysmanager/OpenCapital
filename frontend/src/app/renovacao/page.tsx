@@ -12,9 +12,11 @@ type Product = {
   name: string;
   slug: string;
   description: string;
+  image_url: string;
   price_cash_cents: number;
-  price_installment_cents: number | null;
-  installment_count: number | null;
+  price_installment_total_cents: number;
+  installments: number;
+  payment_methods: string[];
 };
 
 function formatBRL(cents: number): string {
@@ -35,9 +37,11 @@ export default function RenovacaoPage() {
         const baseUrl = process.env.NEXT_PUBLIC_API_URL;
         if (!baseUrl) return;
         const res = await fetch(`${baseUrl}/api/v1/checkout/products`);
+        const json = await res.json();
         if (res.ok) {
-          const json = await res.json();
-          setProducts(json.data ?? []);
+          const data = json?.data;
+          const items = data?.products ?? data?.items ?? (Array.isArray(data) ? data : []);
+          setProducts(items);
         }
       } catch {
         // silent
@@ -96,9 +100,9 @@ export default function RenovacaoPage() {
             )}
             <div className="mt-3 text-[20px] font-semibold text-signal-green">
               {formatBRL(product.price_cash_cents)}
-              {product.price_installment_cents && product.installment_count && (
+              {product.price_installment_total_cents > 0 && product.installments > 1 && (
                 <span className="ml-2 text-[13px] font-normal text-white/30">
-                  ou {product.installment_count}x de {formatBRL(product.price_installment_cents / product.installment_count)}
+                  ou {product.installments}x de {formatBRL(Math.round(product.price_installment_total_cents / product.installments))}
                 </span>
               )}
             </div>
