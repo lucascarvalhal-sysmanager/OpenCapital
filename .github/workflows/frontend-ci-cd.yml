@@ -107,8 +107,6 @@ jobs:
             -t "${IMAGE_URI}" \
             ./frontend
           docker push "${IMAGE_URI}"
-          docker tag "${IMAGE_URI}" "${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPOSITORY}/${IMAGE_NAME}:dev-latest"
-          docker push "${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPOSITORY}/${IMAGE_NAME}:dev-latest"
           echo "IMAGE_URI=${IMAGE_URI}" >> "$GITHUB_ENV"
 
       - id: deploy
@@ -200,8 +198,6 @@ jobs:
             -t "${IMAGE_URI}" \
             ./frontend
           docker push "${IMAGE_URI}"
-          docker tag "${IMAGE_URI}" "${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPOSITORY}/${IMAGE_NAME}:latest"
-          docker push "${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPOSITORY}/${IMAGE_NAME}:latest"
           echo "IMAGE_URI=${IMAGE_URI}" >> "$GITHUB_ENV"
 
       - id: deploy
