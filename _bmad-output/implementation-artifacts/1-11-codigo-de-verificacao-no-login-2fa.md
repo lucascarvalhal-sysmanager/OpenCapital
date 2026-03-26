@@ -1,6 +1,6 @@
 # Story 1.11: Codigo de Verificacao no Login (2FA Email + WhatsApp)
 
-Status: ready-for-dev
+Status: review
 
 ## Story
 
@@ -31,17 +31,17 @@ So that minha conta esteja protegida contra acesso nao autorizado.
 
 ### Backend
 
-- [ ] Task 1: Criar `verification_code_service.py` (AC: 1, 2, 3, 4, 7, 8, 9, 10)
-  - [ ] 1.1: Criar `backend/app/services/verification_code_service.py` com classe `VerificationCodeService`
-  - [ ] 1.2: Implementar `__init__(self, settings=None)` — instancia `SendGridService` internamente, inicializa Firestore client via `firebase_admin.firestore`
-  - [ ] 1.3: Implementar `generate_code() -> str` — gera codigo de 5 digitos com `secrets.randbelow(100000)`, retorna zero-padded string
-  - [ ] 1.4: Implementar `create_and_send_code(user_id, email, method="email") -> str` que:
+- [x] Task 1: Criar `verification_code_service.py` (AC: 1, 2, 3, 4, 7, 8, 9, 10)
+  - [x] 1.1: Criar `backend/app/services/verification_code_service.py` com classe `VerificationCodeService`
+  - [x] 1.2: Implementar `__init__(self, settings=None)` — instancia `SendGridService` internamente, inicializa Firestore client via `firebase_admin.firestore`
+  - [x] 1.3: Implementar `generate_code() -> str` — gera codigo de 5 digitos com `secrets.randbelow(100000)`, retorna zero-padded string
+  - [x] 1.4: Implementar `create_and_send_code(user_id, email, method="email") -> str` que:
     - Verifica rate limit (max 5 codigos por hora por email) consultando `login_verification_codes` com filtro `email == email AND createdAt > now - 1h AND status != "expired"`
     - Gera codigo via `generate_code()`
     - Salva documento em `login_verification_codes/{codeId}` com todos os campos do AC2
     - Envia via `sendgrid_service.send_login_code_email(email, code)` ou `send_login_code_whatsapp(phone, code)`
     - Retorna `codeId`
-  - [ ] 1.5: Implementar `verify_code(code_id, code) -> dict` que:
+  - [x] 1.5: Implementar `verify_code(code_id, code) -> dict` que:
     - Busca documento por `code_id`
     - Se nao encontrado: raise `AppException(code="CODE_NOT_FOUND")`
     - Se `status == "verified"`: raise `AppException(code="CODE_ALREADY_USED")`
@@ -49,27 +49,27 @@ So that minha conta esteja protegida contra acesso nao autorizado.
     - Se `expiresAt < now`: atualiza status para "expired", raise `AppException(code="CODE_EXPIRED", detail="Codigo expirado")`
     - Se `code` incorreto: incrementa `attempts`. Se `attempts >= maxAttempts`: status = "exhausted", gera novo codigo automaticamente, retorna `{verified: false, exhausted: true, newCodeId: "..."}`
     - Se `code` correto: status = "verified", retorna `{verified: true}`
-  - [ ] 1.6: Implementar `resend_code(code_id, method="email") -> str` que:
+  - [x] 1.6: Implementar `resend_code(code_id, method="email") -> str` que:
     - Busca documento atual e invalida (status = "expired")
     - Cria novo codigo via `create_and_send_code` (reutiliza rate limit check)
     - Retorna novo `codeId`
-  - [ ] 1.7: Implementar `_invalidate_pending_codes(user_id)` — marca todos os codigos pending do usuario como expired (evita codigos orfaos)
+  - [x] 1.7: Implementar `_invalidate_pending_codes(user_id)` — marca todos os codigos pending do usuario como expired (evita codigos orfaos)
 
-- [ ] Task 2: Criar schemas Pydantic (AC: 12)
-  - [ ] 2.1: Criar `backend/app/schemas/verification_code.py` com:
+- [x] Task 2: Criar schemas Pydantic (AC: 12)
+  - [x] 2.1: Criar `backend/app/schemas/verification_code.py` com:
     - `VerifyLoginRequest(BaseModel)`: nenhum body field (token vem no header Authorization)
     - `VerifyCodeRequest(BaseModel)`: `code_id: str`, `code: str = Field(min_length=5, max_length=5, pattern="^[0-9]{5}$")`
     - `ResendCodeRequest(BaseModel)`: `code_id: str`, `method: Literal["email", "whatsapp"] = "email"`, `phone: str | None = None` (obrigatorio se method=whatsapp)
 
-- [ ] Task 3: Criar endpoints no `auth_router.py` (AC: 12)
-  - [ ] 3.1: Adicionar `POST /api/v1/auth/verify-login` — usa `get_authenticated_user` dependency (identity token, sem check de subscription). Chama `verification_code_service.create_and_send_code(user.uid, user.email)`. Retorna `{codeSent: true, email: masked_email, codeId: "..."}`
-  - [ ] 3.2: Adicionar `POST /api/v1/auth/verify-code` — publico (sem auth dependency, pois usuario ainda nao tem sessao completa). Recebe `VerifyCodeRequest`. Chama `verification_code_service.verify_code(code_id, code)`. Retorna resultado.
-  - [ ] 3.3: Adicionar `POST /api/v1/auth/resend-code` — publico. Recebe `ResendCodeRequest`. Chama `verification_code_service.resend_code(code_id, method)`. Retorna `{codeSent: true, codeId: "new_id"}`
-  - [ ] 3.4: Implementar `_mask_email(email)` helper — ex: "a***@gmail.com"
-  - [ ] 3.5: Adicionar factory `_get_verification_service() -> VerificationCodeService`
+- [x] Task 3: Criar endpoints no `auth_router.py` (AC: 12)
+  - [x] 3.1: Adicionar `POST /api/v1/auth/verify-login` — usa `get_authenticated_user` dependency (identity token, sem check de subscription). Chama `verification_code_service.create_and_send_code(user.uid, user.email)`. Retorna `{codeSent: true, email: masked_email, codeId: "..."}`
+  - [x] 3.2: Adicionar `POST /api/v1/auth/verify-code` — publico (sem auth dependency, pois usuario ainda nao tem sessao completa). Recebe `VerifyCodeRequest`. Chama `verification_code_service.verify_code(code_id, code)`. Retorna resultado.
+  - [x] 3.3: Adicionar `POST /api/v1/auth/resend-code` — publico. Recebe `ResendCodeRequest`. Chama `verification_code_service.resend_code(code_id, method)`. Retorna `{codeSent: true, codeId: "new_id"}`
+  - [x] 3.4: Implementar `_mask_email(email)` helper — ex: "a***@gmail.com"
+  - [x] 3.5: Adicionar factory `_get_verification_service() -> VerificationCodeService`
 
-- [ ] Task 4: Testes backend (AC: 13)
-  - [ ] 4.1: Criar `backend/tests/services/test_verification_code_service.py` com testes:
+- [x] Task 4: Testes backend (AC: 13)
+  - [x] 4.1: Criar `backend/tests/services/test_verification_code_service.py` com testes:
     - `test_generate_code_returns_5_digits`
     - `test_generate_code_is_zero_padded`
     - `test_create_and_send_code_happy_path`
@@ -83,7 +83,7 @@ So that minha conta esteja protegida contra acesso nao autorizado.
     - `test_resend_code_invalidates_previous`
     - `test_resend_code_respects_rate_limit`
     - `test_invalidate_pending_codes`
-  - [ ] 4.2: Criar `backend/tests/test_verification_code_endpoints.py` com testes de integracao:
+  - [x] 4.2: Criar `backend/tests/test_verification_code_endpoints.py` com testes de integracao:
     - `test_verify_login_generates_and_sends_code`
     - `test_verify_login_requires_auth`
     - `test_verify_code_correct_returns_verified`
@@ -91,28 +91,28 @@ So that minha conta esteja protegida contra acesso nao autorizado.
     - `test_verify_code_expired_returns_expired`
     - `test_resend_code_returns_new_code_id`
     - `test_resend_code_whatsapp_requires_phone`
-  - [ ] 4.3: Rodar `ruff check` — zero erros
-  - [ ] 4.4: Rodar `pytest` completo — zero falhas, zero regressao
+  - [x] 4.3: Rodar `ruff check` — zero erros
+  - [x] 4.4: Rodar `pytest` completo — zero falhas, zero regressao
 
 ### Frontend
 
-- [ ] Task 5: Criar componente `VerificationCodeInput` (AC: 5, 6)
-  - [ ] 5.1: Criar `frontend/src/components/login/verification-code-input.tsx`
-  - [ ] 5.2: Implementar 5 campos `<input>` individuais (1 digito cada):
+- [x] Task 5: Criar componente `VerificationCodeInput` (AC: 5, 6)
+  - [x] 5.1: Criar `frontend/src/components/login/verification-code-input.tsx`
+  - [x] 5.2: Implementar 5 campos `<input>` individuais (1 digito cada):
     - Auto-focus no primeiro campo
     - Auto-advance ao digitar (focus no proximo campo)
     - Backspace volta ao campo anterior
     - Paste suportado (cola codigo de 5 digitos distribuindo entre campos)
     - `inputMode="numeric"` e `pattern="[0-9]"` para mobile keyboard
-  - [ ] 5.3: Callback `onComplete(code: string)` disparado quando 5 digitos preenchidos
-  - [ ] 5.4: Prop `disabled: boolean` para bloquear durante verificacao
-  - [ ] 5.5: Prop `error: string | null` para exibir mensagem de erro abaixo dos campos
-  - [ ] 5.6: Animacao de shake nos campos quando erro
+  - [x] 5.3: Callback `onComplete(code: string)` disparado quando 5 digitos preenchidos
+  - [x] 5.4: Prop `disabled: boolean` para bloquear durante verificacao
+  - [x] 5.5: Prop `error: string | null` para exibir mensagem de erro abaixo dos campos
+  - [x] 5.6: Animacao de shake nos campos quando erro
 
-- [ ] Task 6: Criar pagina/tela de verificacao (AC: 5, 6, 7, 8, 9, 10, 11)
-  - [ ] 6.1: Criar `frontend/src/app/login/verify/page.tsx` (rota: `/login/verify`)
-  - [ ] 6.2: Layout: reutilizar estetica da pagina de login (dark theme, NetworkBackground no painel esquerdo)
-  - [ ] 6.3: Conteudo do painel direito:
+- [x] Task 6: Criar pagina/tela de verificacao (AC: 5, 6, 7, 8, 9, 10, 11)
+  - [x] 6.1: Criar `frontend/src/app/login/verify/page.tsx` (rota: `/login/verify`)
+  - [x] 6.2: Layout: reutilizar estetica da pagina de login (dark theme, NetworkBackground no painel esquerdo)
+  - [x] 6.3: Conteudo do painel direito:
     - Titulo: "Verificacao de seguranca" (syne font, mesma do login)
     - Subtitulo: "Enviamos um codigo de 5 digitos para [masked_email]"
     - Componente `VerificationCodeInput`
@@ -120,24 +120,24 @@ So that minha conta esteja protegida contra acesso nao autorizado.
     - Link "Reenviar codigo" (desabilitado nos primeiros 60s, com countdown "Reenviar em Xs")
     - Link "Enviar por WhatsApp" (abre input de telefone, envia via whatsapp method)
     - Mensagens de erro contextuais (expirado, invalido, exhausted)
-  - [ ] 6.4: Estado: `codeId` recebido via query param ou sessionStorage (do verify-login response)
-  - [ ] 6.5: Auto-submit: ao completar 5 digitos, chama `POST /api/v1/auth/verify-code`
-  - [ ] 6.6: Pos-verificacao: se `verified: true`, configura `setPersistence(browserLocalPersistence)`, seta cookies (auth_token, user_role), segue fluxo de redirecionamento (onboarding checks ou dashboard)
-  - [ ] 6.7: Se `exhausted: true`: exibe mensagem + auto-atualiza com novo `codeId`
-  - [ ] 6.8: Se `expired: true`: exibe "Codigo expirado" + habilita "Reenviar codigo"
+  - [x] 6.4: Estado: `codeId` recebido via query param ou sessionStorage (do verify-login response)
+  - [x] 6.5: Auto-submit: ao completar 5 digitos, chama `POST /api/v1/auth/verify-code`
+  - [x] 6.6: Pos-verificacao: se `verified: true`, configura `setPersistence(browserLocalPersistence)`, seta cookies (auth_token, user_role), segue fluxo de redirecionamento (onboarding checks ou dashboard)
+  - [x] 6.7: Se `exhausted: true`: exibe mensagem + auto-atualiza com novo `codeId`
+  - [x] 6.8: Se `expired: true`: exibe "Codigo expirado" + habilita "Reenviar codigo"
 
-- [ ] Task 7: Modificar pagina de login existente (AC: 12)
-  - [ ] 7.1: Modificar `frontend/src/app/login/page.tsx`:
+- [x] Task 7: Modificar pagina de login existente (AC: 12)
+  - [x] 7.1: Modificar `frontend/src/app/login/page.tsx`:
     - Apos `signInWithEmailAndPassword` bem-sucedido, em vez de ir direto para onboarding/dashboard:
     - Chamar `POST /api/v1/auth/verify-login` com o ID token no header
     - Se `codeSent: true`: redirecionar para `/login/verify` passando `codeId` e `maskedEmail`
     - Se endpoint retornar erro, exibir mensagem de erro
-  - [ ] 7.2: Armazenar `codeId` e `maskedEmail` em `sessionStorage` (nao query params por seguranca)
-  - [ ] 7.3: Preservar o Firebase credential em memoria (nao fazer signOut) — usuario ja autenticou no Firebase, so falta verificar o codigo
+  - [x] 7.2: Armazenar `codeId` e `maskedEmail` em `sessionStorage` (nao query params por seguranca)
+  - [x] 7.3: Preservar o Firebase credential em memoria (nao fazer signOut) — usuario ja autenticou no Firebase, so falta verificar o codigo
 
-- [ ] Task 8: Testes frontend (AC: 13)
-  - [ ] 8.1: Criar teste para `VerificationCodeInput` — renderiza 5 inputs, auto-advance, paste, onComplete callback
-  - [ ] 8.2: Criar teste para pagina `/login/verify` — mock API calls, verificacao bem-sucedida, erro, expiracao
+- [x] Task 8: Testes frontend (AC: 13)
+  - [x] 8.1: Criar teste para `VerificationCodeInput` — renderiza 5 inputs, auto-advance, paste, onComplete callback
+  - [x] 8.2: Criar teste para pagina `/login/verify` — mock API calls, verificacao bem-sucedida, erro, expiracao
 
 ## Dev Notes
 

@@ -105,39 +105,28 @@ export default function LoginPage() {
       }
       const credential = await signInWithEmailAndPassword(auth, email, password);
       const idToken = await credential.user.getIdToken();
-      const tokenResult = await credential.user.getIdTokenResult();
-      const role = (tokenResult.claims.role as AppRole | undefined) ?? null;
-      const mustChangePassword = Boolean(tokenResult.claims.must_change_password);
 
-      setCookie("auth_token", idToken);
-      if (role) {
-        setCookie("user_role", role);
-      } else {
-        clearCookie("user_role");
-      }
-      setCookie("must_change_password", mustChangePassword ? "true" : "false");
+      // Trigger 2FA verification
+      const baseUrl = process.env.NEXT_PUBLIC_API_URL;
+      const verifyResponse = await fetch(`${baseUrl}/api/v1/auth/verify-login`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${idToken}`,
+        },
+      });
 
-      if (mustChangePassword) {
-        router.replace("/onboarding/password");
-        return;
-      }
-
-      if (role !== "admin" && role !== "operador") {
-        const onboarding = await getOnboardingStatus(idToken);
-        setCookie("terms_accepted", onboarding.termsAccepted ? "true" : "false");
-        setCookie("assessment_completed", onboarding.assessmentCompleted ? "true" : "false");
-
-        if (!onboarding.termsAccepted) {
-          router.replace("/onboarding/terms");
-          return;
-        }
-        if (!onboarding.assessmentCompleted) {
-          router.replace("/onboarding/assessment");
-          return;
-        }
+      if (!verifyResponse.ok) {
+        const errorPayload = await verifyResponse.json().catch(() => ({}));
+        throw new Error(errorPayload?.error?.detail ?? "Erro ao gerar codigo de verificacao");
       }
 
-      router.replace(getHomePathByRole(role));
+      const verifyData = await verifyResponse.json();
+      sessionStorage.setItem("verify_code_id", verifyData.data.code_id);
+      sessionStorage.setItem("verify_email", verifyData.data.email);
+      sessionStorage.setItem("verify_id_token", idToken);
+
+      router.replace("/login/verify");
     } catch (submitError) {
       setError(normalizeError(submitError));
     } finally {
