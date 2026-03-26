@@ -4,6 +4,8 @@ status: complete
 inputDocuments: [product-brief-ai-finance-app-2026-03-02.md, prd.md]
 lastEdited: '2026-03-05'
 editHistory:
+  - date: '2026-03-26'
+    changes: 'Seguranca e Sessao: login 2FA (tela codigo 5 digitos, auto-advance, reenvio, WhatsApp fallback), tela limite dispositivos, pagina renovacao assinatura (/renovacao fullscreen), perfil > dispositivos com revogacao, referencia AC → SendGrid'
   - date: '2026-03-24'
     changes: 'Migracao Hotmart → Stripe checkout proprio. Novo fluxo UX: Checkout & Billing em subdominio dedicado (checkout.theopencapital.com.br). Layout split inspirado em Opt.me. Stepper fixo 3 etapas. Identificacao com captura de lead. Pagamento Pix/cartao via Stripe Elements. Badges de seguranca. WhatsApp flutuante. Jornada de onboarding e suporte atualizadas'
   - date: '2026-03-05'
@@ -603,7 +605,7 @@ Coluna direita (~35%) — "SUA JORNADA":
 ```mermaid
 flowchart TD
     A[Checkout: pagamento confirmado via Stripe] --> B[Conta ativada - subscription active]
-    B --> C[Email de boas-vindas via ActiveCampaign]
+    B --> C[Email de boas-vindas via SendGrid]
     C --> D[Primeiro acesso a plataforma]
     D --> E[Tela: Termos de Uso + Disclaimer de Risco]
     E -->|Aceita| H[Tela: Assessment de Nível]
@@ -1736,3 +1738,317 @@ flowchart TD
 - [ ] Mobile: formulario nao causa zoom (font-size >= 16px nos inputs)
 - [ ] Lighthouse Performance score >= 80 (checkout e critico para conversao)
 - [ ] Testado em celular real (iOS Safari + Android Chrome)
+
+---
+
+## Seguranca, Sessao e Subscription Gate — UX Specification
+
+### Fluxo Completo de Login (com 2FA e Device Check)
+
+```mermaid
+flowchart TD
+    A[Usuario acessa /login] --> B[Informa email + senha]
+    B --> C{Credenciais validas?}
+    C -->|Nao| D[Erro: credenciais invalidas]
+    D --> A
+    C -->|Sim| E[Backend verifica subscription]
+    E --> F{Subscription ativa?}
+    F -->|Nao| SUB[Redirect /renovacao]
+    F -->|Sim| G[Backend identifica dispositivo]
+    G --> H{Device conhecido?}
+    H -->|Sim| J[Atualiza lastSeenAt]
+    H -->|Nao| I{Quantos devices?}
+    I -->|< 2| K[Registra device + email aviso SendGrid]
+    I -->|= 2| L[Tela: Limite de Dispositivos]
+    L --> M[Usuario gerencia devices em /profile#devices]
+    M --> A
+    K --> J
+    J --> N[Backend gera codigo 5 digitos]
+    N --> O[SendGrid envia codigo por email]
+    O --> P[Tela: Verificacao de Codigo]
+    P --> Q{Codigo correto?}
+    Q -->|Sim| R[Sessao criada - persistence LOCAL]
+    Q -->|Errado 1-2x| S[Erro: codigo incorreto. Tente novamente]
+    S --> P
+    Q -->|Errado 3x| T[Codigo invalidado. Novo codigo enviado]
+    T --> P
+    R --> U[Dashboard]
+```
+
+### Tela: Login (Atualizada)
+
+**URL:** `/login`
+
+**Layout existente**, sem mudancas visuais no formulario. A unica diferenca e que apos credenciais validas, o usuario e redirecionado para a tela de verificacao de codigo (nao mais direto para o dashboard).
+
+**Fluxo:**
+1. Email + senha → CTA "Entrar"
+2. Loading spinner no botao
+3. Se credenciais invalidas: toast de erro
+4. Se validas: transicao para tela de codigo (ou /renovacao se subscription inativa, ou tela de limite de devices se 2/2)
+
+### Tela: Verificacao de Codigo (2FA) — NOVA
+
+**URL:** `/login/verify` (rota intermediaria, nao acessivel diretamente)
+
+**Layout:**
+```
+┌──────────────────────────────────────────────┐
+│              Logo TheOpenCapital             │
+├──────────────────────────────────────────────┤
+│                                              │
+│         🔒 Verificacao de seguranca          │
+│                                              │
+│   Enviamos um codigo de 5 digitos para       │
+│   a]***@email.com                            │
+│                                              │
+│   ┌───┐ ┌───┐ ┌───┐ ┌───┐ ┌───┐           │
+│   │ _ │ │ _ │ │ _ │ │ _ │ │ _ │           │
+│   └───┘ └───┘ └───┘ └───┘ └───┘           │
+│                                              │
+│   Codigo expira em 9:45                      │
+│                                              │
+│   Nao recebeu? Reenviar codigo (60s)         │
+│   Enviar por WhatsApp                        │
+│                                              │
+│   ← Voltar para o login                      │
+│                                              │
+└──────────────────────────────────────────────┘
+```
+
+**Comportamento dos campos de codigo:**
+- 5 inputs individuais (1 digito cada)
+- Numerico apenas (`inputMode="numeric"`, `pattern="[0-9]"`)
+- Auto-focus no primeiro campo ao carregar
+- Auto-advance: ao digitar um digito, foco avanca para proximo campo
+- Backspace: volta para campo anterior
+- Paste: aceita colar codigo completo de 5 digitos (distribui entre campos)
+- Auto-submit: ao preencher o 5o digito, submete automaticamente
+- Loading state: campos desabilitados + spinner durante validacao
+
+**Timer de expiracao:**
+- Countdown visual: "Codigo expira em MM:SS" (inicia em 10:00)
+- Cor neutra ate 2:00, depois vermelho
+- Ao expirar: "Codigo expirado" + botao "Enviar novo codigo"
+
+**Reenvio:**
+- Link "Reenviar codigo" desabilitado por 60s apos envio
+- Countdown inline: "Reenviar codigo (45s)"
+- Apos 60s: link ativo, clicavel
+- Rate limit visual: apos 5 reenvios, "Muitas tentativas. Tente novamente em 1 hora"
+
+**Fallback WhatsApp:**
+- Link "Enviar por WhatsApp" sempre visivel
+- Ao clicar: envia codigo via SendGrid WhatsApp API
+- Toast: "Codigo enviado para seu WhatsApp"
+- Mesmo codigo, mesma validade
+
+**Erros:**
+- Codigo errado: shake animation nos campos + mensagem "Codigo incorreto. X tentativa(s) restante(s)"
+- 3 erros: campos limpos + "Codigo invalidado. Novo codigo enviado para seu email"
+- Codigo expirado: campos desabilitados + "Codigo expirado" + CTA reenviar
+
+**Responsividade mobile:**
+- Campos de codigo maiores (48x48px minimo, touch-friendly)
+- Teclado numerico nativo abre automaticamente
+- Layout centralizado, sem scroll necessario
+
+### Tela: Limite de Dispositivos — NOVA
+
+**Aparece quando:** usuario tenta logar e ja tem 2 dispositivos autorizados.
+
+**Tipo:** Fullscreen (substitui conteudo da pagina de login)
+
+**Layout:**
+```
+┌──────────────────────────────────────────────┐
+│              Logo TheOpenCapital             │
+├──────────────────────────────────────────────┤
+│                                              │
+│         📱 Limite de dispositivos            │
+│              atingido                        │
+│                                              │
+│   Sua conta ja esta conectada em             │
+│   2 dispositivos:                            │
+│                                              │
+│   ┌────────────────────────────────────┐    │
+│   │ 💻 Chrome - Windows               │    │
+│   │    Ultimo acesso: Hoje, 14:30     │    │
+│   └────────────────────────────────────┘    │
+│   ┌────────────────────────────────────┐    │
+│   │ 📱 Safari - iPhone                │    │
+│   │    Ultimo acesso: 25 Mar, 09:15   │    │
+│   └────────────────────────────────────┘    │
+│                                              │
+│   Para continuar, remova um dispositivo:     │
+│                                              │
+│   [ Gerenciar dispositivos ]  (botao verde)  │
+│                                              │
+│   ← Voltar para o login                      │
+│                                              │
+└──────────────────────────────────────────────┘
+```
+
+**Comportamento:**
+- Lista os 2 dispositivos com icone (desktop/mobile), nome e ultimo acesso
+- CTA "Gerenciar dispositivos" → abre `/profile#devices` (requer login em device ja autorizado)
+- Link "Voltar para o login"
+- Nenhuma outra acao possivel nesta tela
+
+### Pagina: Renovacao de Assinatura (/renovacao) — NOVA
+
+**URL:** `/renovacao`
+**Tipo:** Fullscreen, sem sidebar, sem navegacao principal. Sem escape.
+
+**Quando aparece:** Usuario autenticado com `subscription !== "active"` ou `subscription_expires_at < now`.
+
+**Layout:**
+```
+┌──────────────────────────────────────────────┐
+│              Logo TheOpenCapital             │
+├──────────────────────────────────────────────┤
+│                                              │
+│         📅 Sua assinatura expirou            │
+│                                              │
+│   Renove para continuar acessando            │
+│   a plataforma e todos os recursos           │
+│                                              │
+│   ┌────────────────────────────────────┐    │
+│   │                                    │    │
+│   │  🖼 [Imagem do produto]           │    │
+│   │                                    │    │
+│   │  Nome do Produto                   │    │
+│   │  Descricao curta do produto        │    │
+│   │                                    │    │
+│   │  💰 12x de R$ XXX,00              │    │
+│   │     ou R$ X.XXX,00 a vista        │    │
+│   │                                    │    │
+│   │  [ Renovar Assinatura ]  (verde)   │    │
+│   │                                    │    │
+│   └────────────────────────────────────┘    │
+│                                              │
+│   O que voce esta perdendo:                  │
+│   ✓ Acesso aos agentes de IA                │
+│   ✓ Dashboard de performance                │
+│   ✓ Educacao integrada                      │
+│   ✓ Klarifeed — noticias financeiras        │
+│   ✓ Gamificacao e ranking                   │
+│                                              │
+│   Sair da conta                              │
+│                                              │
+└──────────────────────────────────────────────┘
+```
+
+**Comportamento:**
+- CTA "Renovar Assinatura" → redirect para `checkout.theopencapital.com.br/[product-slug]`
+- Se usuario ja tem conta, checkout pula para etapa de pagamento (login detecta usuario existente)
+- Link "Sair da conta" → logout + redirect /login
+- **Nenhuma outra navegacao disponivel** — sem sidebar, sem header com menu, sem rotas acessiveis
+- Rotas permitidas alem de /renovacao: `/profile` (para gerenciar dispositivos/dados), `/logout`
+
+**Emocao desejada:** Urgencia sem panico. Mostrar o que o usuario esta perdendo cria motivacao positiva ("quero isso de volta") vs negativa ("perdi acesso"). Tom empático, nao punitivo.
+
+**Responsividade mobile:**
+- Card do produto centralizado, full-width
+- CTA full-width, 48px de altura minima
+- Lista de beneficios colapsavel se necessario
+
+### Perfil > Dispositivos (/profile#devices) — NOVA SECAO
+
+**URL:** `/profile` com anchor `#devices` (secao dentro da pagina de perfil existente)
+
+**Layout da secao:**
+```
+┌──────────────────────────────────────────────┐
+│  Dispositivos autorizados (2/2)              │
+│                                              │
+│  ┌────────────────────────────────────┐     │
+│  │ 💻 Chrome - Windows               │     │
+│  │    Registrado: 20 Mar 2026        │     │
+│  │    Ultimo acesso: Hoje, 14:30     │     │
+│  │    🟢 Este dispositivo            │     │
+│  └────────────────────────────────────┘     │
+│                                              │
+│  ┌────────────────────────────────────┐     │
+│  │ 📱 Safari - iPhone                │     │
+│  │    Registrado: 15 Mar 2026        │     │
+│  │    Ultimo acesso: 25 Mar, 09:15   │     │
+│  │                    [ Revogar ]     │     │
+│  └────────────────────────────────────┘     │
+│                                              │
+│  ℹ️ Voce pode ter ate 2 dispositivos        │
+│  autorizados simultaneamente.                │
+└──────────────────────────────────────────────┘
+```
+
+**Comportamento:**
+- Titulo com contador: "Dispositivos autorizados (X/2)"
+- Cada card mostra:
+  - Icone: 💻 (desktop) ou 📱 (mobile) — detectado via User-Agent
+  - Nome: "[Browser] - [OS]" (ex: "Chrome - Windows", "Safari - iPhone")
+  - Data de registro
+  - Ultimo acesso (relativo: "Hoje, 14:30" ou "25 Mar, 09:15")
+  - Badge "Este dispositivo" (verde) para o device atual
+  - Botao "Revogar" (vermelho outline) — **nao disponivel** para device atual
+- Ao clicar "Revogar":
+  - Modal de confirmacao: "Tem certeza? Este dispositivo sera desconectado e precisara autorizar novamente."
+  - Confirmar → device removido da colecao → toast "Dispositivo removido"
+  - Lista atualiza: contador muda para (1/2)
+- Nota informativa abaixo da lista: "Voce pode ter ate 2 dispositivos autorizados simultaneamente."
+
+**Responsividade mobile:**
+- Cards full-width
+- Botao "Revogar" alinhado a direita dentro do card
+- Modal de confirmacao como bottom sheet no mobile
+
+### Componentes Reutilizaveis — Seguranca
+
+| Componente | Descricao | Usado em |
+|------------|-----------|----------|
+| `VerificationCodeInput` | 5 campos de 1 digito, auto-advance, auto-submit, paste, shake error | /login/verify |
+| `CodeTimer` | Countdown MM:SS com mudanca de cor ao expirar | /login/verify |
+| `ResendCodeLink` | Link com cooldown 60s + rate limit visual | /login/verify |
+| `DeviceLimitScreen` | Fullscreen com lista de 2 devices + CTA gerenciar | /login (quando 2/2) |
+| `DeviceCard` | Card com icone, nome, datas, badge "Este device", botao revogar | /profile#devices, DeviceLimitScreen |
+| `DeviceList` | Lista de DeviceCards com contador X/2 | /profile#devices |
+| `RenewalPage` | Fullscreen com produto, preco, beneficios, CTA checkout | /renovacao |
+| `RevokeDeviceModal` | Modal de confirmacao para revogar device | /profile#devices |
+
+### Fluxo Mermaid — Subscription Gate
+
+```mermaid
+flowchart TD
+    A[Usuario acessa qualquer rota] --> B{Autenticado?}
+    B -->|Nao| C[Redirect /login]
+    B -->|Sim| D{Subscription ativa?}
+    D -->|Sim| E[Acesso permitido]
+    D -->|Nao| F[Redirect /renovacao]
+    F --> G[Pagina de renovacao fullscreen]
+    G --> H{Acao do usuario}
+    H -->|CTA Renovar| I[Redirect checkout]
+    I --> J[Pagamento Stripe]
+    J --> K[Webhook succeeded]
+    K --> L[Claims atualizados: active]
+    L --> E
+    H -->|Sair| M[Logout → /login]
+```
+
+### Checklist Pre-Deploy — Seguranca e Sessao
+
+- [ ] Tela de codigo 2FA: 5 campos com auto-advance e auto-submit
+- [ ] Teclado numerico nativo abre no mobile
+- [ ] Paste de codigo funciona (distribuir 5 digitos)
+- [ ] Timer de expiracao visivel e funcional (10min)
+- [ ] Reenvio desabilitado por 60s apos envio
+- [ ] Shake animation nos campos ao errar codigo
+- [ ] Tela de limite de dispositivos exibe 2 devices corretos
+- [ ] Pagina /renovacao fullscreen sem nav nem sidebar
+- [ ] CTA de renovacao redireciona para checkout
+- [ ] Perfil > Dispositivos lista devices com revogar
+- [ ] Modal de confirmacao ao revogar device
+- [ ] Badge "Este dispositivo" no device atual
+- [ ] Botao revogar indisponivel para device atual
+- [ ] /renovacao acessivel sem subscription ativa
+- [ ] Nenhuma outra rota acessivel sem subscription (exceto /profile, /logout)
+- [ ] Mobile: campos de codigo >= 48px touch target
+- [ ] Mobile: bottom sheet para modal de revogacao

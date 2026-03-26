@@ -16,8 +16,10 @@ classification:
   billing: Stripe (checkout proprio) - modulo independente em subdominio, PaymentIntent API, webhooks payment/refund
   database: Firebase (Firestore)
   auth: Firebase Auth
-lastEdited: '2026-03-24'
+lastEdited: '2026-03-26'
 editHistory:
+  - date: '2026-03-26'
+    changes: 'Seguranca e Sessao: FR88-FR95 (2FA login, device management, sessao longa, gate assinatura, SendGrid). Migracao ActiveCampaign → SendGrid. Integration Requirements atualizado. Security expandido. MVP Capabilities 17-18 adicionadas'
   - date: '2026-03-24'
     changes: 'Migracao Hotmart → Stripe checkout proprio. Hotmart deprecated. Novo dominio funcional: Checkout & Billing (FR80-FR87). Modulo independente em subdominio. Catalogo de produtos no admin. FR1/FR3/FR63/FR73 atualizados. Integration Requirements: Hotmart removido, Stripe adicionado. Security/Risk/Compliance atualizados'
   - date: '2026-03-17'
@@ -140,6 +142,8 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 14. **LGPD** — consentimento, retenção, exclusão, portabilidade
 15. **Termos de uso** — disclaimer de risco, aceite obrigatório
 16. **Klarifeed** — feed de notícias financeiras geradas por IA a partir de fontes oficiais, curadas e regeradas para a plataforma. Dashboard exibe 1 notícia de capa + 3 chamadas correlacionadas à carteira do usuário. Área dedicada com editorial completo do dia e paginação. Referências das fontes sempre visíveis. Like para validação de qualidade. Dados na coleção `news` do Firestore. Rota: `/news/:macrotheme/:year/:month/:day/:slugname`. Referência UX: Perplexity Discover. Fase futura: exposição pública e interação via agente de IA
+17. **Seguranca avancada** — 2FA por email/WhatsApp no login (codigo 5 digitos via SendGrid), limite de 2 dispositivos por conta com fingerprinting e email de aviso, sessao longa com persistencia local
+18. **Billing gate** — acesso a plataforma condicionado a assinatura ativa, pagina de renovacao integrada ao checkout proprio
 
 ### Growth (Phase 2)
 
@@ -274,7 +278,8 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 | Zoom | Aulas ao vivo — link/embed de sala, sem streaming próprio |
 | Biblioteca de materiais | Upload/download de PDFs e planilhas — storage próprio |
 | Klarifeed (coleção `news`) | Notícias financeiras geradas por IA já armazenadas no Firestore. Campos: title, slug, macrotheme, theme, paragraphs (com referências por parágrafo), thumbnail, status, published_at, year, month, day. Leitura pela plataforma |
-| ActiveCampaign | Plataforma de email transacional e automacao. MVP: email de boas-vindas (com credenciais) apos pagamento confirmado via Stripe + reset de senha custom. Futuro: campanhas, automacoes, nurturing. Comunicacao via API REST com API key |
+| ~~ActiveCampaign~~ | ~~DEPRECATED — substituido por SendGrid. Sprint Change Proposal 2026-03-25~~ |
+| SendGrid | Emails transacionais via API v3 com Dynamic Templates. 6 tipos: boas-vindas, reset senha, confirmacao pagamento, codigo login 2FA, aviso dispositivo novo. WhatsApp Messaging API como fallback para codigo de login |
 | Chat de suporte | Widget de terceiro embeddado |
 
 ## Functional Requirements
@@ -287,8 +292,8 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 - FR4: Aceite obrigatório de termos de uso e disclaimer de risco antes do primeiro acesso
 - FR5: Assessment inicial classifica nível (iniciante/intermediário/avançado)
 - FR6: Ambiente configurado automaticamente baseado no assessment
-- FR63: Email de boas-vindas enviado via ActiveCampaign com credenciais de acesso apos confirmacao de pagamento via Stripe (webhook payment_intent.succeeded)
-- FR64: Reset de senha via flow custom — usuário solicita, backend gera link seguro e dispara email via ActiveCampaign. Não utiliza o flow nativo do Firebase Auth
+- FR63: Email de boas-vindas enviado via SendGrid com credenciais de acesso apos confirmacao de pagamento via Stripe (webhook payment_intent.succeeded)
+- FR64: Reset de senha via flow custom — usuario solicita, backend gera link seguro e dispara email via SendGrid. Nao utiliza o flow nativo do Firebase Auth
 
 ### Registry e Infraestrutura de Agentes de IA
 
@@ -400,6 +405,20 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 - FR86: Checkout busca dados do produto dinamicamente do catalogo (preco nao hardcoded)
 - FR87: Order tracking — pedido criado com status pending, atualizado para paid/failed/refunded via webhook
 
+### Seguranca e Sessao
+
+- FR88: Login requer codigo de verificacao de 5 digitos enviado por email (SendGrid). Codigo expira em 10 minutos. Max 3 tentativas por codigo
+- FR89: Fallback de codigo de verificacao via WhatsApp (SendGrid Messaging API). Ativavel pelo usuario
+- FR90: Maximo 2 dispositivos autorizados por conta. Dispositivos excedentes sao bloqueados no login
+- FR91: Email de aviso ao usuario quando novo dispositivo e registrado na conta
+- FR92: Sessao permanece ativa pelo maximo tempo possivel (Firebase Auth persistence LOCAL com refresh token ~1 ano)
+- FR93: Usuario sem assinatura ativa e redirecionado obrigatoriamente para pagina de renovacao. Plataforma inacessivel sem subscription ativa
+- FR94: Pagina de renovacao de assinatura exibe produto(s) disponivel(is) com CTA para checkout proprio
+
+### Emails Transacionais (SendGrid)
+
+- FR95: Emails transacionais enviados via SendGrid com dynamic templates: boas-vindas, reset de senha, confirmacao de pagamento, codigo de login, aviso de dispositivo novo
+
 ### Suporte & Acesso
 
 - FR47: Chat de suporte embeddado
@@ -435,6 +454,10 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 - **Auditoria:** Logs imutáveis de recomendações dos agentes e ações administrativas
 - **LGPD:** Consentimento, exclusão, portabilidade, política de retenção
 - **Webhooks Stripe:** Validacao de webhook signing secret para prevenir falsificacao
+- **2FA Login:** Codigo de verificacao de 5 digitos por email (SendGrid) + fallback WhatsApp. Obrigatorio em todo login
+- **Device Management:** Max 2 dispositivos por conta. Fingerprinting via User-Agent + device_id cookie. Email de aviso em novo dispositivo
+- **Sessao:** Firebase Auth persistence LOCAL. Refresh token ~1 ano. Revogavel pelo backend
+- **Subscription Gate:** Plataforma inacessivel sem assinatura ativa. Defense in depth (frontend middleware + backend validation)
 - **Proteção:** Rate limiting, CSRF, XSS prevention, validação de input
 - **Isolamento:** Dados financeiros individuais nunca expostos a outros usuários
 

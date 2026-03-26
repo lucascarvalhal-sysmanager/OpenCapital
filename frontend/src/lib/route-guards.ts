@@ -4,6 +4,7 @@ export type GuardCookies = {
   mustChangePassword?: boolean;
   termsAccepted?: boolean;
   assessmentCompleted?: boolean;
+  subscriptionStatus?: string;
 };
 
 function getHomePathByRole(role?: string): string {
@@ -33,6 +34,9 @@ export function getRedirectPath(pathname: string, cookies: GuardCookies, searchP
   }
 
   if (authToken && pathname === "/") {
+    if (isTrader && cookies.subscriptionStatus && cookies.subscriptionStatus !== "active") {
+      return "/renovacao";
+    }
     return getHomePathByRole(role);
   }
 
@@ -45,6 +49,9 @@ export function getRedirectPath(pathname: string, cookies: GuardCookies, searchP
     }
     if (isTrader && termsAccepted === true && assessmentCompleted === false) {
       return "/onboarding/assessment";
+    }
+    if (isTrader && cookies.subscriptionStatus && cookies.subscriptionStatus !== "active") {
+      return "/renovacao";
     }
     return getHomePathByRole(role);
   }
@@ -82,6 +89,24 @@ export function getRedirectPath(pathname: string, cookies: GuardCookies, searchP
     if (!params?.has("redo")) {
       return "/dashboard";
     }
+  }
+
+  // Subscription gate — only for traders, after onboarding is complete
+  const subscriptionStatus = cookies.subscriptionStatus;
+  const subscriptionWhitelist = [
+    "/renovacao", "/profile", "/login", "/logout",
+    "/onboarding/password", "/onboarding/terms", "/onboarding/assessment",
+    "/forgot-password", "/reset-password", "/", "/faq",
+  ];
+  const isWhitelisted = subscriptionWhitelist.some((p) => pathname === p) || pathname.startsWith("/artigo");
+
+  if (authToken && isTrader && subscriptionStatus && subscriptionStatus !== "active" && !isWhitelisted) {
+    return "/renovacao";
+  }
+
+  // If trader has active subscription and is on /renovacao, redirect to dashboard
+  if (authToken && isTrader && subscriptionStatus === "active" && pathname === "/renovacao") {
+    return "/dashboard";
   }
 
   if (pathname.startsWith("/admin") && role && role !== "admin") {

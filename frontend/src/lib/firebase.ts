@@ -1,5 +1,5 @@
 import { getApps, initializeApp } from "firebase/app";
-import { getAuth, type Auth } from "firebase/auth";
+import { browserLocalPersistence, getAuth, setPersistence, type Auth } from "firebase/auth";
 import { getFirestore, type Firestore } from "firebase/firestore";
 
 const firebaseConfig = {
@@ -46,3 +46,13 @@ function initializeFirestore(): Firestore | null {
 
 export const auth = initializeFirebaseAuth();
 export const db = initializeFirestore();
+
+let persistencePromise: Promise<void> | null = null;
+
+export async function ensurePersistence(): Promise<void> {
+  if (!auth) return;
+  if (!persistencePromise) {
+    persistencePromise = setPersistence(auth, browserLocalPersistence);
+  }
+  return persistencePromise;
+}

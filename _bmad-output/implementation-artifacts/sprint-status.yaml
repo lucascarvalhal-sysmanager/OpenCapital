@@ -51,6 +51,12 @@ development_status:
   1-7-pagina-de-perfil-e-visualizacao-de-assessment: review
   1-8-integracao-activecampaign-email-de-boas-vindas: review
   1-9-reset-de-senha-custom-via-activecampaign: review
+  # Novas stories — Sprint Change Proposal 2026-03-25
+  1-10-migracao-activecampaign-para-sendgrid: review  # Pre-requisito de 1.11 e 1.12
+  1-11-codigo-de-verificacao-no-login-2fa: review  # Depende de 1.10
+  1-12-device-management-limite-2-dispositivos: review  # Depende de 1.10
+  1-13-gate-de-assinatura-ativa-e-renovacao: review  # Independente, critica
+  1-14-sessao-longa-firebase-auth-persistence: review  # Independente, rapida
   epic-1-retrospective: optional
 
   # Epic 2: Dashboard do Trader & Performance
@@ -79,7 +85,7 @@ development_status:
   5-4-audit-logs-e-feedback-por-fluxo-de-agente: review
   5-5-paginas-especificas-por-agente: review
   5-6-observabilidade-e-visualizacao-de-audit-logs: review
-  5-7-catalogo-de-modulos-suportados-pelo-codigo: backlog  # desfeita — agentes gerenciados pelo admin, nao por catalogo hardcoded
+  5-7-catalogo-de-modulos-suportados-pelo-codigo: cancelled  # desfeita — agentes gerenciados pelo admin, nao por catalogo hardcoded
   5-8-historico-de-resultados-e-imagem-do-flow: review
   5-9-feedback-de-analise-dos-agentes: review
   epic-5-retrospective: optional
@@ -111,12 +117,12 @@ development_status:
   epic-9: in-progress
   9-1-backend-api-de-noticias-e-paginacao: done
   9-2-backend-like-em-noticias: review
-  9-3-backend-noticias-correlacionadas-a-carteira: backlog  # desbloqueada por Story 10.5 (mapeamento portfolio→macrothemas)
+  9-3-backend-noticias-correlacionadas-a-carteira: done  # Ja implementada — endpoint GET /api/v1/news/recommended + PluggyService macrotheme mapping
   9-4-frontend-pagina-dedicada-klarifeed: review
   9-5-frontend-pagina-de-artigo-individual: review
   9-6-frontend-secao-klarifeed-no-dashboard: review
   9-7-agente-conversacional-na-pagina-do-artigo: review
-  9-8-seo-e-indexacao-publica-dos-artigos-klarifeed: backlog
+  9-8-seo-e-indexacao-publica-dos-artigos-klarifeed: review
   9-9-compartilhamento-de-artigos-klarifeed: review
   epic-9-retrospective: optional
 

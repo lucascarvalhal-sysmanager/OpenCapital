@@ -4,6 +4,8 @@ status: complete
 completedAt: '2026-03-11'
 inputDocuments: [prd.md, architecture.md]
 editHistory:
+  - date: '2026-03-26'
+    changes: 'Seguranca e Sessao: Stories 1.10-1.14 adicionadas (SendGrid, 2FA, Device Mgmt, Gate Assinatura, Sessao Longa). FR88-FR95 no Requirements Inventory e Coverage Map. FR63/FR64 atualizados (AC→SendGrid). Story 14.5 ajustada (email confirmacao). Additional Requirements atualizado. Cobertura 79/79 FRs'
   - date: '2026-03-24'
     changes: 'Migracao Hotmart → Stripe. Story 1.4 deprecated, Story 1.8 trigger atualizado. Epic 14 (Checkout & Billing) com 6 stories. Story 7.4 (CRUD Produtos). FR80-FR87 adicionados. NFR13 atualizado. FR Coverage Map atualizado (70/70). Todas as referencias Hotmart substituidas'
   - date: '2026-03-11'
@@ -27,8 +29,8 @@ FR3: Acesso revogado via webhook Stripe charge.refunded ou acao administrativa. 
 FR4: Aceite obrigatorio de termos de uso e disclaimer de risco antes do primeiro acesso
 FR5: Assessment inicial classifica nivel (iniciante/intermediario/avancado)
 FR6: Ambiente configurado automaticamente baseado no assessment
-FR63: Email de boas-vindas via ActiveCampaign com credenciais apos confirmacao de pagamento Stripe
-FR64: Reset de senha via flow custom com email via ActiveCampaign
+FR63: Email de boas-vindas via SendGrid com credenciais apos confirmacao de pagamento Stripe
+FR64: Reset de senha via flow custom com email via SendGrid
 
 **Registry e Infraestrutura de Agentes de IA:**
 FR7: Plataforma exibe catalogo de agentes suportados pelo produto, com status, descricao e acesso a paginas dedicadas
@@ -122,6 +124,18 @@ FR85: Catalogo de produtos com CRUD administrativo
 FR86: Checkout busca dados dinamicamente do catalogo
 FR87: Order tracking (pending/paid/failed/refunded)
 
+**Seguranca e Sessao:**
+FR88: Login requer codigo de verificacao de 5 digitos enviado por email (SendGrid). Codigo expira em 10 minutos. Max 3 tentativas
+FR89: Fallback de codigo de verificacao via WhatsApp (SendGrid Messaging API)
+FR90: Maximo 2 dispositivos autorizados por conta. Dispositivos excedentes bloqueados no login
+FR91: Email de aviso ao usuario quando novo dispositivo registrado na conta
+FR92: Sessao permanece ativa pelo maximo tempo possivel (Firebase Auth persistence LOCAL, refresh token ~1 ano)
+FR93: Usuario sem assinatura ativa redirecionado para pagina de renovacao. Plataforma inacessivel sem subscription ativa
+FR94: Pagina de renovacao de assinatura com produto(s) e CTA para checkout proprio
+
+**Emails Transacionais (SendGrid):**
+FR95: Emails transacionais via SendGrid com dynamic templates: boas-vindas, reset senha, confirmacao pagamento, codigo login, aviso dispositivo
+
 Nota: FR12-FR19 sao Phase 2 (requerem agentes operacionais) e NAO estao incluidos neste breakdown.
 
 ### NonFunctional Requirements
@@ -158,6 +172,11 @@ NFR24: Desktop experiencia primaria, tablet funcional, mobile desejavel
 - Firebase setup: Auth + Firestore + Storage + Security Rules + Emulators
 - CI/CD: GitHub Actions -> Cloud Run (3 servicos: frontend + backend + checkout)
 - Stripe: PaymentIntent API, Stripe Elements JS, webhook signing secret
+- SendGrid: API v3, Dynamic Templates (6 tipos), WhatsApp Messaging API (fallback 2FA)
+- Sessao longa: Firebase Auth browserLocalPersistence, refresh token ~1 ano
+- 2FA: codigo 5 digitos, TTL 10min, max 3 tentativas, rate limit 5/hora
+- Device management: fingerprint (User-Agent + device_id cookie), max 2 por conta
+- Subscription gate: defense in depth (frontend middleware + backend validation)
 - Ambientes: DEV + PROD (projetos Firebase separados)
 - Health check endpoint: /api/v1/health
 - CORS policy: FastAPI CORSMiddleware
@@ -231,8 +250,8 @@ NFR24: Desktop experiencia primaria, tablet funcional, mobile desejavel
 | FR60 | Epic 9 | Correlacao carteira-noticia |
 | FR61 | Epic 9 | Klarifeed autenticado (fase 1) |
 | FR62 | Epic 9 | Agente conversacional inline no artigo |
-| FR63 | Epic 1 | Email boas-vindas via ActiveCampaign |
-| FR64 | Epic 1 | Reset de senha custom via ActiveCampaign |
+| FR63 | Epic 1 | Email boas-vindas via SendGrid |
+| FR64 | Epic 1 | Reset de senha custom via SendGrid |
 | FR65 | Epic 10 | Conexao via Pluggy Connect Widget |
 | FR66 | Epic 10 | Multiplas instituicoes |
 | FR67 | Epic 10 | Dados investimentos no dashboard |
@@ -257,13 +276,22 @@ NFR24: Desktop experiencia primaria, tablet funcional, mobile desejavel
 | FR86 | Epic 14 | Checkout dinamico por catalogo |
 | FR87 | Epic 14 | Order tracking |
 
-Cobertura: 71/71 FRs mapeados (FR39-FR42 cancelados, substituidos por FR65-FR70. FR80-FR87 adicionados para Checkout & Billing).
+| FR88 | Epic 1 | 2FA codigo login por email (SendGrid) |
+| FR89 | Epic 1 | Fallback WhatsApp (SendGrid) |
+| FR90 | Epic 1 | Limite 2 dispositivos |
+| FR91 | Epic 1 | Aviso novo dispositivo (email) |
+| FR92 | Epic 1 | Sessao longa (persistence LOCAL) |
+| FR93 | Epic 1 | Gate assinatura ativa |
+| FR94 | Epic 1 | Pagina renovacao |
+| FR95 | Epic 1 | SendGrid 6 emails transacionais |
+
+Cobertura: 79/79 FRs mapeados (FR39-FR42 cancelados, substituidos por FR65-FR70. FR80-FR87 Checkout & Billing. FR88-FR95 Seguranca/Sessao/SendGrid).
 
 ## Epic List
 
 ### Epic 1: Fundacao, Autenticacao & Onboarding
-Usuarios acessam a plataforma com Firebase Auth, aceitam termos de uso, completam o assessment de nivel e tem acesso baseado em role (RBAC). Provisionamento via checkout proprio Stripe (Epic 14). Emails transacionais (boas-vindas com credenciais, reset de senha) via ActiveCampaign.
-**FRs cobertos:** FR2, FR4, FR5, FR6, FR50, FR54, FR64
+Usuarios acessam a plataforma com Firebase Auth, aceitam termos de uso, completam o assessment de nivel e tem acesso baseado em role (RBAC). Provisionamento via checkout proprio Stripe (Epic 14). Emails transacionais via SendGrid (6 templates). 2FA no login com codigo 5 digitos. Device management (max 2). Sessao longa. Gate de assinatura ativa.
+**FRs cobertos:** FR2, FR4, FR5, FR6, FR50, FR54, FR64, FR88, FR89, FR90, FR91, FR92, FR93, FR94, FR95
 
 ### Epic 2: Dashboard do Trader & Performance
 Traders podem visualizar o desempenho da carteira com comparativo vs CDI, historico de operacoes e status de atualizacao de dados.
@@ -317,7 +345,7 @@ Modulo independente de checkout em subdominio proprio (`checkout.theopencapital.
 
 ## Epic 1: Fundacao, Autenticacao & Onboarding
 
-Usuarios acessam a plataforma com Firebase Auth, aceitam termos de uso, completam o assessment de nivel e tem acesso baseado em role (RBAC). Provisionamento via checkout proprio Stripe (Epic 14).
+Usuarios acessam a plataforma com Firebase Auth, aceitam termos de uso, completam o assessment de nivel e tem acesso baseado em role (RBAC). Provisionamento via checkout proprio Stripe (Epic 14). Seguranca: 2FA no login (codigo 5 digitos via SendGrid + WhatsApp fallback), device management (max 2 dispositivos), sessao longa (persistence LOCAL). Gate de assinatura ativa obrigatorio. Emails transacionais via SendGrid (6 templates).
 
 ### Story 1.1: Setup do Projeto e Infraestrutura Base
 
@@ -440,7 +468,7 @@ So that a plataforma se adapte ao meu conhecimento e experiencia.
 **Then** nao e redirecionado para o assessment
 **And** o nivel pode ser visualizado no perfil
 
-### Story 1.8: Integracao ActiveCampaign - Email de Boas-Vindas
+### Story 1.8: Integracao Email - Boas-Vindas (SendGrid)
 
 As a novo usuario que completou o checkout com pagamento confirmado,
 I want receber um email de boas-vindas com minhas credenciais de acesso,
@@ -450,20 +478,20 @@ So that eu saiba como acessar a plataforma imediatamente apos a compra.
 
 **Given** pagamento confirmado via webhook Stripe payment_intent.succeeded (Epic 14, Story 14.5)
 **When** a conta do usuario e ativada (subscription=active)
-**Then** backend envia email de boas-vindas via ActiveCampaign API com: email do usuario e senha temporaria
-**And** service `activecampaign_service.py` encapsula toda comunicacao com a API ActiveCampaign
-**And** API key do ActiveCampaign armazenada no Google Secret Manager
-**And** template do email configurado no ActiveCampaign (nao hardcoded no backend)
+**Then** backend envia email de boas-vindas via SendGrid API com: email do usuario e credenciais
+**And** service `sendgrid_service.py` encapsula toda comunicacao com a API SendGrid
+**And** API key do SendGrid armazenada no Google Secret Manager
+**And** template do email configurado no SendGrid Dashboard (Dynamic Template, nao hardcoded no backend)
 **And** falha no envio do email NAO bloqueia a criacao da conta (degradacao graciosa)
 **And** log de auditoria registra tentativa e resultado do envio
-**And** retry automatico em caso de falha temporaria da API ActiveCampaign (max 3 tentativas)
+**And** retry automatico em caso de falha temporaria da API SendGrid (max 3 tentativas)
 
-**Given** a API do ActiveCampaign indisponivel
+**Given** a API do SendGrid indisponivel
 **When** todas as tentativas de retry falham
 **Then** log de erro e registrado com detalhes para investigacao
 **And** conta do usuario permanece criada e funcional
 
-### Story 1.9: Reset de Senha Custom via ActiveCampaign
+### Story 1.9: Reset de Senha Custom via SendGrid
 
 As a usuario que esqueceu sua senha,
 I want solicitar reset de senha e receber um link seguro por email,
@@ -476,7 +504,7 @@ So that eu recupere acesso a minha conta.
 **Then** frontend exibe mensagem de confirmacao independente de o email existir ou nao (prevencao de enumeracao)
 **And** se email existe no Firebase Auth, backend gera token seguro com expiracao (ex: 1 hora)
 **And** link de reset e montado: `/reset-password?token={token}`
-**And** email com link de reset e enviado via ActiveCampaign API
+**And** email com link de reset e enviado via SendGrid API
 **And** token e armazenado no Firestore com expiracao e status (pendente/usado)
 
 **Given** um usuario que clica no link de reset
@@ -490,6 +518,144 @@ So that eu recupere acesso a minha conta.
 **Given** um token expirado ou ja usado
 **When** o usuario tenta acessar o link
 **Then** mensagem de erro amigavel e exibida com opcao de solicitar novo reset
+
+### Story 1.10: Migracao Email Provider — ActiveCampaign para SendGrid
+
+As a plataforma,
+I want enviar emails transacionais via SendGrid,
+So that tenhamos controle total sobre templates, deliverability e suporte a WhatsApp.
+
+**Acceptance Criteria:**
+
+**Given** o servico de email configurado
+**When** um email transacional precisa ser enviado
+**Then** `sendgrid_service.py` substitui `activecampaign_service.py`
+**And** 6 templates dinamicos configurados no SendGrid Dashboard:
+  - Boas-vindas (cadastro checkout)
+  - Reset de senha (link seguro)
+  - Confirmacao de pagamento (detalhes do pedido)
+  - Codigo de login (5 digitos)
+  - Aviso de novo dispositivo (nome/tipo do device)
+  - Codigo de login via WhatsApp (fallback)
+**And** adapter em `auth_service.py` atualizado: `SendGridEmailSender` substitui `ActiveCampaignEmailSender`
+**And** `password_reset_service.py` atualizado para usar SendGrid
+**And** `stripe_service.py` continua usando adapter (sem mudanca)
+**And** `config.py` atualizado: settings ActiveCampaign removidos, settings SendGrid adicionados (SENDGRID_API_KEY, SENDGRID_FROM_EMAIL, template IDs)
+**And** `activecampaign_service.py` removido do projeto
+**And** todos os testes atualizados
+**And** retry com backoff (3 tentativas) em caso de falha transiente
+**And** fallback: falha no envio NAO bloqueia operacao principal (degradacao graciosa)
+
+### Story 1.11: Codigo de Verificacao no Login (2FA Email + WhatsApp)
+
+As a usuario,
+I want receber um codigo de verificacao ao fazer login,
+So that minha conta esteja protegida contra acesso nao autorizado.
+
+**Acceptance Criteria:**
+
+**Given** um usuario com credenciais validas (email + senha)
+**When** o usuario faz login com sucesso no Firebase Auth
+**Then** backend gera codigo numerico de 5 digitos
+**And** codigo e armazenado em `login_verification_codes/{codeId}` com TTL 10 minutos
+**And** codigo e enviado por email via SendGrid (template codigo de login)
+**And** frontend exibe tela de input: "Digite o codigo enviado para seu email"
+**And** campo aceita 5 digitos, auto-submit ao completar
+**And** link "Reenviar codigo" (rate limit: max 5 por hora)
+**And** link "Enviar por WhatsApp" (fallback via SendGrid WhatsApp API)
+**And** apos 3 tentativas erradas, codigo e invalidado e novo codigo e gerado
+**And** apos verificacao bem-sucedida, sessao e criada normalmente
+
+**Given** codigo expirado (> 10 minutos)
+**When** usuario tenta usar o codigo
+**Then** mensagem "Codigo expirado" + botao para reenviar
+
+**Given** usuario sem assinatura ativa
+**When** usuario digita codigo correto
+**Then** redirect para /renovacao (gate de assinatura — Story 1.13)
+
+### Story 1.12: Device Management — Limite de 2 Dispositivos Autorizados
+
+As a usuario,
+I want que minha conta seja protegida contra uso em multiplos dispositivos,
+So that somente eu tenha acesso a plataforma.
+
+**Acceptance Criteria:**
+
+**Given** um usuario fazendo login em um dispositivo
+**When** o dispositivo e identificado (fingerprint: User-Agent + device_id cookie UUID)
+**Then** backend verifica `users/{userId}/devices/`
+
+**Given** dispositivo ja autorizado (fingerprint conhecido)
+**When** login e feito
+**Then** `lastSeenAt` e atualizado no documento do device
+**And** login prossegue normalmente (vai para 2FA — Story 1.11)
+
+**Given** dispositivo novo e usuario tem < 2 dispositivos autorizados
+**When** login e feito
+**Then** novo device e registrado em `users/{userId}/devices/{deviceId}`
+**And** email de aviso enviado via SendGrid: "Novo dispositivo detectado na sua conta"
+**And** login prossegue normalmente (vai para 2FA — Story 1.11)
+
+**Given** dispositivo novo e usuario ja tem 2 dispositivos autorizados
+**When** login e tentado
+**Then** login e bloqueado
+**And** mensagem exibida: "Limite de dispositivos atingido (2/2). Remova um dispositivo em Perfil > Dispositivos para continuar."
+**And** link para pagina de gerenciamento de dispositivos
+
+**Given** usuario na pagina de perfil > Dispositivos
+**When** lista de dispositivos e exibida
+**Then** cada device mostra: nome (ex: "Chrome - Windows"), ultimo acesso, data de registro
+**And** botao "Revogar" por dispositivo (nao disponivel para device atual)
+**And** ao revogar, device e removido da colecao
+**And** usuario pode fazer login em novo dispositivo apos remocao
+
+### Story 1.13: Gate de Assinatura Ativa e Pagina de Renovacao
+
+As a plataforma,
+I want que usuarios sem assinatura ativa nao acessem funcionalidades,
+So that apenas assinantes tenham acesso ao produto.
+
+**Acceptance Criteria:**
+
+**Given** um usuario autenticado
+**When** custom claim `subscription` != "active" OU `subscription_expires_at` < now
+**Then** middleware Next.js redireciona para `/renovacao`
+**And** nenhuma outra rota e acessivel (exceto /renovacao, /profile, /logout)
+**And** backend retorna 403 em endpoints protegidos para usuarios sem assinatura ativa
+
+**Given** usuario na pagina `/renovacao`
+**When** a pagina carrega
+**Then** layout fullscreen sem sidebar nem navegacao principal
+**And** mensagem clara: "Sua assinatura expirou" ou "Renove para continuar acessando"
+**And** exibe produto(s) disponivel(is) com preco e forma de pagamento
+**And** CTA "Renovar Assinatura" redireciona para checkout (checkout.theopencapital.com.br/[product-slug])
+**And** link "Sair" para logout
+
+**Given** usuario renovou assinatura (pagamento confirmado)
+**When** webhook Stripe atualiza custom claims para subscription=active
+**Then** proximo acesso redireciona para dashboard normalmente
+
+### Story 1.14: Sessao Longa — Firebase Auth Persistence
+
+As a usuario,
+I want permanecer logado na plataforma pelo maximo tempo possivel,
+So that eu nao precise fazer login repetidamente.
+
+**Acceptance Criteria:**
+
+**Given** configuracao do Firebase Auth no frontend
+**When** o usuario faz login
+**Then** `setPersistence(browserLocalPersistence)` e configurado antes do signIn
+**And** refresh token persiste no localStorage (dura ~1 ano)
+**And** ID token e renovado automaticamente a cada ~55 minutos pelo SDK
+**And** usuario permanece logado entre recarregamentos, abas e sessoes do browser
+**And** logout explicito limpa tokens e redireciona para /login
+
+**Given** token revogado pelo backend (ex: refund, acao admin)
+**When** proximo refresh e tentado
+**Then** Firebase retorna erro e usuario e deslogado automaticamente
+**And** redirect para /login com mensagem "Sessao encerrada"
 
 ---
 
@@ -1712,7 +1878,7 @@ So that meu acesso a plataforma seja ativado.
 **When** webhook payment_intent.succeeded e recebido
 **Then** order status atualizado para "paid"
 **And** custom claims do usuario atualizados: subscription=active, expires_at=+365 dias
-**And** email de boas-vindas disparado via ActiveCampaign
+**And** email de boas-vindas disparado via SendGrid
 **And** usuario redirecionado para `/[product-slug]/confirmacao`
 
 ### Story 14.4: Pagina de Confirmacao
@@ -1746,7 +1912,8 @@ So that acessos sejam provisionados e revogados corretamente.
 **Then** order e atualizada para status "paid" com paid_at
 **And** custom claims do usuario: `{role: "trader", subscription: "active", subscription_expires_at: +365d}`
 **And** perfil do usuario atualizado: subscription_status=active
-**And** email de boas-vindas disparado
+**And** email de boas-vindas disparado via SendGrid
+**And** email de confirmacao de pagamento disparado via SendGrid (nome produto, valor, forma pagamento, numero pedido)
 **And** processamento e idempotente (webhook_events collection previne duplicatas)
 
 **Given** webhook `payment_intent.payment_failed`

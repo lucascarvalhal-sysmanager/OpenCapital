@@ -1,3 +1,5 @@
+import { signOut } from "firebase/auth";
+
 import { auth } from "./firebase";
 
 type ApiOptions = {
@@ -69,8 +71,14 @@ export async function apiRequest<T>(path: string, options: ApiOptions = {}): Pro
   }
   if (!response.ok) {
     if (response.status === 401 && typeof window !== "undefined") {
-      window.location.href = "/api/auth/logout";
-      // Return a never-resolving promise to prevent further processing
+      if (auth) {
+        try { await signOut(auth); } catch { /* ignore signOut errors */ }
+      }
+      window.location.href = "/login";
+      return new Promise<T>(() => {});
+    }
+    if (response.status === 403 && payload?.error?.code === "SUBSCRIPTION_REQUIRED" && typeof window !== "undefined") {
+      window.location.href = "/renovacao";
       return new Promise<T>(() => {});
     }
     throw new ApiError(payload?.error?.detail ?? "Request failed", response.status, payload?.error?.code);

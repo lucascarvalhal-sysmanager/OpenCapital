@@ -36,6 +36,19 @@ def get_optional_user(
         return None
 
 
+def require_active_subscription(user: UserContext = CURRENT_USER_DEP) -> UserContext:
+    if user.role == "trader" and user.subscription != "active":
+        raise AppException(
+            code="SUBSCRIPTION_REQUIRED",
+            detail="Active subscription required",
+            status_code=403,
+        )
+    return user
+
+
+ACTIVE_SUBSCRIPTION_DEP = Depends(require_active_subscription)
+
+
 def require_role(*allowed_roles: str) -> Callable[[UserContext], UserContext]:
     normalized_roles = set(allowed_roles)
 

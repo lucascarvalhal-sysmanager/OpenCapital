@@ -16,7 +16,8 @@ export function proxy(request: NextRequest) {
     role: request.cookies.get("user_role")?.value,
     mustChangePassword: request.cookies.get("must_change_password")?.value === "true",
     termsAccepted: request.cookies.get("terms_accepted")?.value === "true",
-    assessmentCompleted: request.cookies.get("assessment_completed")?.value === "true"
+    assessmentCompleted: request.cookies.get("assessment_completed")?.value === "true",
+    subscriptionStatus: request.cookies.get("subscription_status")?.value
   }, request.nextUrl.search);
   if (target) {
     return NextResponse.redirect(new URL(target, request.url));

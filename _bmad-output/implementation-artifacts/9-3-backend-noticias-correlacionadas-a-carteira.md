@@ -1,6 +1,6 @@
 # Story 9.3: Backend — Noticias Correlacionadas a Carteira
 
-Status: blocked  <!-- aguardando definicao da fonte de dados de carteira do usuario -->
+Status: done
 
 ## Story
 
@@ -16,161 +16,304 @@ so that eu receba informacoes relevantes aos meus investimentos.
 
 3. **Given** nenhuma noticia publicada no dia **When** o endpoint e chamado **Then** retorna as 4 noticias mais recentes disponiveis
 
+## Dependencies
+
+- **Story 9.1** (done): API base de noticias, `NewsService`, `news_router.py`, schemas Pydantic
+- **Story 9.2** (done): Like em noticias, `_check_user_liked()`, `like_count` no response
+- **Story 10.5** (done): `PluggyService.get_portfolio_macrothemes(user_id)` mapeia investimentos Pluggy -> macrothemes via `_TYPE_TO_MACROTHEME`
+
 ## Tasks / Subtasks
 
-- [ ] Task 1: Backend - Criar mapeamento ativo-para-tema e logica de correlacao (AC: #1)
-  - [ ] 1.1 Criar constante `ASSET_THEME_MAP` em news_service.py mapeando mercados/ativos conhecidos para macrotheme/theme das noticias (ex: market "b3" -> macrotheme "equities", asset "PETR4" -> theme "petrobras")
-  - [ ] 1.2 Metodo `_extract_user_themes(operations)` — recebe lista de operacoes do usuario, extrai set de (macrotheme, theme) usando o mapeamento
-  - [ ] 1.3 Se mercado e "b3" -> macrotheme "equities"; se mercado contem "crypto" -> macrotheme "crypto"; se mercado contem "forex" -> macrotheme "forex"; default -> macrotheme "macro"
+- [x] Task 1: Backend - Metodo get_recommended_news no news_service.py (AC: #1, #2, #3)
+  - [x] 1.1 Metodo `get_recommended_news(user_id, macrothemes, limit=4)` — recebe lista de macrothemes ja resolvidos pelo PluggyService
+  - [x] 1.2 Se `macrothemes` e None ou vazio: fallback para noticias mais recentes (correlated=False)
+  - [x] 1.3 Para cada macrotheme do usuario, buscar noticias via `list_news(macrotheme=theme)` e acumular ate `limit`
+  - [x] 1.4 Deduplicar por `id` usando `seen_ids` set
+  - [x] 1.5 Se slots restantes apos correlacao, complementar com noticias recentes gerais
+  - [x] 1.6 Marcar `articles[0]["featured"] = True` (noticia de capa)
+  - [x] 1.7 Retornar `{"articles": [...], "correlated": bool}` — `correlated=True` se macrothemes fornecidos
 
-- [ ] Task 2: Backend - Metodo get_recommended_news no news_service.py (AC: #1, #2, #3)
-  - [ ] 2.1 Metodo `get_recommended_news(user_id)` que busca operacoes do usuario via collection `operations`
-  - [ ] 2.2 Extrair temas do usuario com `_extract_user_themes()`
-  - [ ] 2.3 Buscar noticias do dia atual (today) com status "published", ordered by published_at DESC
-  - [ ] 2.4 Se usuario tem temas: priorizar noticias cujo macrotheme/theme cruza com temas do usuario, completar ate 4 com noticias recentes
-  - [ ] 2.5 Se usuario nao tem operacoes: retornar 4 noticias mais recentes do dia
-  - [ ] 2.6 Se nenhuma noticia do dia: buscar 4 mais recentes disponiveis (sem filtro de data)
-  - [ ] 2.7 Marcar primeira noticia com `featured: true`, demais com `featured: false`
-  - [ ] 2.8 Incluir `liked` e `like_count` em cada item (reutilizar logica da story 9-2)
+- [x] Task 2: Backend - Endpoint GET /api/v1/news/recommended no news_router.py (AC: #1, #2, #3)
+  - [x] 2.1 `GET /api/v1/news/recommended` protegido com `Depends(get_current_user)` — AUTH obrigatoria
+  - [x] 2.2 Instanciar `PluggyService` para buscar macrothemes do portfolio do usuario via `get_portfolio_macrothemes(user.uid)`
+  - [x] 2.3 Passar macrothemes para `news_svc.get_recommended_news(user_id, macrothemes, limit=4)`
+  - [x] 2.4 Retornar com `success_response(data, request_id=request_id)`
+  - [x] 2.5 POSICIONAMENTO: endpoint registrado ANTES da rota `/{macrotheme}/{year}/{month}/{day}/{slug}` para evitar conflito de path matching
 
-- [ ] Task 3: Backend - Adicionar endpoint GET /api/v1/news/recommended (AC: #1, #2, #3)
-  - [ ] 3.1 `GET /api/v1/news/recommended` protegido com `Depends(get_current_user)`
-  - [ ] 3.2 Chamar `service.get_recommended_news(user_id=user.uid)` e retornar com success_response
-  - [ ] 3.3 IMPORTANTE: Registrar ANTES da rota `/{macrotheme}/...` para evitar conflito de path matching
-
-- [ ] Task 4: Testes (AC: #1, #2, #3)
-  - [ ] 4.1 Testes do mapeamento: mercado "b3" -> equities, crypto -> crypto, desconhecido -> macro
-  - [ ] 4.2 Testes do get_recommended_news: usuario com operacoes correlaciona, sem operacoes retorna recentes, sem noticias do dia retorna recentes gerais
-  - [ ] 4.3 Testes do featured: primeira noticia featured=true, demais featured=false
-  - [ ] 4.4 Testes do router: endpoint retorna 200, autenticacao obrigatoria (401)
+- [x] Task 3: Testes (AC: #1, #2, #3)
+  - [x] 3.1 `test_news_service.py` — TestGetRecommendedNews: sem macrothemes retorna fallback (correlated=False), com macrothemes retorna correlated=True, primeiro artigo featured=True, macrothemes vazio = correlated=False
+  - [x] 3.2 `test_news_router.py` — endpoint retorna 200 com articles+correlated, autenticacao obrigatoria (401), DummyPluggyService retorna macrothemes fixos
 
 ## Dev Notes
 
-### Correlacao Carteira-Noticia
+### Arquitetura da Correlacao
 
-A correlacao cruza dados de duas collections Firestore:
+A correlacao carteira-noticia opera em duas camadas separadas por responsabilidade:
 
-**Collection `operations`** (carteira do usuario):
+```
+[news_router.py]
+      |
+      |-- PluggyService.get_portfolio_macrothemes(user_id)
+      |       |
+      |       |-- Firestore: users/{uid}/investments
+      |       |-- _TYPE_TO_MACROTHEME mapping (EQUITY->equities, FIXED_INCOME->fixed-income, etc.)
+      |       |-- Retorna: ["equities", "fixed-income", "macro"]
+      |
+      |-- NewsService.get_recommended_news(user_id, macrothemes, limit=4)
+              |
+              |-- Para cada macrotheme: list_news(macrotheme=theme)
+              |-- Deduplicacao por seen_ids
+              |-- Fill remaining com noticias recentes
+              |-- Mark first as featured
+              |-- Retorna: {"articles": [...], "correlated": true/false}
+```
+
+O router orquestra: busca os macrothemes do portfolio (PluggyService) e passa para o NewsService que faz a query correlacionada. Essa separacao permite que o NewsService seja testavel sem depender do Pluggy.
+
+### Mapeamento Pluggy Type -> Macrotheme (Story 10.5)
+
+Definido em `backend/app/services/pluggy_service.py`:
+
 ```python
-# Campos relevantes:
+_TYPE_TO_MACROTHEME: dict[str, str] = {
+    "EQUITY": "equities",
+    "ETF": "equities",
+    "FIXED_INCOME": "fixed-income",
+    "SECURITY": "fixed-income",
+    "MUTUAL_FUND": "macro",
+    "COE": "macro",
+}
+```
+
+O metodo `get_portfolio_macrothemes(user_id)`:
+1. Lista investimentos do usuario via subcollection `users/{uid}/investments`
+2. Para cada investimento com status ACTIVE, mapeia `type` -> macrotheme
+3. Retorna lista unica e sorted de macrothemes
+
+### Colecao Firestore `news` — Campos Relevantes
+
+```
 {
-    "user_id": "uid-1",
-    "asset": "PETR4",       # ou "ativo"
-    "market": "b3",         # ou "mercado" — normalizado lowercase
-    ...
+  macrotheme: string,          // "equities", "crypto", "macro", "fixed-income"
+  theme: string,               // "b3", "selic", "bitcoin"
+  status: string,              // "published" | "draft" | "archived"
+  published_at: timestamp,
+  year: number,
+  month: number,
+  day: number,
+  title: string,
+  slug: string,
+  thumbnail: string | { url, source_name, source_news_url },
+  like_count: number,
+  paragraphs: [...],           // NAO retornado na listagem
+  title_references: [...]
 }
 ```
-Ref: `dashboard_service.py` linhas 119-150 — `_normalize_operation()` normaliza `asset`/`ativo` para `asset` e `market`/`mercado` para `market`.
 
-**Collection `news`** (noticias):
+### Algoritmo de Selecao Implementado
+
 ```python
+def get_recommended_news(self, *, user_id, macrothemes, limit=4):
+    # Caso 1: Sem macrothemes -> fallback noticias recentes
+    if not macrothemes:
+        result = self.list_news(limit=limit, user_id=user_id)
+        return {"articles": result["items"], "correlated": False}
+
+    # Caso 2: Com macrothemes -> buscar correlacionadas
+    correlated = []
+    seen_ids = set()
+
+    for theme in macrothemes:
+        if len(correlated) >= limit:
+            break
+        result = self.list_news(limit=limit, macrotheme=theme, user_id=user_id)
+        for item in result["items"]:
+            if item["id"] not in seen_ids and len(correlated) < limit:
+                seen_ids.add(item["id"])
+                correlated.append(item)
+
+    # Caso 3: Complementar slots vazios com noticias recentes
+    if len(correlated) < limit:
+        result = self.list_news(limit=limit * 2, user_id=user_id)
+        for item in result["items"]:
+            if item["id"] not in seen_ids and len(correlated) < limit:
+                seen_ids.add(item["id"])
+                correlated.append(item)
+
+    # Marcar capa
+    if correlated:
+        correlated[0]["featured"] = True
+
+    return {"articles": correlated, "correlated": True}
+```
+
+### Response Shape
+
+```json
 {
-    "macrotheme": "equities",   # ex: "equities", "crypto", "macro", "fixed-income"
-    "theme": "b3",              # ex: "b3", "selic", "bitcoin", "petrobras"
-    ...
+  "data": {
+    "articles": [
+      {
+        "id": "news-abc",
+        "title": "B3 sobe 2.5% com fluxo estrangeiro",
+        "slug": "b3-sobe-25-com-fluxo-estrangeiro",
+        "macrotheme": "equities",
+        "theme": "b3",
+        "thumbnail": "https://...",
+        "published_at": "2026-03-26T10:00:00+00:00",
+        "year": 2026,
+        "month": 3,
+        "day": 26,
+        "liked": false,
+        "like_count": 5,
+        "title_references": [...],
+        "featured": true
+      },
+      { ... },
+      { ... },
+      { ... }
+    ],
+    "correlated": true
+  },
+  "meta": {
+    "timestamp": "2026-03-26T12:00:00+00:00",
+    "request_id": "uuid"
+  }
 }
 ```
 
-### Mapeamento Mercado/Ativo -> Tema
+Campos por artigo:
+- Todos os campos de `NewsListItem` (id, title, slug, macrotheme, theme, thumbnail, published_at, year, month, day)
+- `liked` e `like_count` (da Story 9.2, via `_check_user_liked`)
+- `title_references` (incluido no LIST_FIELDS)
+- `featured: true` apenas no primeiro artigo (capa)
 
-Como nao existe mapeamento explicito no Firestore, criar constante no service:
+### Rota — Path Matching
 
-```python
-MARKET_TO_MACROTHEME = {
-    "b3": "equities",
-    "bovespa": "equities",
-    "crypto": "crypto",
-    "bitcoin": "crypto",
-    "forex": "forex",
-    "renda_fixa": "fixed-income",
-    "tesouro": "fixed-income",
-}
-```
+A rota `GET /api/v1/news/recommended` esta registrada na linha 51 do `news_router.py`, ANTES da rota `GET /api/v1/news/{macrotheme}/{year}/{month}/{day}/{slug}` na linha 68. Isso e critico: se estivesse depois, FastAPI interpretaria "recommended" como valor do path param `macrotheme`.
 
-Logica:
-1. Para cada operacao do usuario, extrair `market` (lowercase)
-2. Mapear market -> macrotheme usando `MARKET_TO_MACROTHEME`
-3. Se market nao mapeado, usar "macro" como fallback
-4. Coletar set de macrothemes do usuario
-5. Buscar noticias do dia cujo `macrotheme` esta no set do usuario
-6. Completar ate 4 com noticias recentes se necessario
+### Fallback Behavior
 
-### Query de Operacoes do Usuario
+| Cenario | macrothemes param | correlated | Comportamento |
+|---------|-------------------|------------|---------------|
+| Trader com investimentos Pluggy | ["equities", "fixed-income"] | true | Busca por macrotheme, complementa |
+| Trader sem investimentos | [] ou None | false | Noticias mais recentes |
+| Trader com investimentos mas sem noticias correlacionadas | ["equities"] (sem match) | true | Complementa com recentes |
+| Nenhuma noticia no dia | qualquer | depende | Retorna recentes de qualquer dia (list_news sem filtro de data) |
 
-Reutilizar padrao do `dashboard_service.py`:
-```python
-ops = [doc.to_dict() for doc in self.db.collection("operations").where("user_id", "==", user_id).stream()]
-```
+### Integracao com PluggyService
 
-### Busca de Noticias do Dia
+O router importa e instancia `PluggyService` diretamente:
 
 ```python
-from datetime import date
-today = date.today()
-query = (
-    self.db.collection("news")
-    .where("status", "==", "published")
-    .where("year", "==", today.year)
-    .where("month", "==", today.month)
-    .where("day", "==", today.day)
-    .order_by("published_at", direction=firestore.Query.DESCENDING)
-    .limit(20)  # buscar mais que 4 para permitir filtragem por correlacao
-)
+# news_router.py
+from app.services.pluggy_service import PluggyService
+
+def _get_pluggy_service() -> PluggyService:
+    return PluggyService()
+
+@router.get("/recommended")
+def get_recommended_news(request: Request, user: UserContext = AUTH_DEP):
+    pluggy_svc = _get_pluggy_service()
+    news_svc = get_news_service()
+    macrothemes = pluggy_svc.get_portfolio_macrothemes(user.uid)
+    data = news_svc.get_recommended_news(
+        user_id=user.uid,
+        macrothemes=macrothemes or None,
+        limit=4,
+    )
+    return success_response(data, request_id=request_id)
 ```
 
-### Algoritmo de Selecao
+O `_get_pluggy_service()` factory permite monkeypatch nos testes.
 
-1. Buscar ate 20 noticias do dia
-2. Se usuario tem temas: separar correlacionadas (macrotheme match) e nao-correlacionadas
-3. Preencher resultado: primeiro correlacionadas, depois nao-correlacionadas, ate 4
-4. Se nenhuma noticia do dia: repetir busca sem filtro de data (limit 4)
-5. Marcar items[0] como `featured: true`
+### Testes Implementados
 
-### Rota — Cuidado com Path Matching
+**Service (`test_news_service.py` — class TestGetRecommendedNews):**
+- `test_no_macrothemes_returns_fallback` — sem macrothemes, correlated=False
+- `test_with_macrothemes_returns_correlated` — com macrothemes, correlated=True
+- `test_first_article_marked_featured` — articles[0].featured=True
+- `test_empty_macrothemes_returns_correlated_false` — lista vazia = fallback
 
-A rota `GET /api/v1/news/recommended` DEVE ser registrada ANTES de `GET /api/v1/news/{macrotheme}/{year}/{month}/{day}/{slug}` no router. Caso contrario, FastAPI interpreta "recommended" como valor do path param `macrotheme`.
+**Router (`test_news_router.py`):**
+- `test_recommended_news_returns_articles` — 200 com articles e correlated=True
+- `test_recommended_news_requires_auth_existing` — 401 sem token
+- `test_recommended_still_requires_auth` — 401 sem token (duplicate coverage)
 
-**Solucao**: Mover a definicao do endpoint `recommended` para ANTES da rota de detalhe no `news_router.py`.
+**Pluggy (`test_pluggy_service.py` — class TestPortfolioMacrothemes):**
+- `test_returns_macrothemes_from_investments` — EQUITY+FIXED_INCOME -> equities+fixed-income
+- `test_returns_empty_when_no_investments` — lista vazia
+- `test_ignores_unknown_types` — tipos nao mapeados ignorados
 
-### Patterns do Projeto a Seguir
+### Patterns do Projeto Seguidos
 
-- Auth: `Depends(get_current_user)` — mesmo padrao das stories 9-1 e 9-2
-- Response: `success_response(data, request_id=request_id)`
-- Service: Estender `NewsService` existente com novo metodo `get_recommended_news()`
-- Likes: Reutilizar `_check_user_liked()` e `like_count` da story 9-2
+- **Auth**: `Depends(get_current_user)` — obrigatorio, aceita todos os roles autenticados
+- **Response**: `success_response(data, request_id=request_id)` de `core/response.py`
+- **Service**: Metodo adicionado ao `NewsService` existente, recebe `db_client` opcional para testabilidade
+- **Factory monkeypatch**: `_get_pluggy_service()` e `get_news_service()` como funcoes no modulo para facilitar monkeypatch
+- **Deduplicacao**: `seen_ids` set evita artigos duplicados quando multiplos macrothemes retornam o mesmo artigo
 
-### Scope — O que NAO implementar nesta story
+### Scope — O que NAO esta nesta story
 
 - **Frontend** da secao Klarifeed no dashboard (Story 9.6)
 - **Cache** de recomendacoes (otimizacao futura)
-- **Machine learning** para correlacao (usar mapeamento simples por macrotheme)
+- **Machine learning** para correlacao (usa mapeamento simples por macrotheme)
 - **Personalizacao** baseada em historico de leitura (fora do escopo)
+- **Filtro por dia atual** — a implementacao atual busca noticias recentes sem filtro explicito de data (o `list_news` sem filtro de dia retorna as mais recentes por `published_at` DESC, que naturalmente prioriza o dia atual)
+
+### Indice Firestore Necessario
+
+A query de correlacao usa o indice composto ja criado na Story 9.1:
+- Collection `news`: composite index (`macrotheme` ASC, `status` ASC, `published_at` DESC)
 
 ### Project Structure Notes
 
-- `backend/app/services/news_service.py` (modificar — adicionar MARKET_TO_MACROTHEME, _extract_user_themes, get_recommended_news)
-- `backend/app/api/v1/news_router.py` (modificar — adicionar GET /recommended ANTES da rota de detalhe)
-- `backend/tests/services/test_news_service.py` (modificar — adicionar testes de correlacao e recommended)
-- `backend/tests/api/test_news_router.py` (modificar — adicionar testes do endpoint recommended)
+- `backend/app/services/news_service.py` (modificado — adicionado `get_recommended_news`)
+- `backend/app/services/pluggy_service.py` (modificado na Story 10.5 — adicionado `_TYPE_TO_MACROTHEME`, `get_portfolio_macrothemes`)
+- `backend/app/api/v1/news_router.py` (modificado — adicionado `GET /recommended` + import PluggyService)
+- `backend/tests/services/test_news_service.py` (modificado — adicionado TestGetRecommendedNews)
+- `backend/tests/api/test_news_router.py` (modificado — adicionado testes recommended + DummyPluggyService)
+- `backend/tests/services/test_pluggy_service.py` (modificado na Story 10.5 — TestPortfolioMacrothemes)
 
 ### References
 
 - [Source: _bmad-output/planning-artifacts/epics.md#Epic 9 - Story 9.3]
+- [Source: _bmad-output/planning-artifacts/epics.md#Epic 10 - Story 10.5]
 - [Source: _bmad-output/planning-artifacts/prd.md#FR57 - Dashboard Klarifeed capa + chamadas]
-- [Source: _bmad-output/planning-artifacts/prd.md#FR60 - Correlacao carteira-noticia]
+- [Source: _bmad-output/planning-artifacts/prd.md#FR60 - Correlacao carteira-noticia via macrotheme/theme]
+- [Source: _bmad-output/planning-artifacts/prd.md#FR70 - Dados para agentes e correlacao Klarifeed]
 - [Source: _bmad-output/implementation-artifacts/9-1-backend-api-de-noticias-e-paginacao.md]
 - [Source: _bmad-output/implementation-artifacts/9-2-backend-like-em-noticias.md]
-- [Source: backend/app/services/dashboard_service.py - Operations query pattern]
-- [Source: backend/app/services/news_service.py - NewsService existente]
+- [Source: backend/app/services/news_service.py - get_recommended_news implementation]
+- [Source: backend/app/services/pluggy_service.py - get_portfolio_macrothemes, _TYPE_TO_MACROTHEME]
+- [Source: backend/app/api/v1/news_router.py - /recommended endpoint]
+- [Source: backend/tests/services/test_news_service.py - TestGetRecommendedNews]
+- [Source: backend/tests/api/test_news_router.py - recommended tests + DummyPluggyService]
 
 ## Dev Agent Record
 
 ### Agent Model Used
 
-{{agent_model_name_version}}
+Claude Opus 4.6
 
 ### Debug Log References
 
+N/A
+
 ### Completion Notes List
 
+- Story was originally blocked waiting for portfolio data source. Unblocked by Story 10.5 which implemented `PluggyService.get_portfolio_macrothemes()` using Pluggy Open Finance investment data
+- Original design used `operations` collection for asset-to-theme mapping. Final implementation uses `PluggyService` which reads from `users/{uid}/investments` subcollection and maps Pluggy investment types (EQUITY, ETF, FIXED_INCOME, etc.) to news macrothemes
+- The router orchestrates both services (PluggyService for macrothemes, NewsService for news) keeping separation of concerns clean
+- `get_recommended_news` delegates to `list_news` for each macrotheme query, reusing existing pagination, filtering, liked status, and thumbnail handling logic
+- The `featured` field is dynamically added to the first article dict (not a schema field) — frontend uses this to render the cover story differently
+- 4 service tests + 3 router tests + 3 pluggy tests cover all acceptance criteria scenarios
+
 ### File List
+
+- `backend/app/services/news_service.py` (modified — added `get_recommended_news` method)
+- `backend/app/services/pluggy_service.py` (modified in Story 10.5 — added `_TYPE_TO_MACROTHEME`, `get_portfolio_macrothemes`)
+- `backend/app/api/v1/news_router.py` (modified — added `GET /recommended` endpoint, imported PluggyService)
+- `backend/tests/services/test_news_service.py` (modified — added TestGetRecommendedNews class)
+- `backend/tests/api/test_news_router.py` (modified — added recommended tests, DummyPluggyService)
+- `backend/tests/services/test_pluggy_service.py` (modified in Story 10.5 — added TestPortfolioMacrothemes)

@@ -8,6 +8,7 @@ type AuthState = {
   uid: string | null;
   email: string | null;
   role: AppRole | null;
+  subscription: string | null;
   isAuthenticated: boolean;
   isLoading: boolean;
   mustChangePassword: boolean;
@@ -15,6 +16,7 @@ type AuthState = {
     uid: string;
     email: string | null;
     role: AppRole | null;
+    subscription: string | null;
     mustChangePassword: boolean;
   }) => void;
   clearAuth: () => void;
@@ -25,6 +27,7 @@ const initialState = {
   uid: null,
   email: null,
   role: null,
+  subscription: null,
   isAuthenticated: false,
   isLoading: true,
   mustChangePassword: false
@@ -32,11 +35,12 @@ const initialState = {
 
 export const useAuthStore = create<AuthState>((set) => ({
   ...initialState,
-  setAuth: ({ uid, email, role, mustChangePassword }) =>
+  setAuth: ({ uid, email, role, subscription, mustChangePassword }) =>
     set({
       uid,
       email,
       role,
+      subscription,
       mustChangePassword,
       isAuthenticated: true,
       isLoading: false

@@ -32,6 +32,11 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         if not path.startswith("/api/v1/auth"):
             return await call_next(request)
 
+        # 2FA endpoints have their own rate limiting in VerificationCodeService
+        exempt_paths = {"/api/v1/auth/verify-code", "/api/v1/auth/resend-code", "/api/v1/auth/verify-login"}
+        if path in exempt_paths:
+            return await call_next(request)
+
         now = time.monotonic()
         client_ip = request.client.host if request.client else "unknown"
         if self._register_hit(self._ip_hits, client_ip, self.settings.rate_limit_max_requests_ip, now):

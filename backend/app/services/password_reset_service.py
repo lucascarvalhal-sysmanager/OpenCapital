@@ -9,7 +9,7 @@ from firebase_admin import auth, firestore
 from app.core.config import Settings, get_settings
 from app.core.exceptions import AppException
 from app.core.firebase import get_firebase_app
-from app.services.activecampaign_service import ActiveCampaignService
+from app.services.sendgrid_service import SendGridService
 
 logger = structlog.get_logger("password_reset_service")
 
@@ -24,12 +24,12 @@ class PasswordResetService:
         settings: Settings | None = None,
         auth_client=None,
         db_client=None,
-        ac_service: ActiveCampaignService | None = None,
+        sendgrid_service: SendGridService | None = None,
     ) -> None:
         self._settings = settings or get_settings()
         self._auth = auth_client or auth
         self._db = db_client or firestore.client(app=get_firebase_app())
-        self._ac = ac_service or ActiveCampaignService(settings=self._settings)
+        self._sg = sendgrid_service or SendGridService(settings=self._settings)
 
     def request_reset(self, email: str) -> None:
         """Request a password reset. Never reveals whether the email exists."""
@@ -59,7 +59,7 @@ class PasswordResetService:
         reset_link = f"{self._settings.frontend_url}/reset-password?token={token}"
 
         try:
-            self._ac.send_password_reset_email(
+            self._sg.send_password_reset_email(
                 email=email,
                 reset_link=reset_link,
                 user_name=getattr(user, "display_name", None),

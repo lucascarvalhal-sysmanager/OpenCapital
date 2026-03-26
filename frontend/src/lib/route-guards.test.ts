@@ -168,4 +168,100 @@ describe("getRedirectPath", () => {
       }, "?redo")
     ).toBeNull();
   });
+
+  // --- Subscription gate tests ---
+
+  it("redirects trader with expired subscription to /renovacao", () => {
+    expect(
+      getRedirectPath("/dashboard", {
+        authToken: "token",
+        role: "trader",
+        mustChangePassword: false,
+        termsAccepted: true,
+        assessmentCompleted: true,
+        subscriptionStatus: "expired",
+      })
+    ).toBe("/renovacao");
+  });
+
+  it("redirects trader with cancelled subscription to /renovacao", () => {
+    expect(
+      getRedirectPath("/agents", {
+        authToken: "token",
+        role: "trader",
+        mustChangePassword: false,
+        termsAccepted: true,
+        assessmentCompleted: true,
+        subscriptionStatus: "cancelled",
+      })
+    ).toBe("/renovacao");
+  });
+
+  it("allows trader with active subscription to access dashboard", () => {
+    expect(
+      getRedirectPath("/dashboard", {
+        authToken: "token",
+        role: "trader",
+        mustChangePassword: false,
+        termsAccepted: true,
+        assessmentCompleted: true,
+        subscriptionStatus: "active",
+      })
+    ).toBeNull();
+  });
+
+  it("allows trader without subscription cookie (still loading)", () => {
+    expect(
+      getRedirectPath("/dashboard", {
+        authToken: "token",
+        role: "trader",
+        mustChangePassword: false,
+        termsAccepted: true,
+        assessmentCompleted: true,
+      })
+    ).toBeNull();
+  });
+
+  it("allows expired trader to access /renovacao", () => {
+    expect(
+      getRedirectPath("/renovacao", {
+        authToken: "token",
+        role: "trader",
+        subscriptionStatus: "expired",
+      })
+    ).toBeNull();
+  });
+
+  it("allows expired trader to access /profile", () => {
+    expect(
+      getRedirectPath("/profile", {
+        authToken: "token",
+        role: "trader",
+        subscriptionStatus: "expired",
+      })
+    ).toBeNull();
+  });
+
+  it("redirects active trader from /renovacao to /dashboard", () => {
+    expect(
+      getRedirectPath("/renovacao", {
+        authToken: "token",
+        role: "trader",
+        mustChangePassword: false,
+        termsAccepted: true,
+        assessmentCompleted: true,
+        subscriptionStatus: "active",
+      })
+    ).toBe("/dashboard");
+  });
+
+  it("does not apply subscription gate to admin", () => {
+    expect(
+      getRedirectPath("/admin", {
+        authToken: "token",
+        role: "admin",
+        subscriptionStatus: "none",
+      })
+    ).toBeNull();
+  });
 });

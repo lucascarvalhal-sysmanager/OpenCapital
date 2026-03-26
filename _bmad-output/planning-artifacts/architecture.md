@@ -11,20 +11,22 @@ user_name: 'Alex'
 date: '2026-03-05'
 rewriteReason: 'PRD atualizado: Firebase Auth + Firestore, remoção PostgreSQL/Redis/JWT, 2 workspaces, Panda Video API + Zoom'
 editHistory:
+  - date: '2026-03-26'
+    changes: 'Seguranca e Sessao: SendGrid substitui ActiveCampaign. Novas colecoes Firestore (user_devices, login_verification_codes). Auth flow expandido (2FA + device check + subscription gate). Novos services (sendgrid_service, verification_code_service, device_service). Sessao longa (browserLocalPersistence)'
   - date: '2026-03-24'
     changes: 'Migracao Hotmart → Stripe checkout proprio. Monorepo 2 → 3 workspaces (+ checkout). Novo Cloud Run service. Stripe como dependencia. Catalogo de produtos. Colecoes orders/products/webhook_events adicionadas'
 ---
 
 # Architecture Decision Document
 
-_Reescrita completa baseada no PRD atualizado (2026-03-05). Atualizado em 2026-03-24: migracao Hotmart → Stripe checkout proprio, monorepo expandido para 3 workspaces (frontend + backend + checkout), novo Cloud Run service para checkout._
+_Reescrita completa baseada no PRD atualizado (2026-03-05). Atualizado em 2026-03-26: SendGrid substitui ActiveCampaign, 2FA no login, device management (max 2), sessao longa, subscription gate._
 
 ## Project Context Analysis
 
 ### Requirements Overview
 
 **Requisitos Funcionais:**
-62 FRs organizados em 10 dominios funcionais. O core arquitetural gira em torno da infraestrutura de consumo de agentes de IA (FR7-FR11) expostos por runtimes externos e consumidos pela plataforma via facade backend. Modos de operacao (FR12-FR15) e aprendizado adaptativo (FR16-FR19) sao Phase 2. Suportado por autenticacao Firebase Auth + checkout proprio Stripe (FR1-FR6, FR80-FR87), dashboard de performance (FR20-FR24), educacao integrada com Panda Video + Zoom (FR25-FR31), gamificacao transversal (FR32-FR38), painel administrativo com catalogo de produtos (FR43-FR46, FR85), suporte e compliance (FR47-FR54), checkout e billing independente (FR80-FR87).
+70 FRs organizados em 12 dominios funcionais. O core arquitetural gira em torno da infraestrutura de consumo de agentes de IA (FR7-FR11) expostos por runtimes externos e consumidos pela plataforma via facade backend. Modos de operacao (FR12-FR15) e aprendizado adaptativo (FR16-FR19) sao Phase 2. Suportado por autenticacao Firebase Auth + checkout proprio Stripe (FR1-FR6, FR80-FR87), seguranca avancada com 2FA e device management (FR88-FR92), sessao longa e subscription gate (FR92-FR94), emails transacionais via SendGrid (FR95), dashboard de performance (FR20-FR24), educacao integrada com Panda Video + Zoom (FR25-FR31), gamificacao transversal (FR32-FR38), painel administrativo com catalogo de produtos (FR43-FR46, FR85), suporte e compliance (FR47-FR54), checkout e billing independente (FR80-FR87).
 
 Implicacoes arquiteturais:
 - Firebase Auth + Firestore como stack unica de backend — simplifica infra, elimina ORM e migrations
@@ -32,10 +34,14 @@ Implicacoes arquiteturais:
 - Panda Video API para videos gravados + Zoom para aulas ao vivo — duas integracoes externas de educacao
 - Admin cadastra agentes dinamicamente — registry em Firestore com CRUD
 - Dados fluem de multiplas fontes (checkout Stripe, Panda Video, Pluggy) para multiplos consumidores (dashboards, gamificacao)
+- 2FA no login com codigo 5 digitos via SendGrid (email + WhatsApp fallback) — novo fluxo de autenticacao
+- Device management: max 2 dispositivos por conta, fingerprinting, colecao Firestore
+- Subscription gate: acesso condicionado a assinatura ativa, defense in depth (frontend + backend)
+- SendGrid substitui ActiveCampaign — 6 emails transacionais com dynamic templates
 
 **Requisitos Nao-Funcionais:**
 - **Performance:** FCP < 2s, TTI < 4s, dashboard < 3s, streaming < 500ms quando aplicavel, API < 1s, Lighthouse > 70
-- **Seguranca:** TLS 1.3, AES-256 em repouso, Firebase Auth com custom claims, RBAC 4 roles, validacao webhooks Stripe (signing secret), rate limiting, CSRF/XSS prevention
+- **Seguranca:** TLS 1.3, AES-256 em repouso, Firebase Auth com custom claims, RBAC 4 roles, validacao webhooks Stripe (signing secret), 2FA por email/WhatsApp no login, device management (max 2), subscription gate, rate limiting, CSRF/XSS prevention
 - **Escalabilidade:** 10.000 usuarios simultaneos, suporte a 10x sem redesign, streams apenas sob demanda, Firestore com design de colecoes otimizado
 - **Confiabilidade:** 99.9% uptime, zero data loss, failover automatico, degradacao graciosa por agente
 - **Compliance:** LGPD completo, CNPI/CVM (auditoria), logs imutaveis, disclaimer obrigatorio
@@ -45,7 +51,7 @@ Implicacoes arquiteturais:
 
 - Dominio primario: Full-stack (SPA + API + Firebase + runtime abstraction + optional streaming + batch processing)
 - Nivel de complexidade: Alto
-- Componentes arquiteturais estimados: ~12-14 (auth, API, agent registry, agent runtime integration, optional streaming, gamification engine, education service, checkout module, product catalog, stripe billing, admin panel, audit logger, file storage)
+- Componentes arquiteturais estimados: ~15-17 (auth, 2FA verification, device management, subscription gate, API, agent registry, agent runtime integration, optional streaming, gamification engine, education service, checkout module, product catalog, stripe billing, sendgrid email, admin panel, audit logger, file storage)
 
 ### Technical Constraints & Dependencies
 
@@ -244,6 +250,20 @@ webhook_events/{eventId}
   - status (processing/processed/ignored), eventType
   - processedByRequestId, createdAt, updatedAt
   (idempotencia — previne processamento duplicado de webhooks Stripe)
+
+users/{userId}/devices/{deviceId}
+  - deviceName (ex: "Chrome - Windows"), deviceFingerprint
+  - userAgent, ipAddress, isAuthorized
+  - lastSeenAt, createdAt
+  (max 2 devices autorizados por usuario)
+
+login_verification_codes/{codeId}
+  - userId, email, code (5 digitos numerico)
+  - method (email/whatsapp)
+  - status (pending/verified/expired/exhausted)
+  - attempts (int), maxAttempts (3)
+  - createdAt, expiresAt (TTL 10 minutos)
+  (rate limit: max 5 codigos por hora por email)
 ```
 
 **Firestore Security Rules (principios):**
@@ -253,6 +273,8 @@ webhook_events/{eventId}
 - `products`: apenas role admin escreve; endpoint publico le produtos ativos
 - `orders`: backend (Admin SDK) escreve via checkout/webhooks; usuario le seus proprios
 - `webhook_events`: apenas backend (Admin SDK) escreve (idempotencia)
+- `users/{userId}/devices`: backend escreve (registro/revogacao); usuario le seus proprios devices
+- `login_verification_codes`: apenas backend escreve e valida; ninguem le diretamente
 - `education_*`: apenas role admin escreve, traders leem
 - `operations`: apenas role operador escreve, traders leem seus proprios dados
 - Rate limiting via Cloud Functions ou middleware backend
@@ -286,11 +308,51 @@ webhook_events/{eventId}
 10. Backend valida webhook signing secret
 11. Backend atualiza custom claims: {subscription: "active", subscription_expires_at: +365d}
 12. Backend atualiza order status para "paid"
-13. Email de boas-vindas enviado via ActiveCampaign
-14. Usuario faz login no app principal via Firebase Auth (frontend SDK)
-15. Frontend recebe ID token com custom claims
-16. Todas as requests ao backend incluem ID token no header Authorization
-17. Backend verifica token via Firebase Admin SDK + checa custom claims
+13. Email de boas-vindas enviado via SendGrid
+14. Email de confirmacao de pagamento enviado via SendGrid
+15. Usuario faz login no app principal (ver fluxo de login abaixo)
+```
+
+**Fluxo de login (app principal — com 2FA e device check):**
+
+```
+1. Usuario informa email + senha no frontend
+2. Firebase Auth valida credenciais (frontend SDK)
+3. Frontend envia request ao backend: POST /api/v1/auth/verify-login
+4. Backend verifica subscription (custom claims):
+   - Se subscription != "active" OU subscription_expires_at < now → retorna {redirect: "/renovacao"}
+5. Backend identifica dispositivo (fingerprint: User-Agent + device_id cookie UUID)
+6. Backend verifica devices em users/{userId}/devices/:
+   - Se device conhecido (fingerprint match) → atualiza lastSeenAt → passo 8
+   - Se device novo e < 2 autorizados → registra device + envia email aviso (SendGrid) → passo 8
+   - Se device novo e = 2 autorizados → retorna {blocked: "device_limit", devices: [...]}
+7. Frontend exibe tela de limite de dispositivos (se bloqueado) → FIM
+8. Backend gera codigo 5 digitos, salva em login_verification_codes (TTL 10min)
+9. SendGrid envia codigo por email (+ WhatsApp se habilitado pelo usuario)
+10. Frontend exibe tela de input de codigo (5 campos, auto-advance)
+11. Usuario digita codigo → POST /api/v1/auth/verify-code
+12. Backend valida: codigo correto + nao expirado + < 3 tentativas
+    - Se invalido: incrementa attempts. Apos 3 erros: status=exhausted, gera novo codigo
+    - Se valido: status=verified
+13. Frontend configura setPersistence(browserLocalPersistence)
+14. Sessao criada — ID token com custom claims disponivel
+15. Todas as requests ao backend incluem ID token no header Authorization
+16. Backend verifica token via Firebase Admin SDK + checa custom claims + subscription
+17. Refresh token persiste ~1 ano (sessao longa). ID token renova automaticamente a cada ~55min
+```
+
+**Fluxo de subscription gate (defense in depth):**
+
+```
+Frontend (middleware Next.js):
+1. onAuthStateChanged verifica custom claims no ID token
+2. Se subscription != "active" → redirect /renovacao
+3. Rotas permitidas sem subscription: /renovacao, /profile, /logout
+
+Backend (dependency injection):
+1. Cada endpoint protegido verifica custom claims via Firebase Admin SDK
+2. Se subscription != "active" → retorna 403 {code: "SUBSCRIPTION_REQUIRED"}
+3. Endpoints do checkout sao publicos (nao exigem subscription)
 ```
 
 **Fluxo de revogacao (reembolso):**
@@ -300,7 +362,8 @@ webhook_events/{eventId}
 2. Backend valida webhook signing secret
 3. Backend atualiza order status para "refunded"
 4. Backend atualiza custom claims: {subscription: "cancelled"}
-5. Proximo request do usuario retorna 403
+5. Backend revoga refresh tokens do usuario (Firebase Admin SDK)
+6. Proximo request do usuario retorna 403 → redirect /renovacao
 ```
 
 ### API & Communication Patterns
@@ -313,6 +376,7 @@ webhook_events/{eventId}
 | Backend <-> Firestore | Firebase Admin SDK (Python) | Acesso server-side com privilegios admin, sem security rules |
 | Frontend <-> Firestore | Firebase JS SDK (leituras real-time) | Listeners para updates de dashboard e gamificacao |
 | Backend <-> Panda Video | REST API (httpx) | Listagem e gestao de videos gravados |
+| Backend <-> SendGrid | SendGrid Python SDK (sendgrid) | Emails transacionais (6 templates) + WhatsApp messaging |
 | API docs | Swagger/OpenAPI (FastAPI auto-generated) | Zero esforco, sempre atualizado |
 | Error handling | Respostas padronizadas JSON: `{detail, code, status}` | Consistencia, facilidade de parsing no frontend |
 | Serialization | Pydantic v2 (via FastAPI) | Validacao + serializacao unificada |
@@ -346,7 +410,7 @@ webhook_events/{eventId}
 | Database | Firebase Firestore | Managed, serverless, auto-scaling, security rules |
 | Auth | Firebase Auth | Managed, custom claims, SDKs oficiais |
 | File storage | Firebase Storage | PDFs, planilhas, integrado com Firebase Auth |
-| Secrets | Google Secret Manager | Chaves API (Stripe, Panda Video), Stripe webhook signing secret |
+| Secrets | Google Secret Manager | Chaves API (Stripe, Panda Video, SendGrid), Stripe webhook signing secret, SendGrid API key |
 | CI/CD | GitHub Actions | 3 pipelines: frontend + backend + checkout, deploy automatico |
 | Environments | DEV + PROD | Projetos Firebase separados (dev/prod), Cloud Run separado |
 | Monitoring | Cloud Monitoring + Cloud Logging | Nativo GCP, sem custo adicional |
@@ -436,7 +500,7 @@ backend/
 │   │   └── agents_stream_router.py   # Stream endpoints opcionais (agentes conversacionais)
 │   ├── services/
 │   │   ├── __init__.py
-│   │   ├── auth_service.py           # Firebase Auth, user provisioning
+│   │   ├── auth_service.py           # Firebase Auth, user provisioning, email sender adapter
 │   │   ├── user_service.py
 │   │   ├── agent_service.py          # Agent runtime abstraction + envelope canonico
 │   │   ├── dashboard_service.py
@@ -444,6 +508,9 @@ backend/
 │   │   ├── gamification_service.py   # XP engine, events
 │   │   ├── stripe_service.py          # Stripe PaymentIntent, webhooks, orders, provisionamento
 │   │   ├── product_service.py         # CRUD catalogo de produtos
+│   │   ├── sendgrid_service.py        # Emails transacionais (6 templates) + WhatsApp fallback
+│   │   ├── verification_code_service.py # Gera, armazena e valida codigos 2FA (Firestore + SendGrid)
+│   │   ├── device_service.py          # Device management: fingerprint, registro, revogacao, limite 2
 │   │   ├── audit_service.py          # Logging imutavel (Firestore)
 │   │   └── file_service.py           # Firebase Storage upload/download
 │   ├── core/
@@ -745,12 +812,17 @@ frontend/
 **Retry Patterns:**
 - Backend -> Agent Runtime: 3 retries com backoff exponencial (tenacity/httpx)
 - Backend -> Panda Video API: 2 retries com backoff
+- Backend -> SendGrid API: 3 retries com backoff (degradacao graciosa — falha nao bloqueia operacao principal)
 - Frontend -> Backend: TanStack Query retry (3x, backoff)
 - Stripe webhooks: Stripe faz retry proprio; backend idempotente via `webhook_events` collection
 
 **Authentication Flow:**
-- Firebase ID token expirado -> SDK faz refresh automatico
-- Subscription cancelada (webhook Stripe refund ou expiracao) -> custom claim atualizado -> proximo request retorna `403`
+- Firebase Auth persistence: `browserLocalPersistence` — sessao permanece entre recarregamentos e sessoes do browser
+- Firebase ID token expirado -> SDK faz refresh automatico (~55min). Refresh token ~1 ano
+- Login: credenciais → device check → codigo 2FA (SendGrid) → sessao criada
+- Subscription cancelada (webhook Stripe refund ou expiracao) -> custom claim atualizado + refresh tokens revogados -> proximo request retorna `403` -> redirect `/renovacao`
+- Device novo: registrado automaticamente se < 2 autorizados. Email aviso enviado. Se = 2: login bloqueado
+- Codigo 2FA: 5 digitos, TTL 10min, max 3 tentativas, rate limit 5 codigos/hora
 - Frontend: `onAuthStateChanged` listener mantem estado sincronizado
 
 ### Enforcement Guidelines
@@ -894,7 +966,10 @@ ai-finance-app/
 | `/api/v1/agents/{id}/stream` | Streaming opcional de agentes | RBAC: trader (token Firebase) |
 
 **Service Boundaries (Backend):**
-- `auth_service` -> Unica camada que fala com Firebase Auth Admin SDK (user creation, custom claims)
+- `auth_service` -> Unica camada que fala com Firebase Auth Admin SDK (user creation, custom claims, token revocation). Coordena 2FA e device check no login
+- `sendgrid_service` -> Unica camada que fala com SendGrid API (6 templates de email + WhatsApp messaging). Substitui ActiveCampaign
+- `verification_code_service` -> Gera codigos 5 digitos, armazena no Firestore (TTL 10min), valida tentativas, dispara envio via sendgrid_service
+- `device_service` -> Gerencia dispositivos autorizados por usuario. Fingerprinting, registro, revogacao, limite 2. CRUD em users/{userId}/devices
 - `stripe_service` -> Unica camada que fala com Stripe API (PaymentIntent, webhooks, provisionamento/revogacao)
 - `product_service` -> CRUD de catalogo de produtos (Firestore collection `products`)
 - `agent_service` -> Unica camada que executa agentes via providers internos e normaliza respostas
@@ -917,6 +992,9 @@ ai-finance-app/
 |-------------|---------------|-----------------|----------------|-------------------|
 | FR1-FR6 Onboarding/Auth | `users_router`, `checkout_router` | `auth_service`, `stripe_service` | `/login`, `/onboarding/*`, `checkout/*` | Login, Terms, Assessment, Checkout |
 | FR80-FR87 Checkout/Billing | `checkout_router`, `admin_router` | `stripe_service`, `product_service` | `checkout.theopencapital.com.br/*` | ProductCard, RegistrationForm, PaymentForm, OrderConfirmation |
+| FR88-FR92 Seguranca (2FA/Devices) | `users_router` | `auth_service`, `verification_code_service`, `device_service`, `sendgrid_service` | `/login`, `/profile#devices` | VerificationCodeInput, DeviceList, DeviceLimitModal |
+| FR93-FR94 Subscription Gate | `middleware`, `deps.py` | `auth_service` | `/renovacao` | RenewalPage |
+| FR95 Emails Transacionais | — | `sendgrid_service` | — | — (backend only) |
 | FR7-FR11 Registry Agentes | `agents_router` | `agent_service`, `audit_service` | `/agents`, `/agents/[id]` | AgentCard, AgentWorkspace, ConversationalAgentView, ActionAgentView |
 | FR20-FR24 Dashboard | `dashboard_router` | `dashboard_service` | `/dashboard` | PerformanceDashboard, NarrativeSummary |
 | FR25-FR31 Educacao | `education_router` | `education_service`, `file_service` | `/education/*` | CapitalSchoolSection, VideoPlayer, LiveClassCard |
@@ -936,6 +1014,7 @@ Backend -> Firebase Auth: User management via Admin SDK
 Backend -> Agent Runtime: HTTP/stream via provider interno (agent_service.py)
 Backend -> Panda Video: REST API (education_service.py)
 Backend -> Firebase Storage: File upload/download (file_service.py)
+Backend -> SendGrid: Emails transacionais + WhatsApp (sendgrid_service.py)
 ```
 
 **External Integrations:**
@@ -946,16 +1025,20 @@ Checkout Frontend -> Backend: REST API para registro, payment intent, orders
 Panda Video -> Backend: REST API para listagem e gestao de videos gravados
 Zoom -> Frontend: Link/embed de sala ao vivo (admin cadastra link)
 Chat suporte -> Frontend: Widget JS embed (support)
+SendGrid -> Usuario: Emails transacionais (6 templates) + WhatsApp (fallback codigo login)
 ```
 
 **Data Flow:**
 ```
-Visitante -> checkout frontend -> registro + pagamento -> Stripe PaymentIntent -> webhook succeeded -> stripe_service -> Firebase Auth user + claims -> assessment -> dashboard
+Visitante -> checkout frontend -> registro + pagamento -> Stripe PaymentIntent -> webhook succeeded -> stripe_service -> Firebase Auth user + claims -> email boas-vindas (SendGrid) + email confirmacao pagamento (SendGrid)
+Trader -> login (email+senha) -> backend verifica subscription + device -> gera codigo 2FA -> SendGrid envia email -> trader digita codigo -> sessao criada (persistence LOCAL)
+Trader sem subscription ativa -> middleware redirect /renovacao -> checkout -> pagamento -> webhook -> claims atualizados -> acesso restaurado
 Trader -> tela de agente -> backend facade -> provider do runtime -> envelope canonico -> audit_logs -> dashboard
 Acao do trader -> gamification_service -> XP + missoes + ranking -> Firestore -> real-time update
 Admin -> CRUD agentes/educacao/produtos -> Firestore -> reflete para traders e checkout
 Admin -> Panda Video API -> gestao de videos -> education_videos collection
-Stripe webhook refunded -> stripe_service -> claims cancelled -> acesso revogado
+Stripe webhook refunded -> stripe_service -> claims cancelled -> refresh tokens revogados -> acesso revogado
+Novo device detectado -> device_service registra -> SendGrid envia email aviso
 ```
 
 ### Development Workflow
@@ -994,7 +1077,7 @@ Firebase rules: Deploy via firebase deploy --only firestore:rules,storage
 
 ### Requirements Coverage Validation
 
-**Functional Requirements Coverage:** 62 FRs mapeados para routers, services e componentes especificos (incluindo FR80-FR87 Checkout & Billing). Cada FR tem localizacao exata na estrutura do projeto. FRs 12-19 (Phase 2) tem infraestrutura preparada mas nao implementados.
+**Functional Requirements Coverage:** 70 FRs mapeados para routers, services e componentes especificos (incluindo FR80-FR87 Checkout & Billing, FR88-FR95 Seguranca/Sessao/SendGrid). Cada FR tem localizacao exata na estrutura do projeto. FRs 12-19 (Phase 2) tem infraestrutura preparada mas nao implementados.
 
 **Non-Functional Requirements Coverage:** Todos os NFRs enderecados: performance (SSR, Firestore cache, async), seguranca (TLS 1.3, Firebase Auth, custom claims, RBAC), escalabilidade (Cloud Run auto-scaling, Firestore auto-scaling), confiabilidade (Firebase managed, degradacao graciosa), compliance (LGPD endpoints, audit logs), acessibilidade (shadcn/ui WCAG 2.1 A).
 
@@ -1025,13 +1108,13 @@ Nenhum gap critico. Gaps importantes sao detalhes de implementacao resolviveis n
 **Requirements Analysis**
 - [x] Project context thoroughly analyzed (54 FRs, 5 jornadas, 4 roles)
 - [x] Scale and complexity assessed (Alta, Full-stack, 10K users)
-- [x] Technical constraints identified (Stripe, runtimes externos de agentes, Panda Video, Zoom, Pluggy)
+- [x] Technical constraints identified (Stripe, SendGrid, runtimes externos de agentes, Panda Video, Zoom, Pluggy)
 - [x] Cross-cutting concerns mapped (6 concerns: auditoria, RBAC, LGPD, gamificacao, degradacao, real-time)
 
 **Architectural Decisions**
 - [x] Critical decisions documented (Firebase Auth + Firestore, FastAPI, Next.js 16, Cloud Run)
 - [x] Technology stack fully specified (frontend, backend, Firebase, infra)
-- [x] Integration patterns defined (REST, streaming opcional, Firebase SDK, Stripe API, Panda Video API, Zoom, webhooks)
+- [x] Integration patterns defined (REST, streaming opcional, Firebase SDK, Stripe API, SendGrid API, Panda Video API, Zoom, webhooks)
 - [x] Performance considerations addressed (Firestore cache, async, SSR, auto-scaling)
 
 **Implementation Patterns**
@@ -1043,8 +1126,8 @@ Nenhum gap critico. Gaps importantes sao detalhes de implementacao resolviveis n
 **Project Structure**
 - [x] Complete directory structure defined
 - [x] Component boundaries established (API, service, data boundaries)
-- [x] Integration points mapped (8 internal, 5 external — incluindo Stripe)
-- [x] Requirements to structure mapping complete (62 FRs -> routers, services, components)
+- [x] Integration points mapped (9 internal, 6 external — incluindo Stripe e SendGrid)
+- [x] Requirements to structure mapping complete (70 FRs -> routers, services, components)
 
 ### Architecture Readiness Assessment
 

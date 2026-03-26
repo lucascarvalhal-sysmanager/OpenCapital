@@ -72,6 +72,7 @@ export function useAuth() {
         clearCookie("auth_token");
         clearCookie("user_role");
         clearCookie("must_change_password");
+        clearCookie("subscription_status");
         clearOnboardingCookies();
         clearAuth();
         return;
@@ -81,6 +82,7 @@ export function useAuth() {
       const tokenResult = await user.getIdTokenResult();
       const role = (tokenResult.claims.role as AppRole | undefined) ?? null;
       const mustChangePassword = Boolean(tokenResult.claims.must_change_password);
+      const subscription = (tokenResult.claims.subscription as string | undefined) ?? null;
 
       setCookie("auth_token", idToken);
       if (role) {
@@ -89,6 +91,7 @@ export function useAuth() {
         clearCookie("user_role");
       }
       setCookie("must_change_password", mustChangePassword ? "true" : "false");
+      setCookie("subscription_status", subscription ?? "none");
 
       await syncOnboardingCookies(idToken);
 
@@ -96,6 +99,7 @@ export function useAuth() {
         uid: user.uid,
         email: user.email,
         role,
+        subscription,
         mustChangePassword
       });
     });

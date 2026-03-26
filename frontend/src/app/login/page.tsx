@@ -6,11 +6,13 @@ import { ArrowLeft, ArrowRight, Eye, EyeOff, Loader2, Lock, Mail } from "lucide-
 import { Syne } from "next/font/google";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 
 import { OpenCapitalLogo } from "@/components/brand/open-capital-logo";
+import { DeviceLimitModal } from "@/components/login/device-limit-modal";
 import { NetworkBackground } from "@/components/login/network-background";
-import { auth } from "@/lib/firebase";
+import { getOrCreateDeviceId } from "@/lib/device";
+import { auth, ensurePersistence } from "@/lib/firebase";
 import { cn } from "@/lib/utils";
 
 const syne = Syne({
@@ -86,6 +88,11 @@ export default function LoginPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [focused, setFocused] = useState<"email" | "password" | null>(null);
+  const [deviceLimitDevices, setDeviceLimitDevices] = useState<{ device_id: string; device_name: string; last_seen_at: string }[] | null>(null);
+
+  useEffect(() => {
+    getOrCreateDeviceId();
+  }, []);
 
   const isDisabled = useMemo(() => isSubmitting || !email || !password, [email, isSubmitting, password]);
 
@@ -98,46 +105,63 @@ export default function LoginPage() {
       if (!auth) {
         throw new Error("Firebase nao configurado no frontend.");
       }
+      try {
+        await ensurePersistence();
+      } catch (e) {
+        console.warn("Failed to set persistence, proceeding with default:", e);
+      }
       const credential = await signInWithEmailAndPassword(auth, email, password);
       const idToken = await credential.user.getIdToken();
-      const tokenResult = await credential.user.getIdTokenResult();
-      const role = (tokenResult.claims.role as AppRole | undefined) ?? null;
-      const mustChangePassword = Boolean(tokenResult.claims.must_change_password);
 
-      setCookie("auth_token", idToken);
-      if (role) {
-        setCookie("user_role", role);
-      } else {
-        clearCookie("user_role");
-      }
-      setCookie("must_change_password", mustChangePassword ? "true" : "false");
-
-      if (mustChangePassword) {
-        router.replace("/onboarding/password");
-        return;
-      }
-
-      if (role !== "admin" && role !== "operador") {
-        const onboarding = await getOnboardingStatus(idToken);
-        setCookie("terms_accepted", onboarding.termsAccepted ? "true" : "false");
-        setCookie("assessment_completed", onboarding.assessmentCompleted ? "true" : "false");
-
-        if (!onboarding.termsAccepted) {
-          router.replace("/onboarding/terms");
-          return;
+      // Device check — before 2FA
+      const baseUrl = process.env.NEXT_PUBLIC_API_URL;
+      try {
+        const deviceId = getOrCreateDeviceId();
+        const deviceRes = await fetch(`${baseUrl}/api/v1/auth/verify-device`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
+          body: JSON.stringify({ device_id: deviceId, user_agent: navigator.userAgent }),
+        });
+        if (deviceRes.status === 403) {
+          const devicePayload = await deviceRes.json().catch(() => ({}));
+          if (devicePayload?.error?.code === "DEVICE_LIMIT_REACHED") {
+            setDeviceLimitDevices(devicePayload?.error?.devices ?? []);
+            return;
+          }
         }
-        if (!onboarding.assessmentCompleted) {
-          router.replace("/onboarding/assessment");
-          return;
-        }
+      } catch (e) {
+        console.warn("Device check failed, proceeding:", e);
       }
 
-      router.replace(getHomePathByRole(role));
+      // Trigger 2FA verification
+      const verifyResponse = await fetch(`${baseUrl}/api/v1/auth/verify-login`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${idToken}`,
+        },
+      });
+
+      if (!verifyResponse.ok) {
+        const errorPayload = await verifyResponse.json().catch(() => ({}));
+        throw new Error(errorPayload?.error?.detail ?? "Erro ao gerar codigo de verificacao");
+      }
+
+      const verifyData = await verifyResponse.json();
+      sessionStorage.setItem("verify_code_id", verifyData.data.code_id);
+      sessionStorage.setItem("verify_email", verifyData.data.email);
+      sessionStorage.setItem("verify_id_token", idToken);
+
+      router.replace("/login/verify");
     } catch (submitError) {
       setError(normalizeError(submitError));
     } finally {
       setIsSubmitting(false);
     }
+  }
+
+  if (deviceLimitDevices) {
+    return <DeviceLimitModal devices={deviceLimitDevices} />;
   }
 
   return (

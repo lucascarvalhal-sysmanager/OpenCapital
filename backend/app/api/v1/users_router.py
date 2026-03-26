@@ -10,6 +10,7 @@ from app.core.response import success_response
 from app.core.security import UserContext
 from app.services.data_deletion_service import DataDeletionService
 from app.services.data_export_service import DataExportService
+from app.services.device_service import DeviceService, generate_fingerprint
 from app.services.user_service import UserService
 
 router = APIRouter(prefix="/api/v1/users", tags=["users"])
@@ -45,6 +46,10 @@ def get_data_export_service() -> DataExportService:
 
 def get_data_deletion_service() -> DataDeletionService:
     return DataDeletionService()
+
+
+def get_device_service() -> DeviceService:
+    return DeviceService()
 
 
 @router.get("/me/onboarding-status")
@@ -122,3 +127,51 @@ def post_revoke_consent(request: Request, user: UserContext = CURRENT_USER_DEP):
         request_id=request_id or user.uid,
     )
     return success_response(data, request_id=request_id)
+
+
+# ------------------------------------------------------------------
+# Device management
+# ------------------------------------------------------------------
+
+
+@router.get("/me/devices")
+def list_devices(request: Request, user: UserContext = CURRENT_USER_DEP):
+    request_id = getattr(request.state, "request_id", None)
+    service = get_device_service()
+    devices = service.list_devices(user.uid)
+
+    # Determine current device fingerprint from cookies/headers
+    device_id_cookie = request.cookies.get("device_id")
+    user_agent = request.headers.get("user-agent", "")
+    current_fp = generate_fingerprint(user_agent, device_id_cookie or "") if device_id_cookie else None
+
+    devices_out = [
+        {
+            "device_id": d.device_id,
+            "device_name": d.device_name,
+            "last_seen_at": d.last_seen_at,
+            "created_at": d.created_at,
+            "is_current": current_fp is not None and d.device_fingerprint == current_fp,
+        }
+        for d in devices
+    ]
+    return success_response(
+        {"devices": devices_out, "total": len(devices_out), "max_allowed": 2},
+        request_id=request_id,
+    )
+
+
+@router.delete("/me/devices/{device_id}")
+def revoke_device(device_id: str, request: Request, user: UserContext = CURRENT_USER_DEP):
+    request_id = getattr(request.state, "request_id", None)
+    service = get_device_service()
+
+    device_id_cookie = request.cookies.get("device_id")
+    user_agent = request.headers.get("user-agent", "")
+    current_fp = generate_fingerprint(user_agent, device_id_cookie or "") if device_id_cookie else ""
+
+    service.revoke_device(user.uid, device_id, current_fp)
+    return success_response(
+        {"message": "Dispositivo removido"},
+        request_id=request_id,
+    )
