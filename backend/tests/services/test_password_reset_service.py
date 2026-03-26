@@ -89,27 +89,28 @@ def _make_settings(**overrides) -> Settings:
     defaults = {
         "frontend_url": "https://app.example.com",
         "firebase_credentials_json": None,
-        "activecampaign_api_url": "https://test.api-us1.com",
-        "activecampaign_api_key": "test-key",
+        "sendgrid_api_key": "SG.test-key",
+        "sendgrid_from_email": "noreply@test.com",
+        "sendgrid_reset_template_id": "d-reset456",
     }
     defaults.update(overrides)
     return Settings(**defaults)
 
 
 def _make_service(
-    auth_client=None, db=None, ac_service=None
+    auth_client=None, db=None, sg_service=None
 ) -> tuple[PasswordResetService, FakeAuthClient, FakeDB, MagicMock]:
     auth_cl = auth_client or FakeAuthClient()
     fake_db = db or FakeDB()
-    mock_ac = ac_service or MagicMock()
+    mock_sg = sg_service or MagicMock()
 
     svc = PasswordResetService(
         settings=_make_settings(),
         auth_client=auth_cl,
         db_client=fake_db,
-        ac_service=mock_ac,
+        sendgrid_service=mock_sg,
     )
-    return svc, auth_cl, fake_db, mock_ac
+    return svc, auth_cl, fake_db, mock_sg
 
 
 # ------------------------------------------------------------------
@@ -119,7 +120,7 @@ def _make_service(
 
 class TestRequestReset:
     def test_existing_email_creates_token_and_sends_email(self):
-        svc, auth_cl, db, mock_ac = _make_service()
+        svc, auth_cl, db, mock_sg = _make_service()
         auth_cl.by_email["user@test.com"] = SimpleNamespace(
             uid="uid-1", display_name="Test User"
         )
@@ -138,15 +139,15 @@ class TestRequestReset:
         assert data["status"] == "pending"
         assert data["used_at"] is None
 
-        # Email sent via ActiveCampaign
-        mock_ac.send_password_reset_email.assert_called_once()
-        call_kwargs = mock_ac.send_password_reset_email.call_args[1]
+        # Email sent via SendGrid
+        mock_sg.send_password_reset_email.assert_called_once()
+        call_kwargs = mock_sg.send_password_reset_email.call_args[1]
         assert call_kwargs["email"] == "user@test.com"
         assert "reset-password?token=" in call_kwargs["reset_link"]
         assert call_kwargs["user_name"] == "Test User"
 
     def test_nonexistent_email_does_not_raise(self):
-        svc, _, db, mock_ac = _make_service()
+        svc, _, db, mock_sg = _make_service()
 
         # Should NOT raise — enumeration prevention
         svc.request_reset("unknown@test.com")
@@ -154,14 +155,14 @@ class TestRequestReset:
         # No token stored
         assert len(db.store) == 0
         # No email sent
-        mock_ac.send_password_reset_email.assert_not_called()
+        mock_sg.send_password_reset_email.assert_not_called()
 
     def test_email_send_failure_raises_app_exception(self):
-        svc, auth_cl, _, mock_ac = _make_service()
+        svc, auth_cl, _, mock_sg = _make_service()
         auth_cl.by_email["user@test.com"] = SimpleNamespace(
             uid="uid-1", display_name="User"
         )
-        mock_ac.send_password_reset_email.side_effect = ConnectionError("fail")
+        mock_sg.send_password_reset_email.side_effect = ConnectionError("fail")
 
         with pytest.raises(AppException) as exc_info:
             svc.request_reset("user@test.com")

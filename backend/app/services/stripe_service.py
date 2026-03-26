@@ -11,10 +11,11 @@ from app.core.config import Settings, get_settings
 from app.core.firebase import get_firebase_app
 from app.schemas.checkout import CheckoutUserRegistration, CheckoutUserUpdate
 from app.services.auth_service import (
-    ActiveCampaignEmailSender,
+    SendGridEmailSender,
     StubEmailSender,
     _build_email_sender,
 )
+from app.services.sendgrid_service import SendGridService
 
 logger = structlog.get_logger("stripe_service")
 
@@ -29,12 +30,14 @@ class StripePaymentService:
         settings: Settings | None = None,
         auth_client=None,
         db_client=None,
-        email_sender: StubEmailSender | ActiveCampaignEmailSender | None = None,
+        email_sender: StubEmailSender | SendGridEmailSender | None = None,
+        sendgrid_service: SendGridService | None = None,
     ) -> None:
         self.settings = settings or get_settings()
         self.auth_client = auth_client or auth
         self.db = db_client or firestore.client(app=get_firebase_app())
         self.email_sender = email_sender or _build_email_sender(self.settings)
+        self._sg = sendgrid_service or SendGridService(settings=self.settings)
         stripe.api_key = self.settings.stripe_secret_key
 
     def register_user(self, data: CheckoutUserRegistration) -> dict:
@@ -293,19 +296,37 @@ class StripePaymentService:
                 "updated_at": datetime.now(UTC).isoformat(),
             }, merge=True)
 
-            # Send welcome email
+            # Send emails (graceful degradation — failures don't block)
+            resolved_email = user_email
+            user_display_name = None
             try:
                 user = self.auth_client.get_user(user_uid)
-                email = getattr(user, "email", user_email)
-                if email:
-                    self.email_sender.send_initial_credentials(
-                        email=email,
-                        temporary_password="",
-                        request_id=event.id,
-                    )
-                    logger.info("welcome_email_sent", email=email, event_id=event.id)
+                resolved_email = getattr(user, "email", user_email) or user_email
+                user_display_name = getattr(user, "display_name", None)
             except Exception:
-                logger.error("welcome_email_failed", user_uid=user_uid, event_id=event.id, exc_info=True)
+                logger.warning("user_lookup_for_email_failed", user_uid=user_uid)
+
+            if resolved_email:
+                try:
+                    self.email_sender.send_initial_credentials(
+                        email=resolved_email, temporary_password="", request_id=event.id,
+                    )
+                    logger.info("welcome_email_sent", email=resolved_email, event_id=event.id)
+                except Exception:
+                    logger.error("welcome_email_failed", user_uid=user_uid, event_id=event.id, exc_info=True)
+
+                try:
+                    self._sg.send_payment_confirmation_email(
+                        email=resolved_email,
+                        user_name=user_display_name,
+                        amount=getattr(payment_intent, "amount", None),
+                    )
+                    logger.info("payment_confirmation_email_sent", email=resolved_email, event_id=event.id)
+                except Exception:
+                    logger.error(
+                        "payment_confirmation_email_failed",
+                        user_uid=user_uid, event_id=event.id, exc_info=True,
+                    )
 
     def _handle_payment_failed(self, event: stripe.Event) -> None:
         payment_intent = event.data.object
