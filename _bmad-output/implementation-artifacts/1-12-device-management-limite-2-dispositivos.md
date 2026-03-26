@@ -1,6 +1,6 @@
 # Story 1.12: Device Management — Limite de 2 Dispositivos Autorizados
 
-Status: ready-for-dev
+Status: review
 
 ## Story
 
@@ -40,73 +40,73 @@ So that somente eu tenha acesso a plataforma.
 
 ## Tasks / Subtasks
 
-- [ ] Task 1: Criar `device_service.py` (AC: 1, 2, 3, 4)
-  - [ ] 1.1: Criar `backend/app/services/device_service.py` com classe `DeviceService`
-  - [ ] 1.2: Implementar `generate_fingerprint(user_agent: str, device_id: str) -> str` — hash SHA-256 de `user_agent + device_id`
-  - [ ] 1.3: Implementar `parse_device_name(user_agent: str) -> str` — extrair browser + OS do User-Agent (ex: "Chrome - Windows", "Safari - iPhone"). Usar `user-agents` lib ou regex simples
-  - [ ] 1.4: Implementar `check_device(user_id: str, device_id: str, user_agent: str, ip_address: str) -> DeviceCheckResult` — logica principal:
+- [x] Task 1: Criar `device_service.py` (AC: 1, 2, 3, 4)
+  - [x] 1.1: Criar `backend/app/services/device_service.py` com classe `DeviceService`
+  - [x] 1.2: Implementar `generate_fingerprint(user_agent: str, device_id: str) -> str` — hash SHA-256 de `user_agent + device_id`
+  - [x] 1.3: Implementar `parse_device_name(user_agent: str) -> str` — extrair browser + OS do User-Agent (ex: "Chrome - Windows", "Safari - iPhone"). Usar `user-agents` lib ou regex simples
+  - [x] 1.4: Implementar `check_device(user_id: str, device_id: str, user_agent: str, ip_address: str) -> DeviceCheckResult` — logica principal:
     - Query `users/{user_id}/devices` where `deviceFingerprint == fingerprint`
     - Se match: atualizar `lastSeenAt` e `ipAddress` → retornar `DeviceCheckResult(status="known", device=...)`
     - Se nao match: contar devices com `isAuthorized == True`
       - Se < 2: registrar novo device → enviar email aviso → retornar `DeviceCheckResult(status="registered", device=...)`
       - Se >= 2: retornar `DeviceCheckResult(status="blocked", devices=[...])`
-  - [ ] 1.5: Implementar `list_devices(user_id: str) -> list[DeviceInfo]` — query todos devices do usuario, ordenados por `lastSeenAt` desc
-  - [ ] 1.6: Implementar `revoke_device(user_id: str, device_id: str, current_device_fingerprint: str) -> None` — verificar que nao e o device atual, deletar documento
-  - [ ] 1.7: Definir dataclasses: `DeviceCheckResult`, `DeviceInfo`
-  - [ ] 1.8: Injetar `SendGridService` para envio de email de aviso (degradacao graciosa — try/except com log)
-  - [ ] 1.9: Escrever testes unitarios para `DeviceService` — `backend/tests/services/test_device_service.py`
+  - [x] 1.5: Implementar `list_devices(user_id: str) -> list[DeviceInfo]` — query todos devices do usuario, ordenados por `lastSeenAt` desc
+  - [x] 1.6: Implementar `revoke_device(user_id: str, device_id: str, current_device_fingerprint: str) -> None` — verificar que nao e o device atual, deletar documento
+  - [x] 1.7: Definir dataclasses: `DeviceCheckResult`, `DeviceInfo`
+  - [x] 1.8: Injetar `SendGridService` para envio de email de aviso (degradacao graciosa — try/except com log)
+  - [x] 1.9: Escrever testes unitarios para `DeviceService` — `backend/tests/services/test_device_service.py`
 
-- [ ] Task 2: Criar schemas Pydantic para device endpoints (AC: 7, 8, 9)
-  - [ ] 2.1: Criar `backend/app/schemas/device.py` com:
+- [x] Task 2: Criar schemas Pydantic para device endpoints (AC: 7, 8, 9)
+  - [x] 2.1: Criar `backend/app/schemas/device.py` com:
     - `DeviceCheckRequest(device_id: str, user_agent: str)`
     - `DeviceCheckResponse(status: str, device: DeviceOut | None, devices: list[DeviceOut] | None, message: str | None)`
     - `DeviceOut(device_id: str, device_name: str, last_seen_at: str, created_at: str, is_current: bool)`
     - `DeviceListResponse(devices: list[DeviceOut], total: int, max_allowed: int)`
 
-- [ ] Task 3: Adicionar endpoints no `auth_router.py` e `users_router.py` (AC: 7, 8, 9)
-  - [ ] 3.1: Em `auth_router.py`, adicionar `POST /api/v1/auth/verify-device` — recebe `DeviceCheckRequest`, chama `device_service.check_device()`, retorna resultado com `success_response` ou `AppException` para blocked
-  - [ ] 3.2: Em `users_router.py`, adicionar `GET /api/v1/users/me/devices` — chama `device_service.list_devices()`, marca device atual via fingerprint do request
-  - [ ] 3.3: Em `users_router.py`, adicionar `DELETE /api/v1/users/me/devices/{device_id}` — chama `device_service.revoke_device()`, valida que nao e device atual
-  - [ ] 3.4: Os 3 endpoints extraem `device_id` do cookie e `User-Agent` do header para identificar device atual
-  - [ ] 3.5: Escrever testes de endpoint — `backend/tests/api/test_device_endpoints.py`
+- [x] Task 3: Adicionar endpoints no `auth_router.py` e `users_router.py` (AC: 7, 8, 9)
+  - [x] 3.1: Em `auth_router.py`, adicionar `POST /api/v1/auth/verify-device` — recebe `DeviceCheckRequest`, chama `device_service.check_device()`, retorna resultado com `success_response` ou `AppException` para blocked
+  - [x] 3.2: Em `users_router.py`, adicionar `GET /api/v1/users/me/devices` — chama `device_service.list_devices()`, marca device atual via fingerprint do request
+  - [x] 3.3: Em `users_router.py`, adicionar `DELETE /api/v1/users/me/devices/{device_id}` — chama `device_service.revoke_device()`, valida que nao e device atual
+  - [x] 3.4: Os 3 endpoints extraem `device_id` do cookie e `User-Agent` do header para identificar device atual
+  - [x] 3.5: Escrever testes de endpoint — `backend/tests/api/test_device_endpoints.py`
 
-- [ ] Task 4: Frontend — cookie device_id e utility (AC: 1)
-  - [ ] 4.1: Criar utility `frontend/src/lib/device.ts` com:
+- [x] Task 4: Frontend — cookie device_id e utility (AC: 1)
+  - [x] 4.1: Criar utility `frontend/src/lib/device.ts` com:
     - `getOrCreateDeviceId(): string` — le cookie `device_id`, se nao existir gera UUID v4 e seta cookie persistente
     - `getDeviceId(): string | null` — le cookie sem criar
-  - [ ] 4.2: No login flow (`frontend/src/app/login/page.tsx`), chamar `getOrCreateDeviceId()` ao montar o componente (useEffect)
-  - [ ] 4.3: Garantir que `apiRequest` em `frontend/src/lib/api-client.ts` envia cookie `device_id` nos requests (cookies sao enviados automaticamente se same-origin, verificar configuracao de fetch/cors)
+  - [x] 4.2: No login flow (`frontend/src/app/login/page.tsx`), chamar `getOrCreateDeviceId()` ao montar o componente (useEffect)
+  - [x] 4.3: Garantir que `apiRequest` em `frontend/src/lib/api-client.ts` envia cookie `device_id` nos requests (cookies sao enviados automaticamente se same-origin, verificar configuracao de fetch/cors)
 
-- [ ] Task 5: Frontend — integrar device check no login flow (AC: 2, 3, 4, 10)
-  - [ ] 5.1: Apos Firebase Auth bem-sucedido em `login/page.tsx`, ANTES de verificar onboarding, chamar `POST /api/v1/auth/verify-device` com `device_id` e `navigator.userAgent`
-  - [ ] 5.2: Se resposta `status: "known"` ou `status: "registered"` → continuar login flow normalmente
-  - [ ] 5.3: Se resposta `status: "blocked"` → exibir DeviceLimitModal em vez de prosseguir
-  - [ ] 5.4: Criar componente `frontend/src/components/login/device-limit-modal.tsx`:
+- [x] Task 5: Frontend — integrar device check no login flow (AC: 2, 3, 4, 10)
+  - [x] 5.1: Apos Firebase Auth bem-sucedido em `login/page.tsx`, ANTES de verificar onboarding, chamar `POST /api/v1/auth/verify-device` com `device_id` e `navigator.userAgent`
+  - [x] 5.2: Se resposta `status: "known"` ou `status: "registered"` → continuar login flow normalmente
+  - [x] 5.3: Se resposta `status: "blocked"` → exibir DeviceLimitModal em vez de prosseguir
+  - [x] 5.4: Criar componente `frontend/src/components/login/device-limit-modal.tsx`:
     - Titulo: "Limite de dispositivos atingido"
     - Subtitulo: "Sua conta ja esta conectada em 2 dispositivos"
     - Lista dos 2 devices (nome, ultimo acesso) — dados vem da resposta blocked
     - CTA: "Gerenciar dispositivos" → navegar para `/profile#devices`
     - Info: "Remova um dispositivo para continuar"
     - Icone de alerta
-  - [ ] 5.5: Tratar erro de rede no verify-device graciosamente (nao bloquear login se backend falhar — log warning)
+  - [x] 5.5: Tratar erro de rede no verify-device graciosamente (nao bloquear login se backend falhar — log warning)
 
-- [ ] Task 6: Frontend — secao de dispositivos no perfil (AC: 5, 6)
-  - [ ] 6.1: Criar componente `frontend/src/components/profile/device-list-section.tsx`:
+- [x] Task 6: Frontend — secao de dispositivos no perfil (AC: 5, 6)
+  - [x] 6.1: Criar componente `frontend/src/components/profile/device-list-section.tsx`:
     - Titulo: "Dispositivos autorizados (X/2)"
     - Icone: `Monitor` ou `Smartphone` do lucide-react baseado no user-agent parse
     - Para cada device: nome, ultimo acesso formatado ("Hoje, 14:30" ou "23 Mar 2026"), data de registro
     - Badge "Este dispositivo" para o device atual (match por `is_current` do backend)
     - Botao "Revogar" (nao disponivel para device atual)
     - Ao clicar "Revogar": dialog de confirmacao → chama `DELETE /api/v1/users/me/devices/{deviceId}` → toast sucesso → refetch lista
-  - [ ] 6.2: Criar hook `frontend/src/hooks/use-devices.ts` — fetch `GET /api/v1/users/me/devices` via `apiRequest`, retorna `{devices, isLoading, error, reload}`
-  - [ ] 6.3: Integrar `DeviceListSection` na pagina `/profile` — adicionar entre a secao "Conta" e a secao "Privacidade e Dados"
-  - [ ] 6.4: Scroll automatico para `#devices` se URL contem hash `#devices`
+  - [x] 6.2: Criar hook `frontend/src/hooks/use-devices.ts` — fetch `GET /api/v1/users/me/devices` via `apiRequest`, retorna `{devices, isLoading, error, reload}`
+  - [x] 6.3: Integrar `DeviceListSection` na pagina `/profile` — adicionar entre a secao "Conta" e a secao "Privacidade e Dados"
+  - [x] 6.4: Scroll automatico para `#devices` se URL contem hash `#devices`
 
-- [ ] Task 7: Validacao final e regressao (AC: 11)
-  - [ ] 7.1: Rodar `ruff check` — zero erros
-  - [ ] 7.2: Rodar `pytest` completo — zero falhas, zero regressao
-  - [ ] 7.3: Verificar que login flow existente continua funcionando sem device check (graceful degradation se endpoint falhar)
-  - [ ] 7.4: Verificar que perfil carrega normalmente mesmo se devices endpoint falhar (secao mostra erro local, nao quebra pagina)
+- [x] Task 7: Validacao final e regressao (AC: 11)
+  - [x] 7.1: Rodar `ruff check` — zero erros
+  - [x] 7.2: Rodar `pytest` completo — zero falhas, zero regressao
+  - [x] 7.3: Verificar que login flow existente continua funcionando sem device check (graceful degradation se endpoint falhar)
+  - [x] 7.4: Verificar que perfil carrega normalmente mesmo se devices endpoint falhar (secao mostra erro local, nao quebra pagina)
 
 ## Dev Notes
 

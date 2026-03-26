@@ -30,6 +30,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { DeviceListSection } from "@/components/profile/device-list-section";
 import { useProfile } from "@/hooks/use-profile";
 import { apiRequest } from "@/lib/api-client";
 import { useAuthStore } from "@/stores/auth-store";
@@ -484,6 +485,9 @@ export default function ProfilePage() {
             </Link>
           </div>
         )}
+
+        {/* ═══ DISPOSITIVOS ═══ */}
+        <DeviceListSection />
 
         {/* ═══ PRIVACIDADE & DADOS (LGPD) ═══ */}
         <PrivacySection profile={profile} onUpdate={reload} />

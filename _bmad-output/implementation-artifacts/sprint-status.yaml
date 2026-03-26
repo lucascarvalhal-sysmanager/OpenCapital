@@ -54,7 +54,7 @@ development_status:
   # Novas stories — Sprint Change Proposal 2026-03-25
   1-10-migracao-activecampaign-para-sendgrid: review  # Pre-requisito de 1.11 e 1.12
   1-11-codigo-de-verificacao-no-login-2fa: review  # Depende de 1.10
-  1-12-device-management-limite-2-dispositivos: ready-for-dev  # Depende de 1.10
+  1-12-device-management-limite-2-dispositivos: review  # Depende de 1.10
   1-13-gate-de-assinatura-ativa-e-renovacao: review  # Independente, critica
   1-14-sessao-longa-firebase-auth-persistence: review  # Independente, rapida
   epic-1-retrospective: optional

@@ -6,10 +6,12 @@ import { ArrowLeft, ArrowRight, Eye, EyeOff, Loader2, Lock, Mail } from "lucide-
 import { Syne } from "next/font/google";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 
 import { OpenCapitalLogo } from "@/components/brand/open-capital-logo";
+import { DeviceLimitModal } from "@/components/login/device-limit-modal";
 import { NetworkBackground } from "@/components/login/network-background";
+import { getOrCreateDeviceId } from "@/lib/device";
 import { auth, ensurePersistence } from "@/lib/firebase";
 import { cn } from "@/lib/utils";
 
@@ -86,6 +88,11 @@ export default function LoginPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [focused, setFocused] = useState<"email" | "password" | null>(null);
+  const [deviceLimitDevices, setDeviceLimitDevices] = useState<{ device_id: string; device_name: string; last_seen_at: string }[] | null>(null);
+
+  useEffect(() => {
+    getOrCreateDeviceId();
+  }, []);
 
   const isDisabled = useMemo(() => isSubmitting || !email || !password, [email, isSubmitting, password]);
 
@@ -106,8 +113,27 @@ export default function LoginPage() {
       const credential = await signInWithEmailAndPassword(auth, email, password);
       const idToken = await credential.user.getIdToken();
 
-      // Trigger 2FA verification
+      // Device check — before 2FA
       const baseUrl = process.env.NEXT_PUBLIC_API_URL;
+      try {
+        const deviceId = getOrCreateDeviceId();
+        const deviceRes = await fetch(`${baseUrl}/api/v1/auth/verify-device`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
+          body: JSON.stringify({ device_id: deviceId, user_agent: navigator.userAgent }),
+        });
+        if (deviceRes.status === 403) {
+          const devicePayload = await deviceRes.json().catch(() => ({}));
+          if (devicePayload?.error?.code === "DEVICE_LIMIT_REACHED") {
+            setDeviceLimitDevices(devicePayload?.error?.devices ?? []);
+            return;
+          }
+        }
+      } catch (e) {
+        console.warn("Device check failed, proceeding:", e);
+      }
+
+      // Trigger 2FA verification
       const verifyResponse = await fetch(`${baseUrl}/api/v1/auth/verify-login`, {
         method: "POST",
         headers: {
@@ -132,6 +158,10 @@ export default function LoginPage() {
     } finally {
       setIsSubmitting(false);
     }
+  }
+
+  if (deviceLimitDevices) {
+    return <DeviceLimitModal devices={deviceLimitDevices} />;
   }
 
   return (
