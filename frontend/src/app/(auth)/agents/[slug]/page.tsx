@@ -121,7 +121,7 @@ export default function AgentSlugPage() {
   }
 
   return (
-    <main className="h-screen overflow-auto">
+    <main className="min-h-screen">
       <div className="mb-4 px-6 pt-4">
         <Link
           href="/agents"

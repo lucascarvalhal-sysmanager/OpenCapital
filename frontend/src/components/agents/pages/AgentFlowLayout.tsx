@@ -176,7 +176,16 @@ export function AgentFlowLayout({ agent }: AgentFlowLayoutProps) {
       {/* Features */}
       <div className="flex flex-wrap gap-2">
         {agent.features.map((feature) => (
-          <Badge key={feature} variant="secondary" className="font-normal">
+          <Badge 
+            key={feature} 
+            variant="secondary" 
+            className="font-normal"
+            style={agent.slug === "print-and-trade" ? {
+              backgroundColor: "#e3e6ea",
+              color: "#82848a",
+              border: "none"
+            } : undefined}
+          >
             {feature}
           </Badge>
         ))}
@@ -187,7 +196,7 @@ export function AgentFlowLayout({ agent }: AgentFlowLayoutProps) {
         <Card className="border border-border">
           <CardContent className="flex flex-col items-center justify-center p-6 sm:p-12">
             <div
-              className="group flex w-full flex-col items-center justify-center gap-6 py-16 px-4 transition-all hover:bg-primary/5 active:scale-[0.98] cursor-pointer"
+              className="group flex w-full flex-col items-center justify-center gap-6 py-16 px-4 transition-all hover:bg-[#f8f7f9] active:bg-[#f8f7f9] active:scale-[0.98] cursor-pointer"
               style={{
                 border: "2px dashed rgba(var(--muted-foreground-rgb, 100, 116, 139), 0.3)",
                 borderRadius: "1.5rem",
@@ -200,10 +209,19 @@ export function AgentFlowLayout({ agent }: AgentFlowLayoutProps) {
                   <img 
                     src="/icons/print-and-trade/upload-arrow.svg" 
                     alt="Upload" 
-                    className="w-16 sm:w-20 object-contain transition-opacity group-hover:opacity-50" 
-                    style={{ opacity: 0.3 }}
+                    className="w-16 sm:w-20 object-contain transition-opacity group-hover:opacity-60 group-active:opacity-60" 
+                    style={{ 
+                      filter: "brightness(0) saturate(100%) invert(46%) sepia(10%) saturate(1005%) hue-rotate(178deg) brightness(95%) contrast(87%)",
+                      opacity: 0.3 
+                    }}
                   />
-                  <div className="flex items-center justify-center bg-[#2279fc] px-8 py-3.5 text-[15px] font-medium text-white shadow-sm transition-all hover:bg-[#2279fc]/90 whitespace-nowrap" style={{ borderRadius: "0.75rem" }}>
+                  <div 
+                    className="flex items-center justify-center bg-[#2279fc] px-8 py-3.5 text-[15px] font-medium text-white transition-all hover:bg-[#2279fc]/90 active:bg-[#2279fc]/90 whitespace-nowrap" 
+                    style={{ 
+                      borderRadius: "0.75rem",
+                      boxShadow: "0 2px 40px rgba(34, 121, 252, 0.24)"
+                    }}
+                  >
                     Suba o print e opere
                   </div>
                 </>
