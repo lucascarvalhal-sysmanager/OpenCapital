@@ -96,6 +96,8 @@ function SignalRow({ symbol, signal }: { symbol: string; signal: FuturesSignal }
 }
 
 export function LiveSignalsPanel({ data }: { data: LiveSignalsResponse | null }) {
+  const [symbolFilter, setSymbolFilter] = useState<string>("");
+
   if (!data || data.count === 0) {
     return (
       <div className="rounded-xl border border-border/40 bg-card/60 p-8 text-center backdrop-blur-sm">
@@ -108,8 +110,6 @@ export function LiveSignalsPanel({ data }: { data: LiveSignalsResponse | null })
 
   const allEntries = Object.entries(data.signals);
   const symbols = allEntries.map(([s]) => s).sort();
-
-  const [symbolFilter, setSymbolFilter] = useState<string>("");
   const entries = symbolFilter
     ? allEntries.filter(([s]) => s === symbolFilter)
     : allEntries;
