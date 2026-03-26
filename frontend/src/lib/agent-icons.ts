@@ -57,6 +57,7 @@ export const AVAILABLE_COLORS: { value: string; label: string; preview: string }
   { value: "info", label: "Azul", preview: "bg-info" },
   { value: "caution", label: "Amarelo", preview: "bg-caution" },
   { value: "loss", label: "Vermelho", preview: "bg-loss" },
+  { value: "black", label: "Preto", preview: "bg-black" },
 ];
 
 export function resolveColorClasses(color: string | undefined | null): {
@@ -73,6 +74,8 @@ export function resolveColorClasses(color: string | undefined | null): {
       return { text: "text-caution", bg: "bg-caution/10", border: "border-caution/30" };
     case "loss":
       return { text: "text-loss", bg: "bg-loss/10", border: "border-loss/30" };
+    case "black":
+      return { text: "text-foreground", bg: "bg-foreground/10", border: "border-foreground/30" };
     case "primary":
     default:
       return { text: "text-primary", bg: "bg-primary/10", border: "border-primary/30" };
