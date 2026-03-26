@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 import structlog
 from fastapi import APIRouter, Header, Query
 
-from app.api.deps import CURRENT_USER_DEP
+from app.api.deps import ACTIVE_SUBSCRIPTION_DEP
 from app.core.config import get_settings
 from app.core.exceptions import AppException
 from app.core.response import success_response
@@ -50,7 +50,7 @@ def _get_audit_service() -> AuditService:
 
 
 @router.post("/connect-token")
-def create_connect_token(user: UserContext = CURRENT_USER_DEP) -> dict:
+def create_connect_token(user: UserContext = ACTIVE_SUBSCRIPTION_DEP) -> dict:
     """Generate a Pluggy Connect Token for the authenticated trader."""
     try:
         svc = _get_pluggy_service()
@@ -68,7 +68,7 @@ def create_connect_token(user: UserContext = CURRENT_USER_DEP) -> dict:
 @router.post("/items", status_code=201)
 def register_item(
     body: RegisterItemRequest,
-    user: UserContext = CURRENT_USER_DEP,
+    user: UserContext = ACTIVE_SUBSCRIPTION_DEP,
 ) -> dict:
     """Register a newly connected Pluggy item."""
     audit = _get_audit_service()
@@ -101,7 +101,7 @@ def register_item(
 
 
 @router.get("/items")
-def list_items(user: UserContext = CURRENT_USER_DEP) -> dict:
+def list_items(user: UserContext = ACTIVE_SUBSCRIPTION_DEP) -> dict:
     """List connected Pluggy items for the authenticated trader."""
     try:
         svc = _get_pluggy_service()
@@ -121,7 +121,7 @@ def list_items(user: UserContext = CURRENT_USER_DEP) -> dict:
 @router.delete("/items/{item_id}")
 def disconnect_item(
     item_id: str,
-    user: UserContext = CURRENT_USER_DEP,
+    user: UserContext = ACTIVE_SUBSCRIPTION_DEP,
 ) -> dict:
     """Disconnect a Pluggy item (soft-delete)."""
     audit = _get_audit_service()
@@ -159,7 +159,7 @@ SYNC_COOLDOWN_SECONDS = 15 * 60  # 15 minutes
 @router.post("/items/{item_id}/sync")
 def sync_item(
     item_id: str,
-    user: UserContext = CURRENT_USER_DEP,
+    user: UserContext = ACTIVE_SUBSCRIPTION_DEP,
 ) -> dict:
     """Trigger manual sync for a specific Pluggy item."""
     svc = _get_pluggy_service()
@@ -220,7 +220,7 @@ def sync_all(
 
 
 @router.get("/investments")
-def list_investments(user: UserContext = CURRENT_USER_DEP) -> dict:
+def list_investments(user: UserContext = ACTIVE_SUBSCRIPTION_DEP) -> dict:
     """List all active investments for the authenticated trader."""
     svc = _get_pluggy_service()
     investments = svc.list_investments(user.uid)
@@ -235,7 +235,7 @@ def list_investments(user: UserContext = CURRENT_USER_DEP) -> dict:
 def list_transactions(
     period: str = Query(default="all"),
     item_id: str | None = Query(default=None),
-    user: UserContext = CURRENT_USER_DEP,
+    user: UserContext = ACTIVE_SUBSCRIPTION_DEP,
 ) -> dict:
     """List investment transactions with optional filters."""
     svc = _get_pluggy_service()
@@ -250,7 +250,7 @@ def list_transactions(
 
 
 @router.get("/portfolio/summary")
-def portfolio_summary(user: UserContext = CURRENT_USER_DEP) -> dict:
+def portfolio_summary(user: UserContext = ACTIVE_SUBSCRIPTION_DEP) -> dict:
     """Get consolidated portfolio summary."""
     svc = _get_pluggy_service()
     summary = svc.get_portfolio_summary(user.uid)

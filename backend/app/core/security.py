@@ -51,7 +51,7 @@ def verify_access_token(token: str) -> UserContext:
 
     subscription = claims.get("subscription")
     if subscription == "cancelled":
-        raise AppException(code="FORBIDDEN", detail="Subscription is cancelled", status_code=403)
+        raise AppException(code="SUBSCRIPTION_REQUIRED", detail="Subscription is cancelled", status_code=403)
 
     subscription_expires_at = claims.get("subscription_expires_at")
     if subscription_expires_at and subscription == "active":
@@ -62,7 +62,7 @@ def verify_access_token(token: str) -> UserContext:
                     auth.set_custom_user_claims(uid, {**claims, "subscription": "expired"})
                 except Exception:
                     pass  # best-effort update
-                raise AppException(code="FORBIDDEN", detail="Subscription has expired", status_code=403)
+                raise AppException(code="SUBSCRIPTION_REQUIRED", detail="Subscription has expired", status_code=403)
         except (ValueError, TypeError):
             pass  # malformed date — allow access, don't block
 

@@ -4,13 +4,13 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, Query, Request
 
-from app.api.deps import require_role
+from app.api.deps import ACTIVE_SUBSCRIPTION_DEP, require_role
 from app.core.response import success_response
 from app.core.security import UserContext
 from app.services.dashboard_service import DashboardService
 from app.services.pluggy_service import PluggyService
 
-router = APIRouter(prefix="/api/v1/dashboard", tags=["dashboard"])
+router = APIRouter(prefix="/api/v1/dashboard", tags=["dashboard"], dependencies=[ACTIVE_SUBSCRIPTION_DEP])
 TRADER_USER_DEP = Depends(require_role("trader"))
 
 

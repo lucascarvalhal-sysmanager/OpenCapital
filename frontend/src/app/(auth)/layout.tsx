@@ -71,6 +71,12 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
     redirect("/onboarding/assessment");
   }
 
+  // Subscription gate (defense in depth)
+  const subscriptionStatus = cookieStore.get("subscription_status")?.value;
+  if (subscriptionStatus && subscriptionStatus !== "active") {
+    redirect("/renovacao");
+  }
+
   return (
     <div className="min-h-screen">
       <AppHeader />

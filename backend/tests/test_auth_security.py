@@ -40,7 +40,7 @@ def test_protected_endpoint_rejects_cancelled_subscription(
     response = client.get("/api/v1/auth/me", headers={"Authorization": "Bearer token"})
 
     assert response.status_code == 403
-    assert response.json()["error"]["code"] == "FORBIDDEN"
+    assert response.json()["error"]["code"] == "SUBSCRIPTION_REQUIRED"
 
 
 def test_require_role_blocks_insufficient_role(

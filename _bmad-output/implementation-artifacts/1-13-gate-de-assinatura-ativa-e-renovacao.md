@@ -1,6 +1,6 @@
 # Story 1.13: Gate de Assinatura Ativa e Pagina de Renovacao
 
-Status: ready-for-dev
+Status: review
 
 ## Story
 
@@ -25,18 +25,18 @@ So that apenas assinantes tenham acesso ao produto.
 
 ## Tasks / Subtasks
 
-- [ ] Task 1: Backend — Adicionar `require_active_subscription` em `deps.py` (AC: 4)
-  - [ ] 1.1: Criar funcao `require_active_subscription(user: UserContext = CURRENT_USER_DEP) -> UserContext` que verifica `user.subscription == "active"`. Se nao, raise `AppException(code="SUBSCRIPTION_REQUIRED", detail="Active subscription required", status_code=403)`
-  - [ ] 1.2: Criar `ACTIVE_SUBSCRIPTION_DEP = Depends(require_active_subscription)`
-  - [ ] 1.3: Escrever testes unitarios em `tests/test_deps.py` (ou adicionar ao existente): usuario active passa, usuario pending/expired/cancelled/None retorna 403 com code SUBSCRIPTION_REQUIRED
+- [x] Task 1: Backend — Adicionar `require_active_subscription` em `deps.py` (AC: 4)
+  - [x] 1.1: Criar funcao `require_active_subscription(user: UserContext = CURRENT_USER_DEP) -> UserContext` que verifica `user.subscription == "active"`. Se nao, raise `AppException(code="SUBSCRIPTION_REQUIRED", detail="Active subscription required", status_code=403)`
+  - [x] 1.2: Criar `ACTIVE_SUBSCRIPTION_DEP = Depends(require_active_subscription)`
+  - [x] 1.3: Escrever testes unitarios em `tests/test_deps.py` (ou adicionar ao existente): usuario active passa, usuario pending/expired/cancelled/None retorna 403 com code SUBSCRIPTION_REQUIRED
 
-- [ ] Task 2: Backend — Ajustar `security.py` codigo semantico (AC: 5)
-  - [ ] 2.1: Em `verify_access_token`, quando subscription == "cancelled", alterar AppException para `code="SUBSCRIPTION_REQUIRED"` (em vez de "FORBIDDEN")
-  - [ ] 2.2: Em `verify_access_token`, quando subscription expirou (expires_at < now), alterar AppException para `code="SUBSCRIPTION_REQUIRED"`
-  - [ ] 2.3: Atualizar testes em `test_security.py` — verificar que o code retornado e "SUBSCRIPTION_REQUIRED"
+- [x] Task 2: Backend — Ajustar `security.py` codigo semantico (AC: 5)
+  - [x] 2.1: Em `verify_access_token`, quando subscription == "cancelled", alterar AppException para `code="SUBSCRIPTION_REQUIRED"` (em vez de "FORBIDDEN")
+  - [x] 2.2: Em `verify_access_token`, quando subscription expirou (expires_at < now), alterar AppException para `code="SUBSCRIPTION_REQUIRED"`
+  - [x] 2.3: Atualizar testes em `test_security.py` — verificar que o code retornado e "SUBSCRIPTION_REQUIRED"
 
-- [ ] Task 3: Backend — Proteger routers com `require_active_subscription` (AC: 4, 6)
-  - [ ] 3.1: Listar todos os routers que usam `CURRENT_USER_DEP` ou `require_role()`:
+- [x] Task 3: Backend — Proteger routers com `require_active_subscription` (AC: 4, 6)
+  - [x] 3.1: Listar todos os routers que usam `CURRENT_USER_DEP` ou `require_role()`:
     - `agents_router.py` — adicionar `require_active_subscription`
     - `agent_runtime_router.py` — adicionar
     - `agent_flow_router.py` — adicionar
@@ -49,30 +49,30 @@ So that apenas assinantes tenham acesso ao produto.
     - `flow_results_router.py` — adicionar
     - `futures_signals_router.py` — adicionar
     - `signals_router.py` — adicionar
-  - [ ] 3.2: NAO adicionar em routers publicos: `checkout_router.py`, `checkout_products_router.py`, `webhooks_router.py`, `health_router.py`
-  - [ ] 3.3: NAO adicionar em routers admin: `admin_*.py` — admins nao sao traders, nao precisam de subscription gate
-  - [ ] 3.4: NAO adicionar em `users_router.py` — endpoint `/me/onboarding-status` e `/me/profile` devem funcionar sem subscription ativa (necessarios para /profile e /renovacao)
-  - [ ] 3.5: NAO adicionar em `auth_router.py` — autenticacao deve funcionar independente de subscription
-  - [ ] 3.6: Atualizar testes dos routers afetados — adicionar cenario de usuario sem subscription que recebe 403
+  - [x] 3.2: NAO adicionar em routers publicos: `checkout_router.py`, `checkout_products_router.py`, `webhooks_router.py`, `health_router.py`
+  - [x] 3.3: NAO adicionar em routers admin: `admin_*.py` — admins nao sao traders, nao precisam de subscription gate
+  - [x] 3.4: NAO adicionar em `users_router.py` — endpoint `/me/onboarding-status` e `/me/profile` devem funcionar sem subscription ativa (necessarios para /profile e /renovacao)
+  - [x] 3.5: NAO adicionar em `auth_router.py` — autenticacao deve funcionar independente de subscription
+  - [x] 3.6: Atualizar testes dos routers afetados — adicionar cenario de usuario sem subscription que recebe 403
 
-- [ ] Task 4: Frontend — Adicionar subscription ao auth store (AC: 3)
-  - [ ] 4.1: Em `auth-store.ts`, adicionar campo `subscription: string | null` ao `AuthState`
-  - [ ] 4.2: Atualizar `initialState`: `subscription: null`
-  - [ ] 4.3: Atualizar `setAuth` para receber e setar `subscription`
-  - [ ] 4.4: Atualizar `clearAuth` para limpar `subscription`
+- [x] Task 4: Frontend — Adicionar subscription ao auth store (AC: 3)
+  - [x] 4.1: Em `auth-store.ts`, adicionar campo `subscription: string | null` ao `AuthState`
+  - [x] 4.2: Atualizar `initialState`: `subscription: null`
+  - [x] 4.3: Atualizar `setAuth` para receber e setar `subscription`
+  - [x] 4.4: Atualizar `clearAuth` para limpar `subscription`
 
-- [ ] Task 5: Frontend — Sincronizar cookie subscription_status em `use-auth.ts` (AC: 2)
-  - [ ] 5.1: Em `onAuthStateChanged`, apos `getIdTokenResult()`, extrair `tokenResult.claims.subscription as string | undefined`
-  - [ ] 5.2: `setCookie("subscription_status", subscription ?? "none")`
-  - [ ] 5.3: Passar `subscription` no payload de `setAuth()`
-  - [ ] 5.4: No bloco de logout (user === null), adicionar `clearCookie("subscription_status")`
+- [x] Task 5: Frontend — Sincronizar cookie subscription_status em `use-auth.ts` (AC: 2)
+  - [x] 5.1: Em `onAuthStateChanged`, apos `getIdTokenResult()`, extrair `tokenResult.claims.subscription as string | undefined`
+  - [x] 5.2: `setCookie("subscription_status", subscription ?? "none")`
+  - [x] 5.3: Passar `subscription` no payload de `setAuth()`
+  - [x] 5.4: No bloco de logout (user === null), adicionar `clearCookie("subscription_status")`
 
-- [ ] Task 6: Frontend — Atualizar `route-guards.ts` para verificar subscription (AC: 1)
-  - [ ] 6.1: Adicionar `subscriptionStatus?: string` ao tipo `GuardCookies`
-  - [ ] 6.2: Apos a verificacao de onboarding (terms + assessment), antes de retornar null para rotas protegidas de trader, verificar: se `subscriptionStatus` existe E `subscriptionStatus !== "active"` E pathname nao esta na whitelist → retornar `/renovacao`
-  - [ ] 6.3: Whitelist de rotas sem subscription: `/renovacao`, `/profile`, `/login`, `/onboarding/password`, `/onboarding/terms`, `/onboarding/assessment`, `/logout`, `/forgot-password`, `/reset-password`, `/`, `/faq`, `/artigo`
-  - [ ] 6.4: Atualizar `proxy.ts` para ler cookie `subscription_status` e passar para `getRedirectPath`
-  - [ ] 6.5: Atualizar testes em `route-guards.test.ts`:
+- [x] Task 6: Frontend — Atualizar `route-guards.ts` para verificar subscription (AC: 1)
+  - [x] 6.1: Adicionar `subscriptionStatus?: string` ao tipo `GuardCookies`
+  - [x] 6.2: Apos a verificacao de onboarding (terms + assessment), antes de retornar null para rotas protegidas de trader, verificar: se `subscriptionStatus` existe E `subscriptionStatus !== "active"` E pathname nao esta na whitelist → retornar `/renovacao`
+  - [x] 6.3: Whitelist de rotas sem subscription: `/renovacao`, `/profile`, `/login`, `/onboarding/password`, `/onboarding/terms`, `/onboarding/assessment`, `/logout`, `/forgot-password`, `/reset-password`, `/`, `/faq`, `/artigo`
+  - [x] 6.4: Atualizar `proxy.ts` para ler cookie `subscription_status` e passar para `getRedirectPath`
+  - [x] 6.5: Atualizar testes em `route-guards.test.ts`:
     - Trader com subscription active acessa /dashboard normalmente
     - Trader com subscription pending/expired/cancelled redireciona para /renovacao
     - Trader sem subscription acessa /renovacao sem redirect
@@ -80,9 +80,9 @@ So that apenas assinantes tenham acesso ao produto.
     - Admin/operador ignoram subscription gate (nao sao traders)
     - Trader na /renovacao com subscription active redireciona para /dashboard
 
-- [ ] Task 7: Frontend — Criar pagina `/renovacao` (AC: 7, 8)
-  - [ ] 7.1: Criar diretorio `frontend/src/app/renovacao/` (fora dos layout groups `(auth)`, `(admin)`, `(operator)`)
-  - [ ] 7.2: Criar `frontend/src/app/renovacao/page.tsx`:
+- [x] Task 7: Frontend — Criar pagina `/renovacao` (AC: 7, 8)
+  - [x] 7.1: Criar diretorio `frontend/src/app/renovacao/` (fora dos layout groups `(auth)`, `(admin)`, `(operator)`)
+  - [x] 7.2: Criar `frontend/src/app/renovacao/page.tsx`:
     - Layout fullscreen (sem AppHeader, sem sidebar)
     - Container centralizado com max-w-md
     - Icone ou ilustracao (usar icone Lucide: `ShieldAlert` ou `CalendarX2`)
@@ -92,20 +92,20 @@ So that apenas assinantes tenham acesso ao produto.
     - Card de produto: nome, descricao, preco formatado BRL
     - CTA botao primario: "Renovar Assinatura" — link para `https://checkout.theopencapital.com.br/[product-slug]`
     - Link discreto "Sair da conta" que chama `signOut(auth)` e redireciona para `/login`
-  - [ ] 7.3: Criar `frontend/src/app/renovacao/layout.tsx`: layout minimo sem sidebar, sem header. Apenas children centrado.
-  - [ ] 7.4: Escrever testes para pagina de renovacao
+  - [x] 7.3: Criar `frontend/src/app/renovacao/layout.tsx`: layout minimo sem sidebar, sem header. Apenas children centrado.
+  - [x] 7.4: Escrever testes para pagina de renovacao
 
-- [ ] Task 8: Frontend — Auth layout defense in depth (AC: 10)
-  - [ ] 8.1: Em `(auth)/layout.tsx`, apos verificacao de onboarding, adicionar verificacao de subscription:
+- [x] Task 8: Frontend — Auth layout defense in depth (AC: 10)
+  - [x] 8.1: Em `(auth)/layout.tsx`, apos verificacao de onboarding, adicionar verificacao de subscription:
     - Ler cookie `subscription_status` via `cookieStore.get("subscription_status")?.value`
     - Se trader e subscription_status != "active" e subscription_status existe → `redirect("/renovacao")`
-  - [ ] 8.2: Garantir que esta verificacao ocorre APOS verificacao de onboarding (password > terms > assessment > subscription)
+  - [x] 8.2: Garantir que esta verificacao ocorre APOS verificacao de onboarding (password > terms > assessment > subscription)
 
-- [ ] Task 9: Validacao final (AC: 11, 12)
-  - [ ] 9.1: Rodar `ruff check` no backend — zero erros
-  - [ ] 9.2: Rodar `pytest` no backend — zero falhas
-  - [ ] 9.3: Rodar testes frontend (vitest) — zero falhas
-  - [ ] 9.4: Verificar manualmente: fluxo completo de usuario com subscription expired → /renovacao → checkout → webhook → acesso restaurado
+- [x] Task 9: Validacao final (AC: 11, 12)
+  - [x] 9.1: Rodar `ruff check` no backend — zero erros
+  - [x] 9.2: Rodar `pytest` no backend — zero falhas
+  - [x] 9.3: Rodar testes frontend (vitest) — zero falhas
+  - [x] 9.4: Verificar manualmente: fluxo completo de usuario com subscription expired → /renovacao → checkout → webhook → acesso restaurado
 
 ## Dev Notes
 
