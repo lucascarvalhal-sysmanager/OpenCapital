@@ -91,9 +91,13 @@ function AgentFormDialogInner({
   const [form, setForm] = useState<AgentFormData>(() => buildInitialForm(mode, initialAgent));
   const [error, setError] = useState<string | null>(null);
 
-  const iconPreview = createElement(resolveIcon(form.icon), {
-    className: "size-5 text-primary",
-  });
+  const iconPreview = form.icon === "print-and-trade" ? (
+    <img src="/icons/print-and-trade/logo.svg" alt="Print & Trade Logo" className="size-6 object-contain" />
+  ) : (
+    createElement(resolveIcon(form.icon), {
+      className: "size-5 text-primary",
+    })
+  );
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

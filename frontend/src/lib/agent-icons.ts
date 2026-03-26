@@ -11,6 +11,7 @@ import {
   TrendingUp,
   Zap,
   LineChart,
+  MonitorPlay,
 } from "lucide-react";
 
 export type AgentIconKey = string;
@@ -27,6 +28,7 @@ const ICON_MAP: Record<string, LucideIcon> = {
   activity: Activity,
   zap: Zap,
   "line-chart": LineChart,
+  "print-and-trade": MonitorPlay,
 };
 
 export const AVAILABLE_ICONS: { value: string; label: string }[] = [
@@ -41,6 +43,7 @@ export const AVAILABLE_ICONS: { value: string; label: string }[] = [
   { value: "activity", label: "Atividade" },
   { value: "zap", label: "Raio" },
   { value: "line-chart", label: "Linha" },
+  { value: "print-and-trade", label: "Print & Trade (Custom Logo)" },
 ];
 
 export function resolveIcon(key: string | undefined | null): LucideIcon {

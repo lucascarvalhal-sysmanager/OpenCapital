@@ -37,9 +37,13 @@ export function AgentRegistryTable({
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
-                  <div className={`flex size-7 shrink-0 items-center justify-center rounded-lg ${colors.bg}`}>
-                    <Icon className={`size-4 ${colors.text}`} />
-                  </div>
+                  {agent.icon === "print-and-trade" ? (
+                    <img src="/icons/print-and-trade/logo.svg" alt="Print & Trade" className="size-7 object-contain" />
+                  ) : (
+                    <div className={`flex size-7 shrink-0 items-center justify-center rounded-lg ${colors.bg}`}>
+                      <Icon className={`size-4 ${colors.text}`} />
+                    </div>
+                  )}
                   <p className={`text-data font-medium ${colors.text}`}>{agent.name}</p>
                 </div>
                 <p className="mt-0.5 text-caption text-muted-foreground">{agent.tagline}</p>

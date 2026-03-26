@@ -66,14 +66,18 @@ function AgentCardComponent({
         <div className="p-5">
           {/* Header row */}
           <div className="flex items-start justify-between">
-            <div
-              className={cn(
-                "flex size-10 items-center justify-center rounded-lg border border-border/30",
-                colors.bg,
-              )}
-            >
-              <Icon className={cn("size-4.5", colors.text)} />
-            </div>
+            {agent.slug === "print-and-trade" ? (
+              <img src="/icons/print-and-trade/logo.svg" alt="Print & Trade" className="size-10 object-contain drop-shadow-sm" />
+            ) : (
+              <div
+                className={cn(
+                  "flex size-10 items-center justify-center rounded-lg border border-border/30",
+                  colors.bg,
+                )}
+              >
+                <Icon className={cn("size-4.5", colors.text)} />
+              </div>
+            )}
             <span className="flex items-center gap-1.5 rounded-md bg-profit/8 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-profit/60">
               <span className="inline-block size-1 rounded-full bg-profit animate-pulse-green" />
               Ativo

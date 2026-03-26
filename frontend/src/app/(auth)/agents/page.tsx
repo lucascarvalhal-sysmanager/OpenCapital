@@ -77,9 +77,13 @@ export default function AgentsCatalogPage() {
                 <Card className={`h-full border border-border transition-colors group-hover:${colors.border} group-hover:bg-primary/5`}>
                   <CardHeader className="space-y-3 pb-3">
                     <div className="flex items-center gap-3">
-                      <div className={`flex size-10 items-center justify-center rounded-xl ${colors.bg}`}>
-                        <Icon className={`size-5 ${colors.text}`} />
-                      </div>
+                      {agent.slug === "print-and-trade" ? (
+                        <img src="/icons/print-and-trade/logo.svg" alt="Print & Trade" className="size-10 object-contain" />
+                      ) : (
+                        <div className={`flex size-10 items-center justify-center rounded-xl ${colors.bg}`}>
+                          <Icon className={`size-5 ${colors.text}`} />
+                        </div>
+                      )}
                       <CardTitle className="text-base font-semibold">{agent.name}</CardTitle>
                     </div>
                     <p className={`text-data font-semibold ${colors.text}`}>{agent.tagline}</p>
