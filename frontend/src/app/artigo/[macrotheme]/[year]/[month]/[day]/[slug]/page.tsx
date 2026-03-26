@@ -6,6 +6,7 @@ import { ArrowLeft, ExternalLink, LogIn, MessageCircle } from "lucide-react";
 
 import { ShareButtons } from "@/components/news/ShareButtons";
 import { Button } from "@/components/ui/button";
+import { buildArticleJsonLd } from "@/lib/seo";
 
 const MACROTHEME_LABELS: Record<string, string> = {
   equities: "Acoes",
@@ -98,19 +99,32 @@ export async function generateMetadata({
     return { title: "Artigo nao encontrado — OpenCapital" };
   }
 
+  const baseUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+  const canonicalUrl = `${baseUrl}/artigo/${macrotheme}/${year}/${month}/${day}/${slug}`;
+  const description = article.paragraphs[0]?.text?.slice(0, 160) ?? article.title;
+
   return {
     title: `${article.title} — OpenCapital`,
-    description: article.paragraphs[0]?.text?.slice(0, 160) ?? article.title,
+    description,
+    alternates: {
+      canonical: canonicalUrl,
+    },
     openGraph: {
       title: article.title,
-      description: article.paragraphs[0]?.text?.slice(0, 160) ?? article.title,
+      description,
       type: "article",
-      images: article.thumbnail ? [article.thumbnail] : ["/open-capital-mark.png"],
+      url: canonicalUrl,
+      siteName: "OpenCapital",
+      locale: "pt_BR",
+      publishedTime: article.published_at,
+      authors: ["OpenCapital"],
+      images: article.thumbnail ? [article.thumbnail] : [`${baseUrl}/open-capital-mark.png`],
     },
     twitter: {
       card: "summary_large_image",
       title: article.title,
-      images: article.thumbnail ? [article.thumbnail] : ["/open-capital-mark.png"],
+      description,
+      images: article.thumbnail ? [article.thumbnail] : [`${baseUrl}/open-capital-mark.png`],
     },
   };
 }
@@ -128,9 +142,16 @@ export default async function PublicArticlePage({
   }
 
   const themeLabel = MACROTHEME_LABELS[macrotheme] ?? macrotheme;
+  const baseUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+  const canonicalUrl = `${baseUrl}/artigo/${macrotheme}/${year}/${month}/${day}/${slug}`;
+  const jsonLd = buildArticleJsonLd(article, canonicalUrl);
 
   return (
     <main className="min-h-screen bg-background">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
       {/* Nav */}
       <nav className="sticky top-0 z-50 border-b border-border bg-background/80 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-[720px] items-center justify-between px-4 sm:px-6">

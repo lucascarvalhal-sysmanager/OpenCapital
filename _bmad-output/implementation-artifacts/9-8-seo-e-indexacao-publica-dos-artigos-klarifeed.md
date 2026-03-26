@@ -1,6 +1,6 @@
 # Story 9.8: SEO e Indexacao Publica dos Artigos Klarifeed
 
-Status: new
+Status: review
 
 ## Story
 
@@ -20,35 +20,35 @@ So that visitantes encontrem nosso conteudo via Google e sejam atraidos para a p
 
 ## Tasks / Subtasks
 
-- [ ] Task 1: Adicionar JSON-LD structured data na pagina publica do artigo (AC: #1)
-  - [ ] 1.1 Em `frontend/src/app/artigo/[macrotheme]/[year]/[month]/[day]/[slug]/page.tsx`, adicionar bloco `<script type="application/ld+json">` no JSX retornado
-  - [ ] 1.2 Structured data segue schema `NewsArticle` do schema.org com: `@type`, `headline`, `datePublished`, `author` (type Organization, name OpenCapital), `image`, `publisher` (type Organization, name OpenCapital, logo), `description`, `mainEntityOfPage`, `articleBody` (texto dos paragrafos concatenado, truncado a 5000 chars)
-  - [ ] 1.3 Envolver JSON-LD em `dangerouslySetInnerHTML` para garantir rendering SSR correto
+- [x] Task 1: Adicionar JSON-LD structured data na pagina publica do artigo (AC: #1)
+  - [x] 1.1 Em `frontend/src/app/artigo/[macrotheme]/[year]/[month]/[day]/[slug]/page.tsx`, adicionar bloco `<script type="application/ld+json">` no JSX retornado
+  - [x] 1.2 Structured data segue schema `NewsArticle` do schema.org com: `@type`, `headline`, `datePublished`, `author` (type Organization, name OpenCapital), `image`, `publisher` (type Organization, name OpenCapital, logo), `description`, `mainEntityOfPage`, `articleBody` (texto dos paragrafos concatenado, truncado a 5000 chars)
+  - [x] 1.3 Envolver JSON-LD em `dangerouslySetInnerHTML` para garantir rendering SSR correto
 
-- [ ] Task 2: Aprimorar generateMetadata da pagina publica do artigo (AC: #1, #4)
-  - [ ] 2.1 Em `frontend/src/app/artigo/[macrotheme]/[year]/[month]/[day]/[slug]/page.tsx`, adicionar `alternates.canonical` com a URL canonica completa
-  - [ ] 2.2 Adicionar `openGraph.url` com URL canonica
-  - [ ] 2.3 Adicionar `openGraph.siteName` como "OpenCapital"
-  - [ ] 2.4 Adicionar `openGraph.publishedTime` com `article.published_at`
-  - [ ] 2.5 Adicionar `openGraph.locale` como "pt_BR"
-  - [ ] 2.6 Adicionar `openGraph.authors` como "OpenCapital"
+- [x] Task 2: Aprimorar generateMetadata da pagina publica do artigo (AC: #1, #4)
+  - [x] 2.1 Em `frontend/src/app/artigo/[macrotheme]/[year]/[month]/[day]/[slug]/page.tsx`, adicionar `alternates.canonical` com a URL canonica completa
+  - [x] 2.2 Adicionar `openGraph.url` com URL canonica
+  - [x] 2.3 Adicionar `openGraph.siteName` como "OpenCapital"
+  - [x] 2.4 Adicionar `openGraph.publishedTime` com `article.published_at`
+  - [x] 2.5 Adicionar `openGraph.locale` como "pt_BR"
+  - [x] 2.6 Adicionar `openGraph.authors` como "OpenCapital"
 
-- [ ] Task 3: Criar sitemap.xml dinamico (AC: #2)
-  - [ ] 3.1 Criar `frontend/src/app/sitemap.ts` exportando funcao `sitemap()` conforme Next.js Metadata API
-  - [ ] 3.2 Buscar artigos publicados via `GET /api/v1/news?limit=50` (iterar com cursor ate esgotar) — endpoint ja aceita acesso sem auth
-  - [ ] 3.3 Gerar entries para cada artigo: `url` = `/artigo/{macrotheme}/{year}/{month}/{day}/{slug}`, `lastModified` = `published_at`, `changeFrequency` = "daily", `priority` = 0.7
-  - [ ] 3.4 Adicionar paginas estaticas: `/` (priority 1.0, changeFrequency "daily"), `/faq` (priority 0.5, changeFrequency "monthly"), cada `/faq/{slug}` (priority 0.4, changeFrequency "monthly")
-  - [ ] 3.5 Obter slugs de FAQ via import direto de `@/lib/faq` (`getAllFaqCategories()`) — funciona em server context
+- [x] Task 3: Criar sitemap.xml dinamico (AC: #2)
+  - [x] 3.1 Criar `frontend/src/app/sitemap.ts` exportando funcao `sitemap()` conforme Next.js Metadata API
+  - [x] 3.2 Buscar artigos publicados via `GET /api/v1/news?limit=50` (iterar com cursor ate esgotar) — endpoint ja aceita acesso sem auth
+  - [x] 3.3 Gerar entries para cada artigo: `url` = `/artigo/{macrotheme}/{year}/{month}/{day}/{slug}`, `lastModified` = `published_at`, `changeFrequency` = "daily", `priority` = 0.7
+  - [x] 3.4 Adicionar paginas estaticas: `/` (priority 1.0, changeFrequency "daily"), `/faq` (priority 0.5, changeFrequency "monthly"), cada `/faq/{slug}` (priority 0.4, changeFrequency "monthly")
+  - [x] 3.5 Obter slugs de FAQ via import direto de `@/lib/faq` (`getAllFaqCategories()`) — funciona em server context
 
-- [ ] Task 4: Criar robots.txt (AC: #3)
-  - [ ] 4.1 Criar `frontend/src/app/robots.ts` exportando funcao `robots()` conforme Next.js Metadata API
-  - [ ] 4.2 Regras: `User-Agent: *`, `Allow: /`, `Allow: /artigo/`, `Allow: /faq/`, `Disallow: /news/`, `Disallow: /dashboard/`, `Disallow: /agents/`, `Disallow: /profile/`, `Disallow: /education/`, `Disallow: /investments/`, `Disallow: /admin/`, `Disallow: /onboarding/`, `Disallow: /login`, `Disallow: /forgot-password`, `Disallow: /checkout/`
-  - [ ] 4.3 Incluir `sitemap` apontando para `{baseUrl}/sitemap.xml` — usar `process.env.NEXT_PUBLIC_APP_URL`
+- [x] Task 4: Criar robots.txt (AC: #3)
+  - [x] 4.1 Criar `frontend/src/app/robots.ts` exportando funcao `robots()` conforme Next.js Metadata API
+  - [x] 4.2 Regras: `User-Agent: *`, `Allow: /`, `Allow: /artigo/`, `Allow: /faq/`, `Disallow: /news/`, `Disallow: /dashboard/`, `Disallow: /agents/`, `Disallow: /profile/`, `Disallow: /education/`, `Disallow: /investments/`, `Disallow: /admin/`, `Disallow: /onboarding/`, `Disallow: /login`, `Disallow: /forgot-password`, `Disallow: /checkout/`
+  - [x] 4.3 Incluir `sitemap` apontando para `{baseUrl}/sitemap.xml` — usar `process.env.NEXT_PUBLIC_APP_URL`
 
-- [ ] Task 5: Testes (AC: #1, #2, #3)
-  - [ ] 5.1 Teste unitario para a funcao que gera o JSON-LD: verificar schema correto, campos obrigatorios presentes, truncamento do articleBody
-  - [ ] 5.2 Teste unitario para a funcao sitemap: mock do fetch, verificar URLs geradas, paginas estaticas incluidas
-  - [ ] 5.3 Teste unitario para a funcao robots: verificar regras Allow/Disallow, sitemap URL presente
+- [x] Task 5: Testes (AC: #1, #2, #3)
+  - [x] 5.1 Teste unitario para a funcao que gera o JSON-LD: verificar schema correto, campos obrigatorios presentes, truncamento do articleBody
+  - [x] 5.2 Teste unitario para a funcao sitemap: mock do fetch, verificar URLs geradas, paginas estaticas incluidas
+  - [x] 5.3 Teste unitario para a funcao robots: verificar regras Allow/Disallow, sitemap URL presente
 
 ## Dev Notes
 
