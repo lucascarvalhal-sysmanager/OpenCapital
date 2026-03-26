@@ -269,7 +269,7 @@ function PriceCell({
   labelColor = "text-muted-foreground/60",
 }: {
   label: string;
-  value: number;
+  value: number | string;
   colorClass?: string;
   labelColor?: string;
 }) {
