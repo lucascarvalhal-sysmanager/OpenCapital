@@ -111,6 +111,10 @@ jobs:
             --allow-unauthenticated
             --ingress=internal-and-cloud-load-balancing
             --service-account=${{ env.RUNTIME_SA }}
+            --min-instances=1
+            --network=default
+            --subnet=default
+            --vpc-egress=private-ranges-only
             --set-env-vars=NEXT_PUBLIC_API_URL=${{ env.API_URL }},NEXT_PUBLIC_APP_URL=${{ env.APP_URL }},NEXT_PUBLIC_CHECKOUT_URL=${{ env.CHECKOUT_URL }},NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=${{ env.STRIPE_PK }}
 
       - name: Smoke check checkout
@@ -196,6 +200,10 @@ jobs:
             --allow-unauthenticated
             --ingress=internal-and-cloud-load-balancing
             --service-account=${{ env.RUNTIME_SA }}
+            --min-instances=1
+            --network=default
+            --subnet=default
+            --vpc-egress=private-ranges-only
             --set-env-vars=NEXT_PUBLIC_API_URL=${{ env.API_URL }},NEXT_PUBLIC_APP_URL=${{ env.APP_URL }},NEXT_PUBLIC_CHECKOUT_URL=${{ env.CHECKOUT_URL }},NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=${{ env.STRIPE_PK }}
 
       - name: Smoke check checkout
