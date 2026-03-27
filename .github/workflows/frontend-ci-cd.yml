@@ -119,7 +119,12 @@ jobs:
           image: ${{ env.IMAGE_URI }}
           flags: >-
             --allow-unauthenticated
+            --ingress=internal-and-cloud-load-balancing
             --service-account=${{ env.RUNTIME_SA }}
+            --min-instances=1
+            --network=default
+            --subnet=default
+            --vpc-egress=private-ranges-only
             --set-env-vars=NEXT_PUBLIC_APP_URL=${{ env.APP_URL }},NEXT_PUBLIC_API_URL=${{ env.API_URL }},API_BASE_URL=${{ env.API_URL }},NEXT_PUBLIC_FIREBASE_API_KEY=${{ env.NEXT_PUBLIC_FIREBASE_API_KEY }},NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=${{ env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN }},NEXT_PUBLIC_FIREBASE_PROJECT_ID=${{ env.NEXT_PUBLIC_FIREBASE_PROJECT_ID }},NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=${{ env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET }},NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=${{ env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID }},NEXT_PUBLIC_FIREBASE_APP_ID=${{ env.NEXT_PUBLIC_FIREBASE_APP_ID }}
 
       - name: Smoke check frontend
@@ -210,7 +215,12 @@ jobs:
           image: ${{ env.IMAGE_URI }}
           flags: >-
             --allow-unauthenticated
+            --ingress=internal-and-cloud-load-balancing
             --service-account=${{ env.RUNTIME_SA }}
+            --min-instances=1
+            --network=default
+            --subnet=default
+            --vpc-egress=private-ranges-only
             --set-env-vars=NEXT_PUBLIC_APP_URL=${{ env.APP_URL }},NEXT_PUBLIC_API_URL=${{ env.API_URL }},API_BASE_URL=${{ env.API_URL }},NEXT_PUBLIC_FIREBASE_API_KEY=${{ env.NEXT_PUBLIC_FIREBASE_API_KEY }},NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=${{ env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN }},NEXT_PUBLIC_FIREBASE_PROJECT_ID=${{ env.NEXT_PUBLIC_FIREBASE_PROJECT_ID }},NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=${{ env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET }},NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=${{ env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID }},NEXT_PUBLIC_FIREBASE_APP_ID=${{ env.NEXT_PUBLIC_FIREBASE_APP_ID }}
 
       - name: Smoke check frontend
