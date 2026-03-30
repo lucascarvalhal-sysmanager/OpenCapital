@@ -3,24 +3,20 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CheckCircle, Clock, Copy } from "lucide-react";
-import { useElements, useStripe } from "@stripe/react-stripe-js";
-import { PaymentElement } from "@stripe/react-stripe-js";
 
-import { ApiError, apiRequest } from "@/lib/api-client";
-import { Button } from "@/components/ui/button";
+import { apiRequest } from "@/lib/api-client";
 
 type PixPaymentProps = {
   orderId: string;
   productSlug: string;
+  pixQrCode?: string;
+  pixQrCodeUrl?: string;
 };
 
-export function PixPayment({ orderId, productSlug }: PixPaymentProps) {
+export function PixPayment({ orderId, productSlug, pixQrCode, pixQrCodeUrl }: PixPaymentProps) {
   const router = useRouter();
-  const stripe = useStripe();
-  const elements = useElements();
-  const [confirming, setConfirming] = useState(false);
+  const [copied, setCopied] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [secondsLeft, setSecondsLeft] = useState(30 * 60);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -60,81 +56,83 @@ export function PixPayment({ orderId, productSlug }: PixPaymentProps) {
     };
   }, [pollStatus]);
 
-  // Confirm payment via Stripe
-  async function handleConfirm() {
-    if (!stripe || !elements) return;
-    setConfirming(true);
-    setError(null);
-
-    const result = await stripe.confirmPayment({
-      elements,
-      confirmParams: {
-        return_url: `${window.location.origin}/${productSlug}/confirmacao?order=${orderId}`,
-      },
-      redirect: "if_required",
-    });
-
-    if (result.error) {
-      setError(result.error.message ?? "Erro ao processar pagamento Pix");
-      setConfirming(false);
-    }
-    // If no redirect needed, polling will catch the paid status
+  async function handleCopy() {
+    if (!pixQrCode) return;
+    await navigator.clipboard.writeText(pixQrCode);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2500);
   }
 
   const minutes = Math.floor(secondsLeft / 60);
   const seconds = secondsLeft % 60;
 
   return (
-    <div className="space-y-6">
+    <div className="animate-scale-in space-y-6">
       <div className="text-center">
-        <p className="text-sm text-muted-foreground">
-          Escaneie o QR code ou copie o codigo Pix no app do seu banco
+        <p className="text-[14px] font-medium text-[var(--color-foreground)]">
+          Escaneie o QR code ou copie o codigo Pix
+        </p>
+        <p className="mt-0.5 text-[13px] text-[var(--color-muted-foreground)]">
+          Abra o app do seu banco para finalizar o pagamento
         </p>
       </div>
 
-      {/* Stripe PaymentElement handles Pix QR rendering */}
-      <div className="rounded-xl border border-border bg-white p-4">
-        <PaymentElement
-          options={{
-            layout: "tabs",
-            paymentMethodOrder: ["pix"],
-          }}
-        />
-      </div>
+      {/* QR Code */}
+      {pixQrCodeUrl && (
+        <div className="flex justify-center">
+          <div className="rounded-2xl border border-[var(--color-border)] bg-white p-5 shadow-[var(--shadow-md)]">
+            <img
+              src={pixQrCodeUrl}
+              alt="QR Code Pix"
+              width={200}
+              height={200}
+              className="mx-auto rounded-lg"
+            />
+          </div>
+        </div>
+      )}
 
-      {!confirmed && (
-        <Button
-          onClick={handleConfirm}
-          disabled={confirming || !stripe}
-          size="lg"
-          className="w-full"
-        >
-          {confirming ? "Processando..." : "Confirmar pagamento Pix"}
-        </Button>
+      {/* Copyable Pix code */}
+      {pixQrCode && (
+        <div className="space-y-3">
+          <div className="pix-code-box">
+            <code>{pixQrCode}</code>
+          </div>
+          <button
+            type="button"
+            onClick={handleCopy}
+            className={`flex w-full items-center justify-center gap-2 rounded-xl border-[1.5px] px-4 py-3 text-[14px] font-semibold transition-all ${
+              copied
+                ? "border-[var(--color-primary)] bg-[var(--color-primary-soft)] text-[var(--color-primary)]"
+                : "border-[var(--color-border)] bg-white text-[var(--color-foreground)] hover:border-[var(--color-primary)]/40 hover:bg-[var(--color-primary-soft)]/50"
+            }`}
+          >
+            {copied ? <CheckCircle className="size-[18px]" /> : <Copy className="size-[18px]" />}
+            {copied ? "Codigo copiado!" : "Copiar codigo Pix"}
+          </button>
+        </div>
       )}
 
       {/* Countdown */}
       {secondsLeft > 0 && !confirmed && (
-        <div className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
+        <div className="flex items-center justify-center gap-2 rounded-xl bg-[var(--color-muted)] px-4 py-2.5 text-[13px] text-[var(--color-muted-foreground)]">
           <Clock className="size-4" />
-          <span>Expira em {minutes}:{seconds.toString().padStart(2, "0")}</span>
+          <span>Expira em <strong className="tabular-nums font-semibold text-[var(--color-foreground)]">{minutes}:{seconds.toString().padStart(2, "0")}</strong></span>
         </div>
       )}
 
       {secondsLeft === 0 && !confirmed && (
-        <p className="text-center text-sm text-error">
-          Codigo Pix expirado. Tente novamente.
-        </p>
-      )}
-
-      {confirmed && (
-        <div className="flex items-center justify-center gap-2 text-sm text-primary">
-          <CheckCircle className="size-5" />
-          <span className="font-semibold">Pagamento confirmado! Redirecionando...</span>
+        <div className="rounded-xl border border-[var(--color-error)]/15 bg-[var(--color-error)]/[0.04] px-4 py-3 text-center text-[13px] text-[var(--color-error)]">
+          Codigo Pix expirado. Gere um novo pagamento.
         </div>
       )}
 
-      {error && <p className="text-center text-sm text-error">{error}</p>}
+      {confirmed && (
+        <div className="flex items-center justify-center gap-2 rounded-xl bg-[var(--color-primary-soft)] px-4 py-3 text-[14px] font-semibold text-[var(--color-primary)]">
+          <CheckCircle className="size-5" />
+          Pagamento confirmado! Redirecionando...
+        </div>
+      )}
     </div>
   );
 }

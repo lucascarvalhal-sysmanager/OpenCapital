@@ -3,7 +3,7 @@ stepsCompleted: [1, 2, 3, 4, 5, 6, 7, 8]
 lastStep: 8
 status: 'complete'
 completedAt: '2026-03-05'
-lastEdited: '2026-03-24'
+lastEdited: '2026-03-27'
 inputDocuments: [product-brief-ai-finance-app-2026-03-02.md, prd.md, ux-design-specification.md]
 workflowType: 'architecture'
 project_name: 'ai-finance-app'
@@ -11,6 +11,8 @@ user_name: 'Alex'
 date: '2026-03-05'
 rewriteReason: 'PRD atualizado: Firebase Auth + Firestore, remoção PostgreSQL/Redis/JWT, 2 workspaces, Panda Video API + Zoom'
 editHistory:
+  - date: '2026-03-27'
+    changes: 'Migracao Stripe → Pagar.me como gateway ativo. Stripe mantido como codigo morto. Adapter pattern para trocar provider via config. Webhooks: order.paid, order.canceled, charge.refunded. Secrets: PAGARME_API_KEY, PAGARME_ENCRYPTION_KEY. Auth flow, data flow, componentes arquiteturais atualizados'
   - date: '2026-03-26'
     changes: 'Seguranca e Sessao: SendGrid substitui ActiveCampaign. Novas colecoes Firestore (user_devices, login_verification_codes). Auth flow expandido (2FA + device check + subscription gate). Novos services (sendgrid_service, verification_code_service, device_service). Sessao longa (browserLocalPersistence)'
   - date: '2026-03-24'
@@ -33,7 +35,7 @@ Implicacoes arquiteturais:
 - Agentes de IA consumidos (nao construidos) — plataforma precisa de registry + camada de abstracao de runtime para consumir APIs externas sem acoplamento de UX
 - Panda Video API para videos gravados + Zoom para aulas ao vivo — duas integracoes externas de educacao
 - Admin cadastra agentes dinamicamente — registry em Firestore com CRUD
-- Dados fluem de multiplas fontes (checkout Stripe, Panda Video, Pluggy) para multiplos consumidores (dashboards, gamificacao)
+- Dados fluem de multiplas fontes (checkout Pagar.me, Panda Video, Pluggy) para multiplos consumidores (dashboards, gamificacao)
 - 2FA no login com codigo 5 digitos via SendGrid (email + WhatsApp fallback) — novo fluxo de autenticacao
 - Device management: max 2 dispositivos por conta, fingerprinting, colecao Firestore
 - Subscription gate: acesso condicionado a assinatura ativa, defense in depth (frontend + backend)
@@ -41,7 +43,7 @@ Implicacoes arquiteturais:
 
 **Requisitos Nao-Funcionais:**
 - **Performance:** FCP < 2s, TTI < 4s, dashboard < 3s, streaming < 500ms quando aplicavel, API < 1s, Lighthouse > 70
-- **Seguranca:** TLS 1.3, AES-256 em repouso, Firebase Auth com custom claims, RBAC 4 roles, validacao webhooks Stripe (signing secret), 2FA por email/WhatsApp no login, device management (max 2), subscription gate, rate limiting, CSRF/XSS prevention
+- **Seguranca:** TLS 1.3, AES-256 em repouso, Firebase Auth com custom claims, RBAC 4 roles, validacao webhooks Pagar.me (HMAC-SHA256), 2FA por email/WhatsApp no login, device management (max 2), subscription gate, rate limiting, CSRF/XSS prevention
 - **Escalabilidade:** 10.000 usuarios simultaneos, suporte a 10x sem redesign, streams apenas sob demanda, Firestore com design de colecoes otimizado
 - **Confiabilidade:** 99.9% uptime, zero data loss, failover automatico, degradacao graciosa por agente
 - **Compliance:** LGPD completo, CNPI/CVM (auditoria), logs imutaveis, disclaimer obrigatorio
@@ -51,13 +53,13 @@ Implicacoes arquiteturais:
 
 - Dominio primario: Full-stack (SPA + API + Firebase + runtime abstraction + optional streaming + batch processing)
 - Nivel de complexidade: Alto
-- Componentes arquiteturais estimados: ~15-17 (auth, 2FA verification, device management, subscription gate, API, agent registry, agent runtime integration, optional streaming, gamification engine, education service, checkout module, product catalog, stripe billing, sendgrid email, admin panel, audit logger, file storage)
+- Componentes arquiteturais estimados: ~15-17 (auth, 2FA verification, device management, subscription gate, API, agent registry, agent runtime integration, optional streaming, gamification engine, education service, checkout module, product catalog, pagarme billing, sendgrid email, admin panel, audit logger, file storage)
 
 ### Technical Constraints & Dependencies
 
 - **Runtimes de agentes externos:** Agentes provisionados externamente em Cloud Run — comunicacao via HTTP/stream, necessita timeout, retry, circuit breaker e normalizacao de contrato
-- **Stripe:** Billing proprio via checkout em subdominio dedicado (`checkout.theopencapital.com.br`). PaymentIntent API para Pix e cartao. Webhooks para lifecycle de pagamento (succeeded, failed, refunded). Stripe Elements para PCI compliance
-- **Firebase Auth:** Autenticacao gerenciada — custom claims para RBAC, provisionamento via checkout Stripe
+- **Pagar.me:** Gateway ativo. Billing proprio via checkout em subdominio dedicado (`checkout.theopencapital.com.br`). Orders API para Pix, credito a vista com desconto, parcelado ate 12x. Webhooks: order.paid, order.canceled, charge.refunded. Checkout transparente (formulario proprio). Adapter pattern permite trocar provider via config. Stripe mantido como codigo morto para uso futuro
+- **Firebase Auth:** Autenticacao gerenciada — custom claims para RBAC, provisionamento via checkout Pagar.me
 - **Firebase Firestore:** Banco de dados principal — NoSQL document-based, security rules para isolamento por usuario
 - **Panda Video:** API para videos gravados — listagem, organizacao por categorias, embed do player. Dependencia externa
 - **Zoom:** Aulas ao vivo — link/embed de sala. Admin cadastra links na plataforma
@@ -136,7 +138,7 @@ mkdir -p backend/app
 **Code Organization:**
 - Monorepo com 3 workspaces independentes
 - Frontend (app): App Router (app/), components/, lib/, hooks/
-- Checkout (publico): App Router, SSR, Stripe Elements, paginas de produto/cadastro/pagamento/confirmacao
+- Checkout (publico): App Router, SSR, Pagar.me checkout transparente (formulario proprio), paginas de produto/cadastro/pagamento/confirmacao
 - Backend: app/api/ (routes), app/core/ (config, security), app/services/ (business logic)
 
 **Development Experience:**
@@ -151,7 +153,7 @@ mkdir -p backend/app
 
 **Critical Decisions (Block Implementation):**
 - Data architecture: Firebase Firestore + Firebase Auth (custom claims)
-- Auth: Checkout Stripe -> Firebase Auth user creation + custom claims para RBAC
+- Auth: Checkout Pagar.me -> Firebase Auth user creation + custom claims para RBAC
 - API: REST (FastAPI) + streaming opcional sob demanda
 - Frontend: Next.js 16 + TanStack Query + Zustand
 - Deploy: GitHub Actions -> Cloud Run (DEV + PROD)
@@ -243,13 +245,13 @@ orders/{orderId}
   - orderId, userUid, productSlug
   - amountCents, paymentMethod, installments
   - status (pending/paid/failed/refunded)
-  - stripePaymentIntentId, xpromo
+  - pagarmeOrderId, stripePaymentIntentId (legacy), xpromo
   - createdAt, updatedAt, paidAt
 
 webhook_events/{eventId}
   - status (processing/processed/ignored), eventType
   - processedByRequestId, createdAt, updatedAt
-  (idempotencia — previne processamento duplicado de webhooks Stripe)
+  (idempotencia — previne processamento duplicado de webhooks Pagar.me/Stripe)
 
 users/{userId}/devices/{deviceId}
   - deviceName (ex: "Chrome - Windows"), deviceFingerprint
@@ -284,10 +286,10 @@ login_verification_codes/{codeId}
 | Decisao | Escolha | Rationale |
 |---------|---------|-----------|
 | Auth provider | Firebase Auth | Managed, SDKs oficiais Python/JS, custom claims, integracao Firestore |
-| User provisioning | Checkout Stripe -> backend cria user via Firebase Admin SDK | Registro no checkout + pagamento = conta criada e ativada |
+| User provisioning | Checkout Pagar.me -> backend cria user via Firebase Admin SDK | Registro no checkout + pagamento = conta criada e ativada |
 | RBAC | Firebase Auth custom claims (role: trader/operador/admin/suporte) | Propagado automaticamente no ID token, verificavel no frontend e backend |
 | Token strategy | Firebase ID tokens (1h auto-refresh) | Gerenciado pelo SDK, sem implementacao manual de JWT/refresh |
-| Webhook validation | Stripe webhook signing secret | Prevenir falsificacao de webhooks |
+| Webhook validation | Pagar.me HMAC-SHA256 signature | Prevenir falsificacao de webhooks |
 | Encryption at rest | Firestore encryption (Google-managed) | Dados financeiros sensiveis, encryption transparente |
 | Encryption in transit | TLS 1.3 | Padrao de seguranca |
 | Rate limiting | Middleware FastAPI (in-memory ou Firestore counters) | Protecao contra abuso, por IP + por usuario |
@@ -302,10 +304,10 @@ login_verification_codes/{codeId}
 4. Backend seta custom claims: {role: "trader", subscription: "pending"}
 5. Backend cria documento em users/{userId} no Firestore
 6. Usuario avanca para /[product-slug]/pagamento
-7. POST /api/v1/checkout/create-payment-intent -> Stripe PaymentIntent criado
-8. Usuario paga via Pix ou cartao (Stripe Elements)
-9. Stripe envia webhook payment_intent.succeeded -> POST /api/v1/checkout/webhooks/stripe
-10. Backend valida webhook signing secret
+7. POST /api/v1/checkout/create-order -> Pagar.me Order criado via adapter
+8. Usuario paga via Pix, credito a vista ou parcelado (formulario proprio, checkout transparente Pagar.me)
+9. Pagar.me envia webhook order.paid -> POST /api/v1/webhooks/pagarme
+10. Backend valida assinatura HMAC-SHA256
 11. Backend atualiza custom claims: {subscription: "active", subscription_expires_at: +365d}
 12. Backend atualiza order status para "paid"
 13. Email de boas-vindas enviado via SendGrid
@@ -358,8 +360,8 @@ Backend (dependency injection):
 **Fluxo de revogacao (reembolso):**
 
 ```
-1. Stripe envia webhook charge.refunded -> POST /api/v1/checkout/webhooks/stripe
-2. Backend valida webhook signing secret
+1. Pagar.me envia webhook charge.refunded -> POST /api/v1/webhooks/pagarme
+2. Backend valida assinatura HMAC-SHA256
 3. Backend atualiza order status para "refunded"
 4. Backend atualiza custom claims: {subscription: "cancelled"}
 5. Backend revoga refresh tokens do usuario (Firebase Admin SDK)
@@ -410,7 +412,7 @@ Backend (dependency injection):
 | Database | Firebase Firestore | Managed, serverless, auto-scaling, security rules |
 | Auth | Firebase Auth | Managed, custom claims, SDKs oficiais |
 | File storage | Firebase Storage | PDFs, planilhas, integrado com Firebase Auth |
-| Secrets | Google Secret Manager | Chaves API (Stripe, Panda Video, SendGrid), Stripe webhook signing secret, SendGrid API key |
+| Secrets | Google Secret Manager | Chaves API (Pagar.me, Panda Video, SendGrid), PAGARME_API_KEY, PAGARME_ENCRYPTION_KEY, Stripe keys (legacy/morto), SendGrid API key |
 | CI/CD | GitHub Actions | 3 pipelines: frontend + backend + checkout, deploy automatico |
 | Environments | DEV + PROD | Projetos Firebase separados (dev/prod), Cloud Run separado |
 | Monitoring | Cloud Monitoring + Cloud Logging | Nativo GCP, sem custo adicional |
@@ -423,12 +425,12 @@ Backend (dependency injection):
 2. Backend FastAPI (auth middleware, Firestore integration, API REST)
 3. Frontend Next.js (setup, shadcn, Firebase Auth, routing)
 4. Integracao frontend <-> backend (TanStack Query + Firebase real-time)
-5. Integracoes externas (Stripe checkout/webhooks, Panda Video API, Zoom)
+5. Integracoes externas (Pagar.me checkout/webhooks, Panda Video API, Zoom)
 6. Checkout frontend (Next.js SSR, subdominio)
 7. CI/CD GitHub Actions (3 pipelines)
 
 **Cross-Component Dependencies:**
-- Auth permeia tudo: Checkout Stripe -> backend (Firebase Admin SDK) -> frontend (Firebase JS SDK) -> custom claims em cada endpoint
+- Auth permeia tudo: Checkout Pagar.me -> backend (Firebase Admin SDK) -> frontend (Firebase JS SDK) -> custom claims em cada endpoint
 - Firestore e compartilhado: backend escreve (Admin SDK), frontend le (JS SDK com security rules)
 - Audit logs sao escritos por: agent_service (recomendacoes), admin actions, operator panel (input dados)
 - Gamificacao escuta eventos de: educacao, login diario, exploracao de agentes — service layer no backend
@@ -493,7 +495,7 @@ backend/
 │   │   │   ├── dashboard_router.py    # FR20-FR24: performance, historico
 │   │   │   ├── education_router.py    # FR25-FR31: aulas, videos, biblioteca
 │   │   │   ├── gamification_router.py # FR32-FR38: XP, missoes, ranking
-│   │   │   ├── checkout_router.py      # FR80-FR87: registro, pagamento, orders, webhooks Stripe
+│   │   │   ├── checkout_router.py      # FR80-FR87: registro, pagamento, orders (adapter Pagar.me/Stripe)
 │   │   │   ├── admin_router.py        # FR43-FR46, FR85: CRUD, metricas, produtos
 │   │   │   └── support_router.py      # FR47-FR49: suporte
 │   │   ├── deps.py                    # get_current_user, require_role
@@ -506,7 +508,8 @@ backend/
 │   │   ├── dashboard_service.py
 │   │   ├── education_service.py      # Panda Video API + Zoom + materiais
 │   │   ├── gamification_service.py   # XP engine, events
-│   │   ├── stripe_service.py          # Stripe PaymentIntent, webhooks, orders, provisionamento
+│   │   ├── pagarme_service.py          # Pagar.me Orders API, webhooks, provisionamento (gateway ativo)
+│   │   ├── stripe_service.py          # Stripe PaymentIntent (CODIGO MORTO — mantido para uso futuro)
 │   │   ├── product_service.py         # CRUD catalogo de produtos
 │   │   ├── sendgrid_service.py        # Emails transacionais (6 templates) + WhatsApp fallback
 │   │   ├── verification_code_service.py # Gera, armazena e valida codigos 2FA (Firestore + SendGrid)
@@ -814,13 +817,13 @@ frontend/
 - Backend -> Panda Video API: 2 retries com backoff
 - Backend -> SendGrid API: 3 retries com backoff (degradacao graciosa — falha nao bloqueia operacao principal)
 - Frontend -> Backend: TanStack Query retry (3x, backoff)
-- Stripe webhooks: Stripe faz retry proprio; backend idempotente via `webhook_events` collection
+- Pagar.me webhooks: Pagar.me faz retry proprio; backend idempotente via `webhook_events` collection
 
 **Authentication Flow:**
 - Firebase Auth persistence: `browserLocalPersistence` — sessao permanece entre recarregamentos e sessoes do browser
 - Firebase ID token expirado -> SDK faz refresh automatico (~55min). Refresh token ~1 ano
 - Login: credenciais → device check → codigo 2FA (SendGrid) → sessao criada
-- Subscription cancelada (webhook Stripe refund ou expiracao) -> custom claim atualizado + refresh tokens revogados -> proximo request retorna `403` -> redirect `/renovacao`
+- Subscription cancelada (webhook Pagar.me charge.refunded ou expiracao) -> custom claim atualizado + refresh tokens revogados -> proximo request retorna `403` -> redirect `/renovacao`
 - Device novo: registrado automaticamente se < 2 autorizados. Email aviso enviado. Se = 2: login bloqueado
 - Codigo 2FA: 5 digitos, TTL 10min, max 3 tentativas, rate limit 5 codigos/hora
 - Frontend: `onAuthStateChanged` listener mantem estado sincronizado
@@ -892,13 +895,13 @@ ai-finance-app/
 │   ├── Dockerfile
 │   └── src/
 │       ├── app/
-│       │   ├── layout.tsx               # Root layout (Stripe provider, theme)
+│       │   ├── layout.tsx               # Root layout (theme, payment context)
 │       │   ├── page.tsx                 # Vitrine de produtos
 │       │   └── [slug]/
 │       │       ├── cadastro/
 │       │       │   └── page.tsx         # Formulario de registro
 │       │       ├── pagamento/
-│       │       │   └── page.tsx         # Stripe Elements (Pix/cartao)
+│       │       │   └── page.tsx         # Pagar.me checkout transparente (Pix/credito/parcelado)
 │       │       └── confirmacao/
 │       │           └── page.tsx         # Confirmacao do pedido
 │       ├── components/
@@ -911,10 +914,10 @@ ai-finance-app/
 │       │   └── OrderConfirmation.tsx
 │       ├── hooks/
 │       │   ├── use-checkout.ts
-│       │   └── use-stripe.ts
+│       │   └── use-payment.ts
 │       ├── lib/
 │       │   ├── api-client.ts
-│       │   ├── stripe.ts               # Stripe JS SDK init
+│       │   ├── pagarme.ts              # Pagar.me checkout transparente init
 │       │   └── utils.ts
 │       └── types/
 │           ├── product.ts
@@ -970,7 +973,8 @@ ai-finance-app/
 - `sendgrid_service` -> Unica camada que fala com SendGrid API (6 templates de email + WhatsApp messaging). Substitui ActiveCampaign
 - `verification_code_service` -> Gera codigos 5 digitos, armazena no Firestore (TTL 10min), valida tentativas, dispara envio via sendgrid_service
 - `device_service` -> Gerencia dispositivos autorizados por usuario. Fingerprinting, registro, revogacao, limite 2. CRUD em users/{userId}/devices
-- `stripe_service` -> Unica camada que fala com Stripe API (PaymentIntent, webhooks, provisionamento/revogacao)
+- `pagarme_service` -> Gateway ativo. Fala com Pagar.me Orders API (pedidos, webhooks, provisionamento/revogacao). Adapter pattern permite trocar para Stripe via config
+- `stripe_service` -> CODIGO MORTO. Mantido para uso futuro. Fala com Stripe PaymentIntent API
 - `product_service` -> CRUD de catalogo de produtos (Firestore collection `products`)
 - `agent_service` -> Unica camada que executa agentes via providers internos e normaliza respostas
 - `cloud_run_agent_provider` -> Implementacao inicial para runtimes expostos em Cloud Run
@@ -990,8 +994,8 @@ ai-finance-app/
 
 | FR Category | Backend Router | Backend Service | Frontend Route | Frontend Components |
 |-------------|---------------|-----------------|----------------|-------------------|
-| FR1-FR6 Onboarding/Auth | `users_router`, `checkout_router` | `auth_service`, `stripe_service` | `/login`, `/onboarding/*`, `checkout/*` | Login, Terms, Assessment, Checkout |
-| FR80-FR87 Checkout/Billing | `checkout_router`, `admin_router` | `stripe_service`, `product_service` | `checkout.theopencapital.com.br/*` | ProductCard, RegistrationForm, PaymentForm, OrderConfirmation |
+| FR1-FR6 Onboarding/Auth | `users_router`, `checkout_router` | `auth_service`, `pagarme_service` | `/login`, `/onboarding/*`, `checkout/*` | Login, Terms, Assessment, Checkout |
+| FR80-FR87 Checkout/Billing | `checkout_router`, `admin_router` | `pagarme_service`, `product_service` | `checkout.theopencapital.com.br/*` | ProductCard, RegistrationForm, PaymentForm, OrderConfirmation |
 | FR88-FR92 Seguranca (2FA/Devices) | `users_router` | `auth_service`, `verification_code_service`, `device_service`, `sendgrid_service` | `/login`, `/profile#devices` | VerificationCodeInput, DeviceList, DeviceLimitModal |
 | FR93-FR94 Subscription Gate | `middleware`, `deps.py` | `auth_service` | `/renovacao` | RenewalPage |
 | FR95 Emails Transacionais | — | `sendgrid_service` | — | — (backend only) |
@@ -1019,9 +1023,8 @@ Backend -> SendGrid: Emails transacionais + WhatsApp (sendgrid_service.py)
 
 **External Integrations:**
 ```
-Stripe -> Backend: Webhooks POST /api/v1/checkout/webhooks/stripe (succeeded/failed/refunded)
-Stripe -> Checkout Frontend: Stripe Elements JS SDK para formulario de cartao (PCI compliant)
-Checkout Frontend -> Backend: REST API para registro, payment intent, orders
+Pagar.me -> Backend: Webhooks POST /api/v1/webhooks/pagarme (order.paid, order.canceled, charge.refunded)
+Checkout Frontend -> Backend: REST API para registro, create-order, orders (formulario proprio, checkout transparente Pagar.me)
 Panda Video -> Backend: REST API para listagem e gestao de videos gravados
 Zoom -> Frontend: Link/embed de sala ao vivo (admin cadastra link)
 Chat suporte -> Frontend: Widget JS embed (support)
@@ -1030,14 +1033,14 @@ SendGrid -> Usuario: Emails transacionais (6 templates) + WhatsApp (fallback cod
 
 **Data Flow:**
 ```
-Visitante -> checkout frontend -> registro + pagamento -> Stripe PaymentIntent -> webhook succeeded -> stripe_service -> Firebase Auth user + claims -> email boas-vindas (SendGrid) + email confirmacao pagamento (SendGrid)
+Visitante -> checkout frontend -> registro + pagamento -> Pagar.me Order -> webhook order.paid -> pagarme_service -> Firebase Auth user + claims -> email boas-vindas (SendGrid) + email confirmacao pagamento (SendGrid)
 Trader -> login (email+senha) -> backend verifica subscription + device -> gera codigo 2FA -> SendGrid envia email -> trader digita codigo -> sessao criada (persistence LOCAL)
 Trader sem subscription ativa -> middleware redirect /renovacao -> checkout -> pagamento -> webhook -> claims atualizados -> acesso restaurado
 Trader -> tela de agente -> backend facade -> provider do runtime -> envelope canonico -> audit_logs -> dashboard
 Acao do trader -> gamification_service -> XP + missoes + ranking -> Firestore -> real-time update
 Admin -> CRUD agentes/educacao/produtos -> Firestore -> reflete para traders e checkout
 Admin -> Panda Video API -> gestao de videos -> education_videos collection
-Stripe webhook refunded -> stripe_service -> claims cancelled -> refresh tokens revogados -> acesso revogado
+Pagar.me webhook charge.refunded -> pagarme_service -> claims cancelled -> refresh tokens revogados -> acesso revogado
 Novo device detectado -> device_service registra -> SendGrid envia email aviso
 ```
 
@@ -1108,13 +1111,13 @@ Nenhum gap critico. Gaps importantes sao detalhes de implementacao resolviveis n
 **Requirements Analysis**
 - [x] Project context thoroughly analyzed (54 FRs, 5 jornadas, 4 roles)
 - [x] Scale and complexity assessed (Alta, Full-stack, 10K users)
-- [x] Technical constraints identified (Stripe, SendGrid, runtimes externos de agentes, Panda Video, Zoom, Pluggy)
+- [x] Technical constraints identified (Pagar.me, SendGrid, runtimes externos de agentes, Panda Video, Zoom, Pluggy)
 - [x] Cross-cutting concerns mapped (6 concerns: auditoria, RBAC, LGPD, gamificacao, degradacao, real-time)
 
 **Architectural Decisions**
 - [x] Critical decisions documented (Firebase Auth + Firestore, FastAPI, Next.js 16, Cloud Run)
 - [x] Technology stack fully specified (frontend, backend, Firebase, infra)
-- [x] Integration patterns defined (REST, streaming opcional, Firebase SDK, Stripe API, SendGrid API, Panda Video API, Zoom, webhooks)
+- [x] Integration patterns defined (REST, streaming opcional, Firebase SDK, Pagar.me API, SendGrid API, Panda Video API, Zoom, webhooks)
 - [x] Performance considerations addressed (Firestore cache, async, SSR, auto-scaling)
 
 **Implementation Patterns**
@@ -1126,7 +1129,7 @@ Nenhum gap critico. Gaps importantes sao detalhes de implementacao resolviveis n
 **Project Structure**
 - [x] Complete directory structure defined
 - [x] Component boundaries established (API, service, data boundaries)
-- [x] Integration points mapped (9 internal, 6 external — incluindo Stripe e SendGrid)
+- [x] Integration points mapped (9 internal, 6 external — incluindo Pagar.me e SendGrid)
 - [x] Requirements to structure mapping complete (70 FRs -> routers, services, components)
 
 ### Architecture Readiness Assessment
@@ -1149,7 +1152,7 @@ Nenhum gap critico. Gaps importantes sao detalhes de implementacao resolviveis n
 - Removido: PostgreSQL, SQLModel, Alembic, Redis/Memorystore, JWT manual, refresh tokens
 - Adicionado: Firebase Auth, Firestore, Firebase Storage, Firebase Security Rules, Panda Video API
 - Expandido: 2 -> 3 workspaces (checkout como modulo independente em subdominio)
-- Removido: Hotmart (billing externo) — substituido por Stripe (checkout proprio)
+- Removido: Hotmart (billing externo) — substituido por Pagar.me (checkout proprio). Stripe mantido como codigo morto
 
 **Areas for Future Enhancement:**
 - Message broker (Pub/Sub) para eventos — MVP usa service layer sincrono
@@ -1171,6 +1174,6 @@ Nenhum gap critico. Gaps importantes sao detalhes de implementacao resolviveis n
 2. Backend FastAPI (Firebase Admin SDK init, auth middleware, health check)
 3. Frontend Next.js (setup, shadcn, Firebase JS SDK, auth flow)
 4. CRUD de Produtos no admin (catalogo no Firestore)
-5. Checkout frontend (Next.js SSR, subdominio, Stripe Elements)
-6. Stripe integration (PaymentIntent, webhooks, provisionamento de usuarios)
+5. Checkout frontend (Next.js SSR, subdominio, Pagar.me checkout transparente)
+6. Pagar.me integration (Orders API, webhooks, provisionamento de usuarios). Adapter pattern com Stripe como fallback
 7. CI/CD GitHub Actions (frontend + backend + checkout -> Cloud Run)

@@ -25,13 +25,7 @@ async function fetchOnboardingStatus(authToken: string): Promise<OnboardingStatu
   });
 
   if (response.status === 401) {
-    const cookieStore = await cookies();
-    cookieStore.delete("auth_token");
-    cookieStore.delete("user_role");
-    cookieStore.delete("must_change_password");
-    cookieStore.delete("terms_accepted");
-    cookieStore.delete("assessment_completed");
-    redirect("/login");
+    redirect("/login?expired=1");
   }
 
   if (!response.ok) {

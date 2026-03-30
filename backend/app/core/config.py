@@ -13,9 +13,12 @@ class Settings(BaseSettings):
     firebase_project_id: str | None = None
     firebase_storage_bucket: str | None = None
     firebase_credentials_json: str | None = None
-    stripe_secret_key: str | None = None
-    stripe_publishable_key: str | None = None
-    stripe_webhook_secret: str | None = None
+    payment_provider: str = "pagarme"  # "pagarme" (ativo) | "stripe" (codigo morto)
+    pagarme_api_key: str | None = None
+    pagarme_encryption_key: str | None = None
+    stripe_secret_key: str | None = None  # codigo morto — mantido para uso futuro
+    stripe_publishable_key: str | None = None  # codigo morto
+    stripe_webhook_secret: str | None = None  # codigo morto
     panda_video_api_base_url: str | None = None
     panda_video_api_key: str | None = None
     initial_credentials_email_provider: str = "stub"

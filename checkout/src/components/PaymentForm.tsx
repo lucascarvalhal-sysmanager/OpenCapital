@@ -1,13 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AlertCircle, CreditCard, Loader2, QrCode } from "lucide-react";
 
-import { ApiError, apiPost } from "@/lib/api-client";
-import { cn } from "@/lib/utils";
-import { StripeProvider } from "@/components/StripeProvider";
+import { ApiError, apiGet, apiPost } from "@/lib/api-client";
 import { PixPayment } from "@/components/PixPayment";
 import { CardPayment } from "@/components/CardPayment";
+import { ProfileCompletionForm, type UserProfile } from "@/components/ProfileCompletionForm";
 import type { Product } from "@/types/product";
 
 type PaymentFormProps = {
@@ -15,42 +14,64 @@ type PaymentFormProps = {
   userUid: string;
 };
 
-type PaymentIntentResult = {
-  client_secret: string;
-  payment_intent_id: string;
+type OrderResult = {
+  order_id: string;
+  status: string;
   amount_cents: number;
   payment_method: string;
-  order_id: string;
+  installments: number;
+  pix_qr_code?: string;
+  pix_qr_code_url?: string;
+  pix_expires_at?: string;
 };
 
-type PaymentMethod = "pix" | "card";
+type PaymentMethod = "pix" | "credit_card";
 
 const TABS: { key: PaymentMethod; label: string; icon: typeof QrCode }[] = [
   { key: "pix", label: "Pix", icon: QrCode },
-  { key: "card", label: "Cartao de Credito", icon: CreditCard },
+  { key: "credit_card", label: "Cartao de Credito", icon: CreditCard },
 ];
 
 export function PaymentForm({ product, userUid }: PaymentFormProps) {
-  const [activeTab, setActiveTab] = useState<PaymentMethod>("card");
+  const [activeTab, setActiveTab] = useState<PaymentMethod>("credit_card");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [intentData, setIntentData] = useState<PaymentIntentResult | null>(null);
-  const [intentMethod, setIntentMethod] = useState<PaymentMethod | null>(null);
+  const [orderData, setOrderData] = useState<OrderResult | null>(null);
+  const [orderMethod, setOrderMethod] = useState<PaymentMethod | null>(null);
 
-  async function createIntent(method: PaymentMethod) {
+  // Profile completion state
+  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [profileLoading, setProfileLoading] = useState(true);
+  const [profileComplete, setProfileComplete] = useState(false);
+
+  useEffect(() => {
+    apiGet<UserProfile>(`/api/v1/checkout/user-profile/${userUid}`)
+      .then((data) => {
+        setProfile(data);
+        setProfileComplete(data.profile_complete);
+      })
+      .catch(() => {
+        // If fetch fails, assume complete and let create-order handle errors
+        setProfileComplete(true);
+      })
+      .finally(() => setProfileLoading(false));
+  }, [userUid]);
+
+  async function createOrder(method: PaymentMethod, cardHash?: string, installments?: number) {
     setLoading(true);
     setError(null);
-    setIntentData(null);
+    setOrderData(null);
 
     try {
-      const result = await apiPost<PaymentIntentResult>("/api/v1/checkout/create-payment-intent", {
+      const result = await apiPost<OrderResult>("/api/v1/checkout/create-order", {
         user_uid: userUid,
         product_slug: product.slug,
         payment_method: method,
-        installments: method === "card" ? 12 : 1,
+        installments: installments ?? 1,
+        ...(cardHash ? { card_hash: cardHash } : {}),
       });
-      setIntentData(result);
-      setIntentMethod(method);
+      setOrderData(result);
+      setOrderMethod(method);
     } catch (err) {
       if (err instanceof ApiError) {
         setError(err.message);
@@ -65,34 +86,47 @@ export function PaymentForm({ product, userUid }: PaymentFormProps) {
   function handleTabChange(method: PaymentMethod) {
     setActiveTab(method);
     setError(null);
-    // Create new intent when switching tabs
-    void createIntent(method);
+    setOrderData(null);
+    setOrderMethod(null);
   }
 
-  // Auto-create intent on first render
-  if (!intentData && !loading && !error) {
-    void createIntent(activeTab);
+  if (profileLoading) {
+    return (
+      <div className="flex items-center justify-center py-16">
+        <div className="flex flex-col items-center gap-3">
+          <Loader2 className="size-8 animate-spin text-[var(--color-primary)]" />
+          <p className="text-[13px] text-[var(--color-muted-foreground)]">Carregando seus dados...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!profileComplete && profile) {
+    return (
+      <ProfileCompletionForm
+        profile={profile}
+        onComplete={() => setProfileComplete(true)}
+      />
+    );
   }
 
   return (
     <div className="space-y-6">
-      <h3 className="text-xl font-bold text-foreground">Escolha a forma de pagamento</h3>
+      <div>
+        <h3 className="text-[20px] font-bold tracking-tight text-[var(--color-foreground)]">Forma de pagamento</h3>
+        <p className="mt-1 text-[13px] text-[var(--color-muted-foreground)]">Escolha como deseja pagar sua assinatura.</p>
+      </div>
 
       {/* Tabs */}
-      <div className="flex gap-2 rounded-lg bg-muted/50 p-1">
+      <div className="flex gap-1.5 rounded-xl bg-[var(--color-muted)] p-1.5">
         {TABS.map((tab) => (
           <button
             key={tab.key}
             type="button"
             onClick={() => handleTabChange(tab.key)}
-            className={cn(
-              "flex flex-1 items-center justify-center gap-2 rounded-md py-2.5 text-sm font-medium transition-all",
-              activeTab === tab.key
-                ? "bg-white text-foreground shadow-sm"
-                : "text-muted-foreground hover:text-foreground",
-            )}
+            className={`payment-tab ${activeTab === tab.key ? "active" : ""}`}
           >
-            <tab.icon className="size-4" />
+            <tab.icon className="size-[18px]" />
             {tab.label}
           </button>
         ))}
@@ -100,37 +134,61 @@ export function PaymentForm({ product, userUid }: PaymentFormProps) {
 
       {/* Error */}
       {error && (
-        <div className="flex items-start gap-2 rounded-lg border border-error/20 bg-error/5 px-4 py-3 text-sm text-error">
+        <div className="flex items-start gap-3 rounded-xl border border-[var(--color-error)]/15 bg-[var(--color-error)]/[0.04] px-4 py-3.5 text-[13px] leading-snug text-[var(--color-error)]">
           <AlertCircle className="mt-0.5 size-4 shrink-0" />
-          {error}
+          <span>{error}</span>
         </div>
       )}
 
       {/* Loading */}
       {loading && (
         <div className="flex items-center justify-center py-12">
-          <Loader2 className="size-8 animate-spin text-primary" />
+          <div className="flex flex-col items-center gap-3">
+            <Loader2 className="size-8 animate-spin text-[var(--color-primary)]" />
+            <p className="text-[13px] text-[var(--color-muted-foreground)]">Processando...</p>
+          </div>
         </div>
       )}
 
-      {/* Payment content */}
-      {intentData && intentData.client_secret && !loading && (
-        <StripeProvider clientSecret={intentData.client_secret}>
-          {intentMethod === "pix" ? (
-            <PixPayment
-              orderId={intentData.order_id}
-              productSlug={product.slug}
-            />
-          ) : (
-            <CardPayment
-              orderId={intentData.order_id}
-              productSlug={product.slug}
-              priceCashCents={product.price_cash_cents}
-              priceInstallmentTotalCents={product.price_installment_total_cents}
-              installments={product.installments}
-            />
-          )}
-        </StripeProvider>
+      {/* Pix: disclaimer + button, then QR code after generation */}
+      {activeTab === "pix" && !orderData && !loading && (
+        <div className="space-y-4">
+          <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-muted)]/50 px-4 py-3.5 text-[13px] leading-relaxed text-[var(--color-muted-foreground)]">
+            <p>Ao gerar o pagamento via Pix, um QR code sera criado com validade de <strong className="font-semibold text-[var(--color-foreground)]">30 minutos</strong>.</p>
+            <p className="mt-1.5">Voce podera escanear o QR code ou copiar o codigo Pix para pagar pelo app do seu banco.</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void createOrder("pix")}
+            className="cta-primary"
+          >
+            <QrCode className="size-5" />
+            Gerar pagamento com Pix
+          </button>
+        </div>
+      )}
+
+      {activeTab === "pix" && orderData && !loading && (
+        <PixPayment
+          orderId={orderData.order_id}
+          productSlug={product.slug}
+          pixQrCode={orderData.pix_qr_code}
+          pixQrCodeUrl={orderData.pix_qr_code_url}
+        />
+      )}
+
+      {/* Card content — renders form, creates order on submit */}
+      {activeTab === "credit_card" && !loading && (
+        <CardPayment
+          productSlug={product.slug}
+          priceCashCents={product.price_cash_cents}
+          priceInstallmentTotalCents={product.price_installment_total_cents}
+          installments={product.installments}
+          onSubmit={async (cardHash, installments) => {
+            await createOrder("credit_card", cardHash, installments);
+          }}
+          orderData={orderData}
+        />
       )}
     </div>
   );

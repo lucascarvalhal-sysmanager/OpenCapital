@@ -7,7 +7,7 @@ editHistory:
   - date: '2026-03-26'
     changes: 'Seguranca e Sessao: login 2FA (tela codigo 5 digitos, auto-advance, reenvio, WhatsApp fallback), tela limite dispositivos, pagina renovacao assinatura (/renovacao fullscreen), perfil > dispositivos com revogacao, referencia AC → SendGrid'
   - date: '2026-03-24'
-    changes: 'Migracao Hotmart → Stripe checkout proprio. Novo fluxo UX: Checkout & Billing em subdominio dedicado (checkout.theopencapital.com.br). Layout split inspirado em Opt.me. Stepper fixo 3 etapas. Identificacao com captura de lead. Pagamento Pix/cartao via Stripe Elements. Badges de seguranca. WhatsApp flutuante. Jornada de onboarding e suporte atualizadas'
+    changes: 'Migracao Hotmart → checkout proprio. Novo fluxo UX: Checkout & Billing em subdominio dedicado (checkout.theopencapital.com.br). Layout split inspirado em Opt.me. Stepper fixo 3 etapas. Identificacao com captura de lead. Pagamento Pix/credito/parcelado via Pagar.me checkout transparente. Badges de seguranca. WhatsApp flutuante. Jornada de onboarding e suporte atualizadas'
   - date: '2026-03-05'
     changes: 'Removidas referências a modos autônomo/guiado (Phase 2 no PRD). Educação ajustada: Capital School → Educação com Panda Video (vídeos gravados) + Zoom (aulas ao vivo) + biblioteca de materiais, alinhado com PRD.'
 ---
@@ -1555,18 +1555,19 @@ flowchart TD
 
 ### Etapa 2 — Pagamento
 
-**Objetivo:** Pagamento rapido e seguro via Stripe. Opcoes Pix (a vista) e Cartao de Credito (a vista ou 12x).
+**Objetivo:** Pagamento rapido e seguro via Pagar.me (checkout transparente). Opcoes Pix (a vista), Cartao de Credito a vista com desconto, Parcelado ate 12x.
 
 ```mermaid
 flowchart TD
     A[Usuario chega na etapa 2] --> B[Resumo do produto + preco]
     B --> C{Seleciona forma de pagamento}
     C -->|Pix| D[Exibe QR Code + codigo copiavel]
-    C -->|Cartao| E[Stripe Elements: formulario de cartao]
+    C -->|Credito a vista| E[Formulario proprio de cartao]
+    C -->|Parcelado| E
     D --> F[Countdown 30min + polling status]
-    E --> G{1x ou 12x?}
-    G -->|1x| H[Preco a vista]
-    G -->|12x| I[Preco parcelado]
+    E --> G{1x com desconto ou ate 12x?}
+    G -->|1x| H[Preco a vista com desconto]
+    G -->|2x-12x| I[Preco parcelado]
     H --> J[Confirma pagamento]
     I --> J
     J --> K[Processing spinner + feedback]
@@ -1584,20 +1585,21 @@ flowchart TD
   - Conteudo muda conforme selecao
 
 **Pix:**
-- QR code centralizado (minimo 200x200px)
+- QR code centralizado (minimo 200x200px) — retornado pela Pagar.me Orders API
 - Codigo Pix copiavel (campo + botao "Copiar")
 - Countdown visual: "Expira em 29:45" (30 minutos)
 - Instrucoes: "Abra o app do seu banco, escaneie o QR code ou cole o codigo"
 - Polling automatico a cada 5s para verificar status
 - Ao confirmar: transicao automatica para etapa 3
 
-**Cartao de Credito:**
-- Stripe Elements embeddado (CardElement ou PaymentElement)
+**Cartao de Credito (checkout transparente Pagar.me):**
+- Formulario proprio de cartao (sem iframe, sem Stripe Elements):
   - Numero do cartao
   - Data de validade
   - CVV
   - Nome no cartao
-- Selecao de parcelas: radio buttons `1x de R$ X.XXX,00` | `12x de R$ XXX,00`
+- Dados tokenizados via Pagar.me encryption key (client-side)
+- Selecao de parcelas: radio buttons `1x de R$ X.XXX,00 (desconto)` | `2x de R$ XXX,00` | ... | `12x de R$ XXX,00`
 - Ao selecionar parcelas, total na coluna esquerda atualiza
 - CTA: botao verde "Finalizar pagamento"
 - Loading state: spinner + "Processando seu pagamento..." (desabilita botao)
@@ -1605,9 +1607,9 @@ flowchart TD
 
 **Seguranca visual:**
 - Icone de cadeado ao lado do titulo
-- Texto: "Pagamento processado com seguranca pela Stripe"
-- Logo Stripe em tamanho discreto
+- Texto: "Pagamento processado com seguranca"
 - Badges de seguranca mantidos abaixo do formulario
+- Logos dos meios de pagamento aceitos (Visa, Mastercard, Pix)
 
 ### Etapa 3 — Compra Realizada
 
@@ -1661,8 +1663,8 @@ flowchart TD
 | `CheckoutFooter` | Footer com logo, termos, privacidade, endereco, CNPJ | Todas as paginas |
 | `LeadCaptureInput` | Campo email/CPF com deteccao automatica | Etapa 1a |
 | `RegistrationForm` | Formulario completo com secoes e validacao | Etapa 1b |
-| `PixPayment` | QR code + codigo copiavel + countdown | Etapa 2 |
-| `CardPayment` | Stripe Elements + selecao de parcelas | Etapa 2 |
+| `PixPayment` | QR code Pagar.me + codigo copiavel + countdown | Etapa 2 |
+| `CardPayment` | Formulario proprio (checkout transparente Pagar.me) + selecao de parcelas | Etapa 2 |
 | `OrderConfirmation` | Checkmark animado + detalhes do pedido + CTAs | Etapa 3 |
 
 ### Fluxo Mermaid Completo do Checkout
@@ -1685,7 +1687,7 @@ flowchart TD
     REG --> E2
     E2 --> PAY{Forma de pagamento}
     PAY -->|Pix| PIX[QR Code + countdown 30min]
-    PAY -->|Cartao| CARD[Stripe Elements + parcelas]
+    PAY -->|Cartao| CARD[Formulario proprio Pagar.me + parcelas]
     PIX -->|Confirmado| E3[Etapa 3: Compra realizada]
     PIX -->|Timeout| EXPIRE[Expirado - novo QR]
     CARD --> PROCESS[Processando pagamento...]
@@ -1728,7 +1730,7 @@ flowchart TD
 - [ ] Lead capturado no Firestore na etapa 1a (antes do cadastro)
 - [ ] Validacao CPF com digitos verificadores
 - [ ] Auto-preenchimento CEP via ViaCEP
-- [ ] Stripe Elements renderiza corretamente (Pix + cartao)
+- [ ] Checkout transparente Pagar.me renderiza corretamente (Pix + cartao)
 - [ ] QR code Pix legivel em mobile (minimo 200px)
 - [ ] Polling de status Pix funciona (a cada 5s)
 - [ ] Badges de seguranca visiveis em todas as etapas

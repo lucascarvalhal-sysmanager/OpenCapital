@@ -1,6 +1,6 @@
-# Story 14.3: Pagina de Pagamento (Stripe)
+# Story 14.3: Pagina de Pagamento (Pagar.me)
 
-Status: review
+Status: in-progress (migracao Stripe → Pagar.me)
 
 ## Story
 
@@ -12,96 +12,101 @@ So that meu acesso a plataforma seja ativado.
 
 1. **Given** um usuario em `/[product-slug]/pagamento` **When** a pagina carrega **Then** stepper exibe etapa 2 ativa, resumo do produto visivel na sidebar
 
-2. **Given** a pagina de pagamento **When** renderizada **Then** opcoes de pagamento: Pix (a vista) e Cartao de Credito (a vista ou 12x) via tabs/toggle
+2. **Given** a pagina de pagamento **When** renderizada **Then** opcoes de pagamento: Pix (a vista), Cartao de Credito a vista com desconto, Parcelado ate 12x via tabs/toggle
 
-3. **Given** o usuario seleciona Pix **When** `POST /api/v1/checkout/create-payment-intent` e chamado com payment_method=pix **Then** QR code Pix e exibido com codigo copiavel e countdown de 30 minutos
+3. **Given** o usuario seleciona Pix **When** `POST /api/v1/checkout/create-order` e chamado com payment_method=pix **Then** QR code Pix e exibido (retornado pela Pagar.me) com codigo copiavel e countdown de 30 minutos
 
-4. **Given** o usuario seleciona Cartao **When** o formulario carrega **Then** Stripe Elements renderiza campos de cartao (PCI compliant) **And** opcao de 1x ou 12x disponivel
+4. **Given** o usuario seleciona Cartao **When** o formulario carrega **Then** formulario proprio de cartao (checkout transparente Pagar.me) renderiza campos de cartao **And** opcao de 1x (com desconto) ou ate 12x disponivel **And** dados tokenizados via Pagar.me encryption key
 
 5. **Given** pagamento processado com sucesso **When** confirmacao recebida **Then** redireciona para `/[product-slug]/confirmacao`
 
 6. **Given** pagamento falha **When** erro recebido **Then** mensagem de erro exibida com opcao de tentar novamente
 
-7. **Given** a pagina **When** renderizada **Then** badges de seguranca, texto "Pagamento processado com seguranca pela Stripe", design mobile-first
+7. **Given** a pagina **When** renderizada **Then** badges de seguranca, texto "Pagamento processado com seguranca", logos meios de pagamento, design mobile-first
 
 ## Tasks / Subtasks
 
-- [x] Task 1: Stripe Provider setup (AC: #4)
-  - [x] 1.1 Criar `checkout/src/lib/stripe.ts` — inicializar `loadStripe(NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY)`
-  - [x] 1.2 Criar `checkout/src/components/StripeProvider.tsx` — wrapper `<Elements>` com Stripe instance
+- [x] ~~Task 1: Stripe Provider setup (AC: #4) — CODIGO MORTO~~
+  - [x] ~~1.1 `checkout/src/lib/stripe.ts` — mantido como codigo morto~~
+  - [x] ~~1.2 `checkout/src/components/StripeProvider.tsx` — mantido como codigo morto~~
 
-- [x] Task 2: Componente PixPayment (AC: #3)
-  - [x] 2.1 Criar `checkout/src/components/PixPayment.tsx` — exibe QR code (imagem gerada via API ou placeholder), codigo copiavel, countdown 30min
-  - [x] 2.2 Botao "Copiar codigo Pix" com feedback visual
-  - [x] 2.3 Polling a cada 5s via `GET /api/v1/checkout/order/{orderId}` para verificar status
-  - [x] 2.4 Ao detectar status "paid" → redirect para confirmacao
+- [ ] Task 1B: Pagar.me Provider setup (AC: #4)
+  - [ ] 1B.1 Criar `checkout/src/lib/pagarme.ts` — init Pagar.me encryption key (`NEXT_PUBLIC_PAGARME_ENCRYPTION_KEY`)
+  - [ ] 1B.2 Criar `checkout/src/components/PagarmeProvider.tsx` — context provider com encryption key
 
-- [x] Task 3: Componente CardPayment (AC: #4)
-  - [x] 3.1 Criar `checkout/src/components/CardPayment.tsx` — Stripe PaymentElement ou CardElement
-  - [x] 3.2 Selecao de parcelas: radio 1x (a vista) ou 12x (parcelado), preco atualiza
-  - [x] 3.3 CTA "Finalizar pagamento" com loading state
-  - [x] 3.4 Confirma pagamento via `stripe.confirmPayment()`, handle resultado
+- [ ] Task 2: Componente PixPayment (AC: #3) — atualizar para Pagar.me
+  - [ ] 2.1 Atualizar `checkout/src/components/PixPayment.tsx` — QR code retornado pela Pagar.me Orders API (campo `qr_code` e `qr_code_url`)
+  - [x] 2.2 Botao "Copiar codigo Pix" com feedback visual (sem mudanca)
+  - [x] 2.3 Polling a cada 5s via `GET /api/v1/checkout/order/{orderId}` para verificar status (sem mudanca)
+  - [x] 2.4 Ao detectar status "paid" → redirect para confirmacao (sem mudanca)
 
-- [x] Task 4: Componente PaymentForm (AC: #1, #2, #5, #6, #7)
-  - [x] 4.1 Criar `checkout/src/components/PaymentForm.tsx` — container com tabs Pix/Cartao
-  - [x] 4.2 Ao selecionar tab, chama `POST /api/v1/checkout/create-payment-intent` com payment_method correspondente
-  - [x] 4.3 Handle erros (ApiError), exibe mensagem + retry
-  - [x] 4.4 Redirect para `/[slug]/confirmacao` on success
+- [ ] Task 3: Componente CardPayment (AC: #4) — migrar para Pagar.me
+  - [ ] 3.1 Atualizar `checkout/src/components/CardPayment.tsx` — formulario proprio de cartao (numero, validade, CVV, nome)
+  - [ ] 3.2 Tokenizar dados do cartao via Pagar.me encryption key (client-side)
+  - [ ] 3.3 Selecao de parcelas: radio 1x (a vista com desconto), 2x-12x (parcelado), preco atualiza
+  - [ ] 3.4 CTA "Finalizar pagamento" com loading state
+  - [ ] 3.5 Enviar card_hash + parcelas via `POST /api/v1/checkout/create-order`
 
-- [x] Task 5: Atualizar pagina `/[slug]/pagamento` (AC: #1, #2, #7)
-  - [x] 5.1 Substituir placeholder por layout: Stepper(2) + ProductSidebar + PaymentForm + SecurityBadges
-  - [x] 5.2 Buscar produto por slug (server component), passar para client components
-  - [x] 5.3 Receber `uid` via query param ou state (passado do registro)
+- [ ] Task 4: Componente PaymentForm (AC: #1, #2, #5, #6, #7) — atualizar
+  - [ ] 4.1 Atualizar `checkout/src/components/PaymentForm.tsx` — tabs Pix/Cartao
+  - [ ] 4.2 Ao selecionar tab, chama `POST /api/v1/checkout/create-order` com payment_method correspondente
+  - [x] 4.3 Handle erros (ApiError), exibe mensagem + retry (sem mudanca)
+  - [x] 4.4 Redirect para `/[slug]/confirmacao` on success (sem mudanca)
 
-- [x] Task 6: Placeholder `/[slug]/confirmacao` (AC: #5)
-  - [x] 6.1 Criar `checkout/src/app/[slug]/confirmacao/page.tsx` — placeholder para Story 14.4
+- [x] Task 5: Pagina `/[slug]/pagamento` — manter layout (AC: #1, #2, #7)
+  - [x] 5.1 Layout: Stepper(2) + ProductSidebar + PaymentForm + SecurityBadges (sem mudanca estrutural)
+  - [ ] 5.2 Atualizar texto seguranca: remover "Stripe", usar "Pagamento processado com seguranca"
+  - [x] 5.3 Receber `uid` via query param ou state (sem mudanca)
 
-- [x] Task 7: Testes (AC: #1-#7)
-  - [x] 7.1 Teste PaymentForm: tabs switch, payment method selection
-  - [x] 7.2 Teste countdown logic (Pix timer)
-  - [x] 7.3 Teste installment calculation
+- [x] Task 6: Placeholder `/[slug]/confirmacao` (AC: #5) — sem mudanca
+  - [x] 6.1 `checkout/src/app/[slug]/confirmacao/page.tsx` — ja existe
+
+- [ ] Task 7: Testes (AC: #1-#7) — atualizar
+  - [ ] 7.1 Teste PaymentForm: tabs switch, payment method selection (atualizar mocks)
+  - [x] 7.2 Teste countdown logic (Pix timer) — sem mudanca
+  - [ ] 7.3 Teste installment calculation (atualizar para incluir desconto a vista)
+  - [ ] 7.4 Teste card tokenization (Pagar.me encryption)
 
 ## Dev Notes
 
-### Backend Endpoints (consumir, NAO modificar)
+### Backend Endpoints
 
-- `POST /api/v1/checkout/create-payment-intent`
-  - Body: `{ user_uid, product_slug, payment_method: "pix"|"card", installments: 1|12, xpromo? }`
-  - Response: `{ client_secret, payment_intent_id, amount_cents, payment_method, order_id }`
+- `POST /api/v1/checkout/create-order` (novo — substitui create-payment-intent)
+  - Body: `{ user_uid, product_slug, payment_method: "pix"|"credit_card", installments: 1-12, card_hash?, xpromo? }`
+  - Response: `{ order_id, status, amount_cents, payment_method, installments, pix_qr_code?, pix_qr_code_url?, pix_expires_at? }`
 
 - `GET /api/v1/checkout/order/{order_id}`
-  - Response: `{ order_id, status: "pending"|"paid"|"failed"|"refunded", amount_cents, payment_method, installments }`
+  - Response: `{ order_id, status: "pending"|"paid"|"canceled"|"refunded", amount_cents, payment_method, installments }`
 
-### Stripe Integration
+### Pagar.me Integration
 
-- `@stripe/react-stripe-js` e `@stripe/stripe-js` ja estao no package.json do checkout
-- `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` — public key, seguro no frontend
-- `loadStripe()` deve ser chamado uma vez (singleton)
-- `<Elements stripe={stripePromise} options={{ clientSecret }}>` — wrapper necessario para Stripe Elements
-- `PaymentElement` (recomendado) ou `CardElement` para formulario de cartao
-- `stripe.confirmPayment({ elements, confirmParams: { return_url } })` para confirmar
+- **Gateway ativo:** Pagar.me (adapter pattern, Stripe mantido como codigo morto)
+- `NEXT_PUBLIC_PAGARME_ENCRYPTION_KEY` — encryption key publica, seguro no frontend
+- Checkout transparente: formulario proprio de cartao, sem iframe
+- Tokenizacao client-side: dados do cartao encriptados com encryption key antes de enviar ao backend
+- Backend usa `PAGARME_API_KEY` para criar Orders na Pagar.me API v5
+- Webhooks: `order.paid`, `order.canceled`, `charge.refunded` → `POST /api/v1/webhooks/pagarme`
 
 ### Pix Flow
 
-O Stripe gera o QR code Pix automaticamente quando o PaymentIntent e criado com `payment_method_types: ["pix"]`. O `client_secret` retornado permite confirmar o pagamento. O polling verifica status do order no backend.
-
-**Nota:** Para MVP, se o Stripe nao retornar QR code diretamente via PaymentElement, usar PaymentElement que ja suporta Pix nativamente no Brasil.
+A Pagar.me retorna `qr_code` (string copiavel) e `qr_code_url` (imagem do QR code) quando Order e criado com payment_method=pix. O polling verifica status do order no backend. Ao receber webhook `order.paid`, backend atualiza status.
 
 ### UX — Etapa 2
 
 - Tabs: "Pix" | "Cartao de Credito"
 - Pix: QR code centralizado + codigo copiavel + countdown
-- Cartao: Stripe Elements + selecao parcelas (1x/12x)
-- Seguranca: icone cadeado, "Pagamento processado com seguranca pela Stripe", logo Stripe
+- Cartao: formulario proprio + selecao parcelas (1x com desconto / ate 12x)
+- Seguranca: icone cadeado, "Pagamento processado com seguranca", logos meios de pagamento
 - CTA: verde full-width "Finalizar pagamento"
 
 ### References
 
 - [Source: _bmad-output/planning-artifacts/epics.md#Story 14.3]
 - [Source: _bmad-output/planning-artifacts/ux-design-specification.md#Etapa 2 — Pagamento]
-- [Source: backend/app/api/v1/checkout_router.py — POST /create-payment-intent, GET /order]
-- [Source: backend/app/schemas/checkout.py — CreatePaymentIntentRequest/Response]
-- [Source: backend/app/services/stripe_service.py — create_payment_intent]
+- [Source: backend/app/api/v1/checkout_router.py — POST /create-order, GET /order]
+- [Source: backend/app/schemas/checkout.py — CreateOrderRequest/Response]
+- [Source: backend/app/services/pagarme_service.py — create_order]
+- [Source: backend/app/services/stripe_service.py — CODIGO MORTO, mantido para uso futuro]
 
 ## Dev Agent Record
 

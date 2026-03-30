@@ -13,11 +13,13 @@ classification:
   domain: Fintech
   complexity: high
   projectContext: greenfield
-  billing: Stripe (checkout proprio) - modulo independente em subdominio, PaymentIntent API, webhooks payment/refund
+  billing: Pagar.me (checkout proprio) - modulo independente em subdominio, Orders API, webhooks order.paid/order.canceled/charge.refunded. Stripe mantido como codigo morto para uso futuro
   database: Firebase (Firestore)
   auth: Firebase Auth
-lastEdited: '2026-03-26'
+lastEdited: '2026-03-27'
 editHistory:
+  - date: '2026-03-27'
+    changes: 'Migracao Stripe → Pagar.me como gateway ativo. Stripe mantido como codigo morto. FR83/FR84 atualizados (Orders API, webhooks order.paid/order.canceled/charge.refunded, HMAC-SHA256). Integration Requirements: Stripe deprecated, Pagar.me adicionado. Adapter pattern via config. FR1/FR3/FR63 atualizados. Security/Risk atualizados'
   - date: '2026-03-26'
     changes: 'Seguranca e Sessao: FR88-FR95 (2FA login, device management, sessao longa, gate assinatura, SendGrid). Migracao ActiveCampaign → SendGrid. Integration Requirements atualizado. Security expandido. MVP Capabilities 17-18 adicionadas'
   - date: '2026-03-24'
@@ -45,7 +47,7 @@ O ai-finance-app é uma plataforma web B2C de inteligência artificial para o me
 
 A plataforma consome agentes de IA especializados expostos por APIs dedicadas em Cloud Run e operados por um time externo. No MVP, a plataforma entrega a infraestrutura completa de consumo: registry de agentes com metadata de runtime, interface de interação para modos conversacional e action, logs de auditoria e feedback — pronta para operar conforme os agentes forem disponibilizados. Educação integrada via vídeos gravados (Panda Video), aulas ao vivo (Zoom) e biblioteca de materiais (PDFs, planilhas). Klarifeed — feed de notícias financeiras geradas por IA a partir de fontes oficiais, curadas e condensadas para consumo na plataforma, com correlação à carteira do usuário. Gamificação com XP, ranks, streaks, missões e leaderboard impulsiona engajamento. Mercados suportados: B3 (ações), índice e cripto.
 
-Modelo B2C com assinatura via checkout proprio (Stripe) em subdominio dedicado. Catalogo de produtos gerenciado no admin. Metas: 10.000 usuários no 2º trimestre, R$ 5M MRR, churn 3-5%, performance da carteira recomendada 1.5x CDI.
+Modelo B2C com assinatura via checkout proprio (Pagar.me) em subdominio dedicado. Catalogo de produtos gerenciado no admin. Metas: 10.000 usuários no 2º trimestre, R$ 5M MRR, churn 3-5%, performance da carteira recomendada 1.5x CDI.
 
 ### O Diferencial
 
@@ -66,7 +68,7 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 | Domínio | Fintech — trading, investimentos, criptomoedas |
 | Complexidade | Alta — mercado regulado, dados sensíveis, risco real de capital |
 | Contexto | Greenfield — produto novo, construção do zero |
-| Billing | Stripe (checkout proprio) — modulo independente em subdominio, PaymentIntent API, webhooks payment/refund |
+| Billing | Pagar.me (checkout proprio) — modulo independente em subdominio, Orders API, webhooks order.paid/order.canceled/charge.refunded. Stripe mantido como codigo morto |
 | Stack de IA | APIs de agentes em Cloud Run consumidas via backend facade (agentes desenvolvidos por time separado) |
 | Banco de dados | Firebase (Firestore) |
 | Autenticação | Firebase Auth |
@@ -100,7 +102,7 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 - **Acertividade dos agentes:** >= 70% (dependência externa — time de agentes)
 - **Feedback loop:** Sistema de feedback integrado para medir qualidade percebida dos agentes
 - **Disponibilidade:** 99.9% uptime — B3 (10h-17h) + 24/7 cripto
-- **Stripe:** Webhooks processados com < 1min de latencia para provisionamento. Checkout disponivel com uptime 99.9%
+- **Pagar.me:** Webhooks processados com < 1min de latencia para provisionamento. Checkout disponivel com uptime 99.9%
 - **Input Nelogica:** Interface de operador funcional com validação de dados
 - **Firebase:** Auth e Firestore operacionais com security rules configuradas
 
@@ -111,7 +113,7 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 | Lucratividade vs CDI | 1.5x CDI | 30 dias | Dashboard de carteira |
 | Acertividade agentes | >= 70% | Contínuo | Tracking de recomendações |
 | Usuários ativos | 10.000 | 2º trimestre | Base de assinantes |
-| MRR | R$ 5M | Acelerado | Stripe Dashboard + admin analytics |
+| MRR | R$ 5M | Acelerado | Pagar.me Dashboard + admin analytics |
 | Churn | 3-5% | Mensal | Cancelamentos / base |
 | NPS | > 50 | Trimestral | Pesquisa in-app |
 | DAU/MAU | > 40% | Contínuo | Analytics de uso |
@@ -126,7 +128,7 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 
 **Capabilities do MVP:**
 
-1. **Plataforma SPA** com autenticacao via Firebase Auth + provisionamento via checkout proprio com Stripe (pagamento/cancelamento/reembolso)
+1. **Plataforma SPA** com autenticacao via Firebase Auth + provisionamento via checkout proprio com Pagar.me (pagamento/cancelamento/reembolso)
 2. **Registry de agentes de IA** — cadastro, visualização e gerenciamento de agentes consumidos pela plataforma. Admin cadastra informações dos agentes (nome, descrição, tipo, mercados, status, metadata de runtime, configurações e modo de interação). Agentes desenvolvidos por time separado
 3. **Infraestrutura de runtime de agentes** — camada de integração backend pronta (circuit breaker, timeout, retry, logs, contrato canônico) para consumir agentes expostos por APIs externas em Cloud Run
 4. **3 mercados suportados:** B3 (ações), índice, cripto (estrutura de dados pronta)
@@ -168,7 +170,7 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 
 ### Jornada 1: Lucas — O Iniciante Ambicioso (Trader - Happy Path)
 
-**Cena de Abertura:** Lucas, 28 anos, CLT, vê um anúncio no Instagram sobre multiplicar dinheiro com IA. Nunca operou na bolsa. Acessa checkout.theopencapital.com.br, escolhe o produto, preenche cadastro e paga via Stripe (Pix ou cartao).
+**Cena de Abertura:** Lucas, 28 anos, CLT, vê um anúncio no Instagram sobre multiplicar dinheiro com IA. Nunca operou na bolsa. Acessa checkout.theopencapital.com.br, escolhe o produto, preenche cadastro e paga via Pagar.me (Pix, cartao a vista ou parcelado).
 
 **Ação Crescente:** Recebe email com credenciais. Acessa a plataforma, faz o assessment — classificado como iniciante. Dashboard limpo com comparativo vs CDI, ecossistema de IAs (registry com agentes cadastrados), e sua jornada (rank Trader, 0 XP). No dashboard, a seção Klarifeed exibe uma notícia de capa e 3 chamadas correlacionadas aos ativos da sua carteira — Lucas descobre que a IA não só opera, mas também o mantém informado sobre o que impacta seus investimentos. Acessa aulas ao vivo via Zoom e vídeos gravados na biblioteca Panda Video. Explora materiais de apoio (PDFs, planilhas). Completa missões do dia e ganha XP.
 
@@ -176,13 +178,13 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 
 **Resolução:** Após 30 dias, 1.5x CDI. Começa a aportar mais capital. De operador estressado, virou investidor tranquilo e informado. Quando agentes de IA estiverem operacionais (Phase 2), a experiência será ainda mais autônoma.
 
-**Requisitos revelados:** Checkout proprio (Stripe) → provisionamento automatico, assessment de nivel, dashboard vs CDI, Klarifeed (noticias correlacionadas a carteira), educacao (aulas ao vivo, gravacoes, biblioteca), gamificacao (XP, missoes, rank), registry de agentes.
+**Requisitos revelados:** Checkout proprio (Pagar.me) → provisionamento automatico, assessment de nivel, dashboard vs CDI, Klarifeed (noticias correlacionadas a carteira), educacao (aulas ao vivo, gravacoes, biblioteca), gamificacao (XP, missoes, rank), registry de agentes.
 
 ---
 
 ### Jornada 2: Carla — A Trader Frustrada (Recuperação)
 
-**Cena de Abertura:** Carla, 35 anos, já perdeu R$ 15.000 em cursos e operações. Usa TradingView, conhece candlestick, mas o emocional sabota. A um passo de desistir. Acessa o checkout, faz cadastro e paga via Stripe.
+**Cena de Abertura:** Carla, 35 anos, já perdeu R$ 15.000 em cursos e operações. Usa TradingView, conhece candlestick, mas o emocional sabota. A um passo de desistir. Acessa o checkout, faz cadastro e paga via Pagar.me.
 
 **Ação Crescente:** Assessment — intermediária. Acessa a plataforma, explora o ecossistema de agentes e os materiais educacionais. Acompanha o dashboard com os resultados do operador. Navega até o Klarifeed e encontra um editorial sobre demissões em uma fintech — algo que impacta diretamente um ativo que ela acompanhava. Dá like na notícia. Engaja com gamificação e aulas ao vivo.
 
@@ -240,7 +242,7 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 
 | Jornada | Capabilities Reveladas |
 |---------|----------------------|
-| Lucas (Iniciante) | Checkout Stripe, assessment, dashboard vs CDI, Klarifeed (noticias correlacionadas a carteira), educacao (aulas ao vivo, biblioteca), gamificacao (XP, missoes, rank), registry de agentes |
+| Lucas (Iniciante) | Checkout Pagar.me, assessment, dashboard vs CDI, Klarifeed (noticias correlacionadas a carteira), educacao (aulas ao vivo, biblioteca), gamificacao (XP, missoes, rank), registry de agentes |
 | Carla (Frustrada) | Dashboard de performance, Klarifeed (notícias contextualizadas, like), educação integrada, gamificação. Phase 2: modo guiado, gestão de risco adaptativa, padrões de erro |
 | Ricardo (Operador) | Painel de input, validação, processamento batch, integração dashboards |
 | Admin (Sócios) | Painel admin, CRUD registry agentes IA, CRUD aulas/biblioteca, CRUD conteúdo, dashboard métricas, alertas |
@@ -268,11 +270,12 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 
 | Integração | Detalhes |
 |-----------|----------|
-| ~~Hotmart~~ | ~~DEPRECATED — substituido por Stripe. Sprint Change Proposal 2026-03-24~~ |
-| Stripe | Checkout proprio via PaymentIntent API. Pix e cartao (1x/12x). Webhooks: payment_intent.succeeded, payment_intent.payment_failed, charge.refunded. Webhook signing secret para validacao. Stripe Elements para PCI compliance |
+| ~~Hotmart~~ | ~~DEPRECATED — substituido por checkout proprio. Sprint Change Proposal 2026-03-24~~ |
+| ~~Stripe~~ | ~~DEPRECATED — codigo mantido como morto para uso futuro. Substituido por Pagar.me como gateway ativo~~ |
+| Pagar.me | Gateway ativo. Checkout transparente via Orders API. Pix (a vista), Credito a vista com desconto, Parcelado ate 12x. Webhooks: order.paid, order.canceled, charge.refunded. Validacao de assinatura HMAC-SHA256. Adapter pattern permite trocar provider via config |
 | Pluggy (Open Finance) | Conexão com instituições financeiras brasileiras via Open Finance. Widget Pluggy Connect para autenticação. API para investimentos (posições, saldos, tipos) e transações (aplicações, resgates). Sync diário via Cloud Run scheduler + sync manual sob demanda. Substitui input manual Nelogica |
 | APIs de agentes em Cloud Run | Consumo de agentes provisionados por time externo. Comunicação segura via backend facade, timeout handling, retry, circuit breaker e normalização de contrato |
-| Firebase Auth | Autenticacao de usuarios, custom claims para RBAC, provisionamento via checkout Stripe |
+| Firebase Auth | Autenticacao de usuarios, custom claims para RBAC, provisionamento via checkout Pagar.me |
 | Firebase Firestore | Banco de dados principal. Security rules para isolamento de dados por usuário |
 | Panda Video | API para vídeos gravados — listagem, organização por categorias, embed do player |
 | Zoom | Aulas ao vivo — link/embed de sala, sem streaming próprio |
@@ -286,13 +289,13 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 
 ### Onboarding & Autenticação
 
-- FR1: Conta criada durante o fluxo de checkout proprio (registro + pagamento via Stripe)
+- FR1: Conta criada durante o fluxo de checkout proprio (registro + pagamento via Pagar.me)
 - FR2: Acesso com credenciais recebidas por email
-- FR3: Acesso revogado via webhook Stripe charge.refunded ou acao administrativa. Expiracao automatica por subscription_expires_at
+- FR3: Acesso revogado via webhook Pagar.me charge.refunded ou acao administrativa. Expiracao automatica por subscription_expires_at
 - FR4: Aceite obrigatório de termos de uso e disclaimer de risco antes do primeiro acesso
 - FR5: Assessment inicial classifica nível (iniciante/intermediário/avançado)
 - FR6: Ambiente configurado automaticamente baseado no assessment
-- FR63: Email de boas-vindas enviado via SendGrid com credenciais de acesso apos confirmacao de pagamento via Stripe (webhook payment_intent.succeeded)
+- FR63: Email de boas-vindas enviado via SendGrid com credenciais de acesso apos confirmacao de pagamento via Pagar.me (webhook order.paid)
 - FR64: Reset de senha via flow custom — usuario solicita, backend gera link seguro e dispara email via SendGrid. Nao utiliza o flow nativo do Firebase Auth
 
 ### Registry e Infraestrutura de Agentes de IA
@@ -399,8 +402,8 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 - FR80: Vitrine publica de produtos em subdominio dedicado (`checkout.theopencapital.com.br`) com listagem de produtos ativos, imagem, titulo, preco e detalhes
 - FR81: Fluxo de checkout em 3 etapas: cadastro (`/[product-slug]/cadastro`), pagamento (`/[product-slug]/pagamento`), confirmacao (`/[product-slug]/confirmacao`)
 - FR82: Registro de usuario no checkout com: nome, email, senha, CPF, telefone, data de nascimento, endereco completo, aceite de termos
-- FR83: Pagamento via Stripe com suporte a Pix (a vista) e cartao de credito (a vista ou 12x)
-- FR84: Webhook Stripe processa payment_intent.succeeded (provisiona acesso), payment_intent.payment_failed (marca falha), charge.refunded (revoga acesso) com idempotencia
+- FR83: Pagamento via Pagar.me com suporte a Pix (a vista), cartao de credito a vista com desconto, e parcelado ate 12x. Adapter pattern permite trocar provider via config (Pagar.me ativo, Stripe como codigo morto)
+- FR84: Webhooks Pagar.me: order.paid (provisiona acesso), order.canceled (marca cancelamento), charge.refunded (revoga acesso) com idempotencia. Validacao HMAC-SHA256
 - FR85: Catalogo de produtos no Firestore com CRUD administrativo: nome, slug, descricao, imagem, precos, formas de pagamento, status
 - FR86: Checkout busca dados do produto dinamicamente do catalogo (preco nao hardcoded)
 - FR87: Order tracking — pedido criado com status pending, atualizado para paid/failed/refunded via webhook
@@ -453,7 +456,7 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 - **RBAC:** 4 roles com permissões estritamente segregadas
 - **Auditoria:** Logs imutáveis de recomendações dos agentes e ações administrativas
 - **LGPD:** Consentimento, exclusão, portabilidade, política de retenção
-- **Webhooks Stripe:** Validacao de webhook signing secret para prevenir falsificacao
+- **Webhooks Pagar.me:** Validacao de assinatura HMAC-SHA256 para prevenir falsificacao. Stripe mantido como codigo morto
 - **2FA Login:** Codigo de verificacao de 5 digitos por email (SendGrid) + fallback WhatsApp. Obrigatorio em todo login
 - **Device Management:** Max 2 dispositivos por conta. Fingerprinting via User-Agent + device_id cookie. Email de aviso em novo dispositivo
 - **Sessao:** Firebase Auth persistence LOCAL. Refresh token ~1 ano. Revogavel pelo backend
@@ -490,7 +493,7 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 - **SPA:** Framework frontend moderno, navegação sem reload
 - **Real-time:** Streaming opcional apenas nas páginas de interação com agentes que o exigirem
 - **Browser:** Chrome (últimas 2 versões) como target primário
-- **Autenticacao:** Firebase Auth com provisionamento via checkout Stripe e custom claims para RBAC
+- **Autenticacao:** Firebase Auth com provisionamento via checkout Pagar.me e custom claims para RBAC
 - **State management:** Gerenciamento complexo (dados de mercado, estado dos agentes, perfil do trader)
 - **Embeds:** Panda Video player (vídeos gravados), Zoom (aulas ao vivo), widget de terceiro para chat de suporte
 
@@ -503,7 +506,7 @@ Nenhuma solução conhecida no mercado brasileiro ou global combina educação e
 | Scope vs timeline (1 semana para MVP plataforma) | Alta | Alto | Escopo focado em plataforma + infraestrutura de agentes. Desenvolvimento com agentes de IA acelera drasticamente |
 | Dependência do time de agentes para entrega | Alta | Alto | Plataforma funciona sem agentes (educação, gamificação, dashboard). Agentes são incrementais |
 | Integração Firebase (Auth + Firestore) | Baixa | Médio | Firebase é stack madura com SDKs oficiais para Python e JS. Documentação extensa |
-| Integracao Stripe (checkout + webhooks) | Baixa | Alto | Stripe API madura, SDKs oficiais Python/JS. Webhook retry automatico. PCI compliance via Stripe Elements |
+| Integracao Pagar.me (checkout + webhooks) | Baixa | Alto | Pagar.me API v5 madura, SDK Python oficial. Webhook retry automatico. Checkout transparente (formulario proprio, sem iframe). Adapter pattern permite fallback para Stripe |
 | Dados do operador incorretos | Média | Alto | Validação rigorosa no input, revisão antes de publicação, rollback |
 | Indisponibilidade durante pregão | Baixa | Alto | SLA 99.9%, monitoramento, alertas, failover automático |
 

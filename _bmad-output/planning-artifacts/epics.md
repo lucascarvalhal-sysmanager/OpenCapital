@@ -4,6 +4,8 @@ status: complete
 completedAt: '2026-03-11'
 inputDocuments: [prd.md, architecture.md]
 editHistory:
+  - date: '2026-03-27'
+    changes: 'Migracao Stripe → Pagar.me como gateway ativo. Stories 14.3 e 14.5 atualizadas (Orders API, webhooks order.paid/order.canceled/charge.refunded). FR83/FR84 atualizados. NFR13 atualizado. Stripe mantido como codigo morto. Adapter pattern via config'
   - date: '2026-03-26'
     changes: 'Seguranca e Sessao: Stories 1.10-1.14 adicionadas (SendGrid, 2FA, Device Mgmt, Gate Assinatura, Sessao Longa). FR88-FR95 no Requirements Inventory e Coverage Map. FR63/FR64 atualizados (AC→SendGrid). Story 14.5 ajustada (email confirmacao). Additional Requirements atualizado. Cobertura 79/79 FRs'
   - date: '2026-03-24'
@@ -16,20 +18,20 @@ editHistory:
 
 ## Overview
 
-Este documento fornece o breakdown completo de epicos e historias para o ai-finance-app, decompondo os requisitos do PRD e Architecture em historias implementaveis. Stack Firebase (Auth + Firestore + Storage), monorepo 3 workspaces (Next.js 16 app + Next.js 16 checkout + FastAPI), deploy Cloud Run. Billing via Stripe checkout proprio em subdominio dedicado.
+Este documento fornece o breakdown completo de epicos e historias para o ai-finance-app, decompondo os requisitos do PRD e Architecture em historias implementaveis. Stack Firebase (Auth + Firestore + Storage), monorepo 3 workspaces (Next.js 16 app + Next.js 16 checkout + FastAPI), deploy Cloud Run. Billing via Pagar.me (gateway ativo) em checkout proprio em subdominio dedicado. Stripe mantido como codigo morto.
 
 ## Requirements Inventory
 
 ### Functional Requirements
 
 **Onboarding & Autenticacao:**
-FR1: Conta criada durante o fluxo de checkout proprio (registro + pagamento via Stripe)
+FR1: Conta criada durante o fluxo de checkout proprio (registro + pagamento via Pagar.me)
 FR2: Acesso com credenciais recebidas por email
-FR3: Acesso revogado via webhook Stripe charge.refunded ou acao administrativa. Expiracao automatica por subscription_expires_at
+FR3: Acesso revogado via webhook Pagar.me charge.refunded ou acao administrativa. Expiracao automatica por subscription_expires_at
 FR4: Aceite obrigatorio de termos de uso e disclaimer de risco antes do primeiro acesso
 FR5: Assessment inicial classifica nivel (iniciante/intermediario/avancado)
 FR6: Ambiente configurado automaticamente baseado no assessment
-FR63: Email de boas-vindas via SendGrid com credenciais apos confirmacao de pagamento Stripe
+FR63: Email de boas-vindas via SendGrid com credenciais apos confirmacao de pagamento Pagar.me (webhook order.paid)
 FR64: Reset de senha via flow custom com email via SendGrid
 
 **Registry e Infraestrutura de Agentes de IA:**
@@ -118,8 +120,8 @@ FR76: 9 categorias: Cancelamento e Reembolso, Pagamento e Cobranca, Meu Plano, P
 FR80: Vitrine publica de produtos em subdominio dedicado (checkout.theopencapital.com.br)
 FR81: Fluxo de checkout em 3 etapas (cadastro, pagamento, confirmacao)
 FR82: Registro de usuario com dados pessoais e endereco
-FR83: Pagamento via Stripe (Pix e cartao 1x/12x)
-FR84: Webhooks Stripe para lifecycle de pagamento (succeeded, failed, refunded) com idempotencia
+FR83: Pagamento via Pagar.me: Pix (a vista), credito a vista com desconto, parcelado ate 12x. Adapter pattern permite trocar provider via config
+FR84: Webhooks Pagar.me: order.paid, order.canceled, charge.refunded com idempotencia e validacao HMAC-SHA256
 FR85: Catalogo de produtos com CRUD administrativo
 FR86: Checkout busca dados dinamicamente do catalogo
 FR87: Order tracking (pending/paid/failed/refunded)
@@ -152,7 +154,7 @@ NFR9: Firebase Auth com tokens gerenciados e custom claims para RBAC
 NFR10: RBAC 4 roles com permissoes estritamente segregadas
 NFR11: Logs imutaveis de recomendacoes dos agentes e acoes administrativas
 NFR12: LGPD — consentimento, exclusao, portabilidade, politica de retencao
-NFR13: Webhooks Stripe — validacao de webhook signing secret
+NFR13: Webhooks Pagar.me — validacao de assinatura HMAC-SHA256
 NFR14: Rate limiting, CSRF, XSS prevention, validacao de input
 NFR15: Isolamento — dados financeiros individuais nunca expostos a outros usuarios
 NFR16: Capacidade inicial 10.000 usuarios simultaneos
@@ -171,7 +173,7 @@ NFR24: Desktop experiencia primaria, tablet funcional, mobile desejavel
 - Starter template: Monorepo 3 workspaces (Next.js 16 app + Next.js 16 checkout + FastAPI + Firebase Admin SDK)
 - Firebase setup: Auth + Firestore + Storage + Security Rules + Emulators
 - CI/CD: GitHub Actions -> Cloud Run (3 servicos: frontend + backend + checkout)
-- Stripe: PaymentIntent API, Stripe Elements JS, webhook signing secret
+- Pagar.me: Orders API, checkout transparente (formulario proprio), webhook HMAC-SHA256. Adapter pattern com Stripe como fallback (codigo morto)
 - SendGrid: API v3, Dynamic Templates (6 tipos), WhatsApp Messaging API (fallback 2FA)
 - Sessao longa: Firebase Auth browserLocalPersistence, refresh token ~1 ano
 - 2FA: codigo 5 digitos, TTL 10min, max 3 tentativas, rate limit 5/hora
@@ -196,9 +198,9 @@ NFR24: Desktop experiencia primaria, tablet funcional, mobile desejavel
 
 | FR | Epic | Descricao |
 |----|------|-----------|
-| FR1 | Epic 14 | Conta via checkout Stripe |
+| FR1 | Epic 14 | Conta via checkout Pagar.me |
 | FR2 | Epic 1 | Acesso com credenciais |
-| FR3 | Epic 14 | Revogacao via webhook Stripe ou admin |
+| FR3 | Epic 14 | Revogacao via webhook Pagar.me ou admin |
 | FR4 | Epic 1 | Aceite termos obrigatorio |
 | FR5 | Epic 1 | Assessment de nivel |
 | FR6 | Epic 1 | Ambiente baseado no assessment |
@@ -270,8 +272,8 @@ NFR24: Desktop experiencia primaria, tablet funcional, mobile desejavel
 | FR80 | Epic 14 | Vitrine publica de produtos |
 | FR81 | Epic 14 | Fluxo checkout 3 etapas |
 | FR82 | Epic 14 | Registro usuario no checkout |
-| FR83 | Epic 14 | Pagamento Stripe (Pix + cartao) |
-| FR84 | Epic 14 | Webhooks Stripe lifecycle |
+| FR83 | Epic 14 | Pagamento Pagar.me (Pix + credito + parcelado) |
+| FR84 | Epic 14 | Webhooks Pagar.me lifecycle |
 | FR85 | Epic 7/14 | Catalogo produtos CRUD admin |
 | FR86 | Epic 14 | Checkout dinamico por catalogo |
 | FR87 | Epic 14 | Order tracking |
@@ -290,7 +292,7 @@ Cobertura: 79/79 FRs mapeados (FR39-FR42 cancelados, substituidos por FR65-FR70.
 ## Epic List
 
 ### Epic 1: Fundacao, Autenticacao & Onboarding
-Usuarios acessam a plataforma com Firebase Auth, aceitam termos de uso, completam o assessment de nivel e tem acesso baseado em role (RBAC). Provisionamento via checkout proprio Stripe (Epic 14). Emails transacionais via SendGrid (6 templates). 2FA no login com codigo 5 digitos. Device management (max 2). Sessao longa. Gate de assinatura ativa.
+Usuarios acessam a plataforma com Firebase Auth, aceitam termos de uso, completam o assessment de nivel e tem acesso baseado em role (RBAC). Provisionamento via checkout proprio Pagar.me (Epic 14). Emails transacionais via SendGrid (6 templates). 2FA no login com codigo 5 digitos. Device management (max 2). Sessao longa. Gate de assinatura ativa.
 **FRs cobertos:** FR2, FR4, FR5, FR6, FR50, FR54, FR64, FR88, FR89, FR90, FR91, FR92, FR93, FR94, FR95
 
 ### Epic 2: Dashboard do Trader & Performance
@@ -338,14 +340,14 @@ FAQ publico em `/faq` com 9 categorias, cada uma com URL propria (`/faq/:slug`) 
 **FRs cobertos:** FR74, FR75, FR76
 
 ### Epic 14: Checkout & Billing (Modulo Independente)
-Modulo independente de checkout em subdominio proprio (`checkout.theopencapital.com.br`). Vitrine publica de produtos, fluxo de cadastro + pagamento via Stripe (Pix e cartao), confirmacao de pedido. Deploy independente no Cloud Run. Backend compartilha API existente. Catalogo de produtos gerenciado no admin (Story 7.4).
+Modulo independente de checkout em subdominio proprio (`checkout.theopencapital.com.br`). Vitrine publica de produtos, fluxo de cadastro + pagamento via Pagar.me (Pix, credito a vista com desconto, parcelado ate 12x), confirmacao de pedido. Deploy independente no Cloud Run. Backend compartilha API existente. Catalogo de produtos gerenciado no admin (Story 7.4).
 **FRs cobertos:** FR1, FR3, FR63, FR80, FR81, FR82, FR83, FR84, FR85, FR86, FR87
 
 ---
 
 ## Epic 1: Fundacao, Autenticacao & Onboarding
 
-Usuarios acessam a plataforma com Firebase Auth, aceitam termos de uso, completam o assessment de nivel e tem acesso baseado em role (RBAC). Provisionamento via checkout proprio Stripe (Epic 14). Seguranca: 2FA no login (codigo 5 digitos via SendGrid + WhatsApp fallback), device management (max 2 dispositivos), sessao longa (persistence LOCAL). Gate de assinatura ativa obrigatorio. Emails transacionais via SendGrid (6 templates).
+Usuarios acessam a plataforma com Firebase Auth, aceitam termos de uso, completam o assessment de nivel e tem acesso baseado em role (RBAC). Provisionamento via checkout proprio Pagar.me (Epic 14). Seguranca: 2FA no login (codigo 5 digitos via SendGrid + WhatsApp fallback), device management (max 2 dispositivos), sessao longa (persistence LOCAL). Gate de assinatura ativa obrigatorio. Emails transacionais via SendGrid (6 templates).
 
 ### Story 1.1: Setup do Projeto e Infraestrutura Base
 
@@ -385,7 +387,7 @@ So that cada push na main faca build, teste e deploy automatico dos dois servico
 **Then** GitHub Action `frontend-ci-cd.yml` executa: lint, build Next.js, Docker build, deploy no Cloud Run (frontend)
 **And** GitHub Action `backend-ci-cd.yml` executa: lint, pytest, Docker build, deploy no Cloud Run (backend)
 **And** ambientes DEV e PROD estao configurados com projetos Firebase separados
-**And** secrets (Firebase credentials, Stripe keys, Panda Video API key) estao no Google Secret Manager
+**And** secrets (Firebase credentials, Pagar.me keys, Stripe keys (legacy), Panda Video API key) estao no Google Secret Manager
 **And** Cloud Run services estao configurados com HTTPS automatico
 **And** `infra/cloud-run/frontend-service.yaml` e `backend-service.yaml` existem
 **And** `infra/scripts/deploy-frontend.sh` e `deploy-backend.sh` existem
@@ -419,8 +421,8 @@ So that eu acesse apenas as funcionalidades permitidas para meu perfil.
 
 ### Story 1.4: ~~Webhooks Hotmart - Provisionamento e Revogacao~~ (DEPRECATED)
 
-**Status:** DEPRECATED — Substituida por Epic 14 (Checkout & Billing com Stripe).
-Provisionamento agora via checkout proprio com Stripe (Story 14.2, 14.3, 14.5). Revogacao via webhook charge.refunded (Story 14.5) ou acao administrativa.
+**Status:** DEPRECATED — Substituida por Epic 14 (Checkout & Billing com Pagar.me).
+Provisionamento agora via checkout proprio com Pagar.me (Story 14.2, 14.3, 14.5). Revogacao via webhook charge.refunded (Story 14.5) ou acao administrativa.
 
 Aprovado em Sprint Change Proposal 2026-03-24.
 
@@ -476,7 +478,7 @@ So that eu saiba como acessar a plataforma imediatamente apos a compra.
 
 **Acceptance Criteria:**
 
-**Given** pagamento confirmado via webhook Stripe payment_intent.succeeded (Epic 14, Story 14.5)
+**Given** pagamento confirmado via webhook Pagar.me order.paid (Epic 14, Story 14.5)
 **When** a conta do usuario e ativada (subscription=active)
 **Then** backend envia email de boas-vindas via SendGrid API com: email do usuario e credenciais
 **And** service `sendgrid_service.py` encapsula toda comunicacao com a API SendGrid
@@ -539,7 +541,7 @@ So that tenhamos controle total sobre templates, deliverability e suporte a What
   - Codigo de login via WhatsApp (fallback)
 **And** adapter em `auth_service.py` atualizado: `SendGridEmailSender` substitui `ActiveCampaignEmailSender`
 **And** `password_reset_service.py` atualizado para usar SendGrid
-**And** `stripe_service.py` continua usando adapter (sem mudanca)
+**And** `pagarme_service.py` continua usando adapter (sem mudanca). `stripe_service.py` mantido como codigo morto
 **And** `config.py` atualizado: settings ActiveCampaign removidos, settings SendGrid adicionados (SENDGRID_API_KEY, SENDGRID_FROM_EMAIL, template IDs)
 **And** `activecampaign_service.py` removido do projeto
 **And** todos os testes atualizados
@@ -633,7 +635,7 @@ So that apenas assinantes tenham acesso ao produto.
 **And** link "Sair" para logout
 
 **Given** usuario renovou assinatura (pagamento confirmado)
-**When** webhook Stripe atualiza custom claims para subscription=active
+**When** webhook Pagar.me atualiza custom claims para subscription=active
 **Then** proximo acesso redireciona para dashboard normalmente
 
 ### Story 1.14: Sessao Longa — Firebase Auth Persistence
@@ -1803,7 +1805,7 @@ So that mudancas passem por review e estejam sempre sincronizadas com o deploy.
 
 ## Epic 14: Checkout & Billing (Modulo Independente)
 
-Modulo independente de checkout em subdominio proprio (`checkout.theopencapital.com.br`). Vitrine publica de produtos, fluxo de cadastro + pagamento via Stripe (Pix e cartao), confirmacao de pedido. Deploy independente no Cloud Run. Backend compartilha API existente.
+Modulo independente de checkout em subdominio proprio (`checkout.theopencapital.com.br`). Vitrine publica de produtos, fluxo de cadastro + pagamento via Pagar.me (Pix, credito a vista com desconto, parcelado ate 12x), confirmacao de pedido. Deploy independente no Cloud Run. Backend compartilha API existente.
 
 ### Story 14.1: Setup do Modulo Checkout (Frontend)
 
@@ -1848,7 +1850,7 @@ So that eu possa prosseguir para o pagamento.
 **Then** dados do perfil sao pre-preenchidos no formulario (nome, email, CPF, endereco)
 **And** usuario pode atualizar dados antes de prosseguir
 
-### Story 14.3: Pagina de Pagamento (Stripe)
+### Story 14.3: Pagina de Pagamento (Pagar.me)
 
 As a usuario cadastrado,
 I want escolher minha forma de pagamento e concluir a compra,
@@ -1859,23 +1861,24 @@ So that meu acesso a plataforma seja ativado.
 **Given** um usuario autenticado em `/[product-slug]/pagamento`
 **When** a pagina carrega
 **Then** resumo do produto e exibido: nome, descricao, preco
-**And** opcoes de pagamento: Pix (a vista) e Cartao de Credito (a vista ou 12x)
+**And** opcoes de pagamento: Pix (a vista), Cartao de Credito a vista com desconto, Parcelado ate 12x
 **And** ao selecionar forma de pagamento, preco e atualizado (a vista vs parcelado)
 
 **Given** o usuario seleciona Pix
-**When** `POST /api/v1/checkout/create-payment-intent` e chamado com payment_method=pix
-**Then** QR code Pix e exibido para pagamento
+**When** `POST /api/v1/checkout/create-order` e chamado com payment_method=pix
+**Then** QR code Pix e exibido para pagamento (retornado pela Pagar.me Orders API)
 **And** pagina aguarda confirmacao via polling ou webhook redirect
 **And** timeout de 30 minutos para pagamento Pix
 
 **Given** o usuario seleciona Cartao de Credito
-**When** `POST /api/v1/checkout/create-payment-intent` e chamado com payment_method=card
-**Then** Stripe Elements renderiza formulario de cartao (PCI compliant)
-**And** usuario pode selecionar a vista (1x) ou parcelado (12x)
-**And** ao confirmar, Stripe processa pagamento
+**When** `POST /api/v1/checkout/create-order` e chamado com payment_method=credit_card
+**Then** formulario proprio de cartao (checkout transparente Pagar.me) e renderizado: numero, validade, CVV, nome
+**And** usuario pode selecionar a vista (1x com desconto) ou parcelado (ate 12x)
+**And** dados do cartao sao tokenizados via Pagar.me encryption key
+**And** ao confirmar, Pagar.me processa pagamento
 
 **Given** pagamento processado com sucesso
-**When** webhook payment_intent.succeeded e recebido
+**When** webhook order.paid e recebido
 **Then** order status atualizado para "paid"
 **And** custom claims do usuario atualizados: subscription=active, expires_at=+365 dias
 **And** email de boas-vindas disparado via SendGrid
@@ -1899,16 +1902,16 @@ So that eu tenha certeza de que minha compra foi processada.
 **When** o usuario tenta acessar a confirmacao
 **Then** exibe status do pedido e opcao de tentar novamente
 
-### Story 14.5: Webhooks Stripe e Provisionamento
+### Story 14.5: Webhooks Pagar.me e Provisionamento
 
 As a plataforma,
-I want processar webhooks do Stripe automaticamente,
+I want processar webhooks do Pagar.me automaticamente,
 So that acessos sejam provisionados e revogados corretamente.
 
 **Acceptance Criteria:**
 
-**Given** webhook `payment_intent.succeeded` recebido em `POST /api/v1/checkout/webhooks/stripe`
-**When** a assinatura do webhook e validada via signing secret
+**Given** webhook `order.paid` recebido em `POST /api/v1/webhooks/pagarme`
+**When** a assinatura HMAC-SHA256 do webhook e validada
 **Then** order e atualizada para status "paid" com paid_at
 **And** custom claims do usuario: `{role: "trader", subscription: "active", subscription_expires_at: +365d}`
 **And** perfil do usuario atualizado: subscription_status=active
@@ -1916,9 +1919,9 @@ So that acessos sejam provisionados e revogados corretamente.
 **And** email de confirmacao de pagamento disparado via SendGrid (nome produto, valor, forma pagamento, numero pedido)
 **And** processamento e idempotente (webhook_events collection previne duplicatas)
 
-**Given** webhook `payment_intent.payment_failed`
+**Given** webhook `order.canceled`
 **When** recebido e validado
-**Then** order atualizada para status "failed"
+**Then** order atualizada para status "canceled"
 
 **Given** webhook `charge.refunded`
 **When** recebido e validado
@@ -1926,7 +1929,7 @@ So that acessos sejam provisionados e revogados corretamente.
 **And** custom claims atualizados: subscription=cancelled
 **And** perfil atualizado: subscription_status=cancelled
 
-**Given** webhook com assinatura invalida
+**Given** webhook com assinatura HMAC invalida
 **When** o endpoint recebe o request
 **Then** retorna 401 e nao processa
 
@@ -1948,5 +1951,5 @@ So that eu veja informacoes corretas no checkout.
 
 **Given** admin alterou preco de um produto
 **When** visitante acessa pagina de pagamento
-**Then** PaymentIntent e criado com preco atual do catalogo (nao hardcoded)
+**Then** Order Pagar.me e criado com preco atual do catalogo (nao hardcoded)
 **And** endpoint `GET /api/v1/checkout/products/{slug}` retorna dados atualizados

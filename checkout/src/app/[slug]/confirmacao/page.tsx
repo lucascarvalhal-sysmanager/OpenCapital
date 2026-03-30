@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle, Clock, ExternalLink, Mail, RotateCcw } from "lucide-react";
+import { AlertTriangle, ArrowRight, CheckCircle2, Clock, Copy, ExternalLink, Mail, RotateCcw, Shield, Sparkles } from "lucide-react";
 import Link from "next/link";
 
 import { apiRequest } from "@/lib/api-client";
@@ -7,7 +7,6 @@ import { CheckoutHeader } from "@/components/CheckoutHeader";
 import { CheckoutStepper } from "@/components/CheckoutStepper";
 import { CheckoutFooter } from "@/components/CheckoutFooter";
 import { WhatsAppFAB } from "@/components/WhatsAppFAB";
-import { Button } from "@/components/ui/button";
 import type { Product } from "@/types/product";
 
 type Order = {
@@ -48,10 +47,23 @@ export default async function ConfirmacaoPage({ params, searchParams }: PageProp
   const isPending = !order || order.status === "pending";
   const isFailed = order?.status === "failed";
 
-  const paymentLabel = order?.payment_method === "pix" ? "Pix" : order?.payment_method === "card" ? "Cartao de Credito" : "—";
-  const installmentLabel = order && order.installments > 1
-    ? `${order.installments}x de ${fmtBRL(Math.round(order.amount_cents / order.installments))}`
-    : order ? fmtBRL(order.amount_cents) : "—";
+  const paymentLabel =
+    order?.payment_method === "pix"
+      ? "Pix"
+      : order?.payment_method === "card"
+        ? "Cartao de Credito"
+        : "--";
+
+  const installmentLabel =
+    order && order.installments > 1
+      ? `${order.installments}x de ${fmtBRL(Math.round(order.amount_cents / order.installments))}`
+      : order
+        ? fmtBRL(order.amount_cents)
+        : "--";
+
+  const totalLabel = order ? fmtBRL(order.amount_cents) : "--";
+
+  const shortOrderId = orderId ? `${orderId.slice(0, 8)}...${orderId.slice(-4)}` : null;
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -59,129 +71,279 @@ export default async function ConfirmacaoPage({ params, searchParams }: PageProp
       <CheckoutStepper currentStep={3} />
 
       <main className="flex-1">
-        <div className="mx-auto max-w-2xl px-6 py-16">
+        {/* Background decoration */}
+        <div className="confirmation-bg" />
+
+        <div className="mx-auto max-w-[560px] px-5 py-10 sm:py-14">
 
           {/* ─── Paid ─── */}
           {isPaid && (
-            <div className="flex flex-col items-center text-center">
-              <div className="mb-6 flex size-20 items-center justify-center rounded-full bg-primary/10">
-                <CheckCircle className="size-10 text-primary" />
+            <div className="stagger-children flex flex-col items-center">
+              {/* Animated success icon */}
+              <div className="confirmation-icon-success">
+                <div className="confirmation-icon-ring" />
+                <div className="confirmation-icon-ring-outer" />
+                <CheckCircle2 className="relative z-10 size-8 text-white" strokeWidth={2.5} />
               </div>
 
-              <h2 className="text-2xl font-bold text-foreground">
+              {/* Celebration particles */}
+              <div className="confirmation-particles" aria-hidden="true">
+                <span /><span /><span /><span /><span /><span />
+              </div>
+
+              <h1 className="mt-6 text-center text-[22px] font-bold tracking-tight text-[var(--color-foreground)] sm:text-[26px]">
                 Compra realizada com sucesso!
-              </h2>
-              <p className="mt-2 text-base text-muted-foreground">
-                Sua assinatura ja esta ativa.
+              </h1>
+              <p className="mt-2 text-center text-[15px] leading-relaxed text-[var(--color-muted-foreground)]">
+                Sua assinatura esta ativa. Bem-vindo a plataforma.
               </p>
 
-              {/* Order details */}
-              <div className="mt-8 w-full max-w-sm rounded-xl border border-border bg-muted/30 p-5 text-left">
-                <p className="mb-3 text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-                  Detalhes do pedido
-                </p>
-                <div className="space-y-2.5 text-sm">
-                  {product && (
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Produto</span>
-                      <span className="font-medium text-foreground">{product.name}</span>
-                    </div>
-                  )}
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Valor</span>
-                    <span className="font-medium text-foreground">{installmentLabel}</span>
+              {/* Receipt card */}
+              <div className="confirmation-receipt mt-8 w-full">
+                {/* Receipt header */}
+                <div className="flex items-center gap-3 border-b border-dashed border-[var(--color-border)] pb-4">
+                  <div className="flex size-9 items-center justify-center rounded-lg bg-[var(--color-primary-soft)]">
+                    <Shield className="size-4 text-[var(--color-primary)]" />
                   </div>
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Pagamento</span>
-                    <span className="font-medium text-foreground">{paymentLabel}</span>
+                  <div>
+                    <p className="text-[13px] font-semibold text-[var(--color-foreground)]">
+                      Comprovante de Pagamento
+                    </p>
+                    <p className="text-[11px] text-[var(--color-muted-foreground)]">
+                      Transacao aprovada e confirmada
+                    </p>
                   </div>
-                  {orderId && (
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Pedido</span>
-                      <span className="font-mono text-xs font-medium text-foreground">{orderId}</span>
-                    </div>
-                  )}
+                  <div className="ml-auto">
+                    <span className="confirmation-status-badge confirmation-status-paid">
+                      Aprovado
+                    </span>
+                  </div>
                 </div>
+
+                {/* Receipt body */}
+                <div className="mt-4 space-y-3">
+                  {product && (
+                    <div className="confirmation-receipt-row">
+                      <span className="confirmation-receipt-label">Produto</span>
+                      <span className="confirmation-receipt-value">{product.name}</span>
+                    </div>
+                  )}
+                  <div className="confirmation-receipt-row">
+                    <span className="confirmation-receipt-label">Forma de pagamento</span>
+                    <span className="confirmation-receipt-value">{paymentLabel}</span>
+                  </div>
+                  <div className="confirmation-receipt-row">
+                    <span className="confirmation-receipt-label">Parcelas</span>
+                    <span className="confirmation-receipt-value">{installmentLabel}</span>
+                  </div>
+
+                  {/* Divider */}
+                  <div className="h-px bg-[var(--color-border)]" />
+
+                  <div className="confirmation-receipt-row">
+                    <span className="confirmation-receipt-label font-semibold">Total</span>
+                    <span className="text-[16px] font-bold tabular-nums text-[var(--color-foreground)]">
+                      {totalLabel}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Order ID */}
+                {shortOrderId && (
+                  <div className="mt-4 flex items-center justify-between rounded-lg bg-[var(--color-muted)] px-3 py-2.5">
+                    <div>
+                      <p className="text-[10px] font-medium uppercase tracking-wider text-[var(--color-muted-foreground)]">
+                        ID do pedido
+                      </p>
+                      <p className="mt-0.5 font-mono text-[12px] font-medium text-[var(--color-foreground)]">
+                        {shortOrderId}
+                      </p>
+                    </div>
+                    <button
+                      className="flex size-7 items-center justify-center rounded-md text-[var(--color-muted-foreground)] transition-colors hover:bg-[var(--color-border)] hover:text-[var(--color-foreground)]"
+                      title="Copiar ID do pedido"
+                    >
+                      <Copy className="size-3.5" />
+                    </button>
+                  </div>
+                )}
               </div>
 
               {/* Email notice */}
-              <div className="mt-6 flex items-center gap-2 text-sm text-muted-foreground">
-                <Mail className="size-4" />
-                Enviamos um email de boas-vindas com suas credenciais de acesso.
+              <div className="confirmation-email-notice mt-6">
+                <Mail className="size-4 shrink-0 text-[var(--color-primary)]" />
+                <p className="text-[13px] leading-snug text-[var(--color-muted-foreground)]">
+                  Enviamos um email de boas-vindas com suas <strong className="font-semibold text-[var(--color-foreground)]">credenciais de acesso</strong>.
+                </p>
               </div>
 
               {/* CTA */}
-              <Link href={`${appUrl}/login`} className="mt-8">
-                <Button size="lg" className="gap-2 px-8">
+              <Link href={`${appUrl}/login`} className="mt-8 w-full">
+                <button className="cta-primary w-full" type="button">
                   Acessar a Plataforma
-                  <ExternalLink className="size-4" />
-                </Button>
+                  <ArrowRight className="size-4" />
+                </button>
               </Link>
+
+              {/* Trust footer */}
+              <div className="mt-5 flex items-center justify-center gap-1.5 text-[11px] text-[var(--color-muted-foreground)]">
+                <Shield className="size-3" />
+                Transacao protegida com criptografia de ponta a ponta
+              </div>
             </div>
           )}
 
           {/* ─── Pending ─── */}
           {isPending && (
-            <div className="flex flex-col items-center text-center">
-              <div className="mb-6 flex size-20 items-center justify-center rounded-full bg-[var(--color-primary-soft)]">
-                <Clock className="size-10 text-[var(--color-primary)]" />
+            <div className="stagger-children flex flex-col items-center">
+              {/* Animated pending icon */}
+              <div className="confirmation-icon-pending">
+                <div className="confirmation-icon-pulse" />
+                <Clock className="relative z-10 size-7 text-[var(--color-warning)]" strokeWidth={2} />
               </div>
 
-              <h2 className="text-2xl font-bold text-foreground">
+              <h1 className="mt-6 text-center text-[22px] font-bold tracking-tight text-[var(--color-foreground)] sm:text-[26px]">
                 Pagamento em processamento
-              </h2>
-              <p className="mt-3 max-w-md text-base leading-relaxed text-muted-foreground">
-                Seu pagamento esta sendo processado. Apos a confirmacao, seu acesso sera liberado automaticamente no portal.
+              </h1>
+              <p className="mt-2 max-w-sm text-center text-[15px] leading-relaxed text-[var(--color-muted-foreground)]">
+                Seu pagamento esta sendo processado. Apos a confirmacao, seu acesso sera liberado automaticamente.
               </p>
 
-              {orderId && (
-                <p className="mt-5 rounded-lg bg-muted/50 px-4 py-2 text-sm text-muted-foreground">
-                  Pedido: <span className="font-mono font-medium text-foreground">{orderId}</span>
+              {/* Pending receipt */}
+              <div className="confirmation-receipt mt-8 w-full">
+                <div className="flex items-center gap-3 border-b border-dashed border-[var(--color-border)] pb-4">
+                  <div className="flex size-9 items-center justify-center rounded-lg bg-[#FEF3C7]">
+                    <Clock className="size-4 text-[var(--color-warning)]" />
+                  </div>
+                  <div>
+                    <p className="text-[13px] font-semibold text-[var(--color-foreground)]">
+                      Aguardando Confirmacao
+                    </p>
+                    <p className="text-[11px] text-[var(--color-muted-foreground)]">
+                      O pagamento sera confirmado em instantes
+                    </p>
+                  </div>
+                  <div className="ml-auto">
+                    <span className="confirmation-status-badge confirmation-status-pending">
+                      Processando
+                    </span>
+                  </div>
+                </div>
+
+                {shortOrderId && (
+                  <div className="mt-4 flex items-center justify-between rounded-lg bg-[var(--color-muted)] px-3 py-2.5">
+                    <div>
+                      <p className="text-[10px] font-medium uppercase tracking-wider text-[var(--color-muted-foreground)]">
+                        ID do pedido
+                      </p>
+                      <p className="mt-0.5 font-mono text-[12px] font-medium text-[var(--color-foreground)]">
+                        {shortOrderId}
+                      </p>
+                    </div>
+                    <button
+                      className="flex size-7 items-center justify-center rounded-md text-[var(--color-muted-foreground)] transition-colors hover:bg-[var(--color-border)] hover:text-[var(--color-foreground)]"
+                      title="Copiar ID do pedido"
+                    >
+                      <Copy className="size-3.5" />
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Email notice */}
+              <div className="confirmation-email-notice mt-6">
+                <Mail className="size-4 shrink-0 text-[var(--color-primary)]" />
+                <p className="text-[13px] leading-snug text-[var(--color-muted-foreground)]">
+                  Voce recebera um email assim que o pagamento for <strong className="font-semibold text-[var(--color-foreground)]">confirmado</strong>.
                 </p>
-              )}
+              </div>
 
-              <p className="mt-6 text-sm text-muted-foreground">
-                Voce recebera um email de confirmacao assim que o pagamento for aprovado.
-              </p>
-
-              <Link href={`${appUrl}/login`} className="mt-8">
-                <Button size="lg" className="gap-2 px-8">
+              {/* CTA */}
+              <Link href={`${appUrl}/login`} className="mt-8 w-full">
+                <button className="cta-primary w-full" type="button">
                   Ir para o Portal
-                  <ExternalLink className="size-4" />
-                </Button>
+                  <ArrowRight className="size-4" />
+                </button>
               </Link>
             </div>
           )}
 
           {/* ─── Failed ─── */}
           {isFailed && (
-            <div className="flex flex-col items-center text-center">
-              <div className="mb-6 flex size-20 items-center justify-center rounded-full bg-error/10">
-                <AlertTriangle className="size-10 text-error" />
+            <div className="stagger-children flex flex-col items-center">
+              {/* Failed icon */}
+              <div className="confirmation-icon-failed">
+                <AlertTriangle className="relative z-10 size-7 text-white" strokeWidth={2.5} />
               </div>
 
-              <h2 className="text-2xl font-bold text-foreground">
+              <h1 className="mt-6 text-center text-[22px] font-bold tracking-tight text-[var(--color-foreground)] sm:text-[26px]">
                 Pagamento nao aprovado
-              </h2>
-              <p className="mt-2 max-w-md text-base text-muted-foreground">
-                Infelizmente seu pagamento nao foi aprovado. Verifique os dados do cartao ou tente outra forma de pagamento.
+              </h1>
+              <p className="mt-2 max-w-sm text-center text-[15px] leading-relaxed text-[var(--color-muted-foreground)]">
+                Infelizmente seu pagamento nao foi aprovado. Verifique os dados ou tente outra forma de pagamento.
               </p>
 
-              {orderId && (
-                <p className="mt-4 rounded-lg bg-muted/50 px-4 py-2 text-sm text-muted-foreground">
-                  Pedido: <span className="font-mono font-medium text-foreground">{orderId}</span>
-                </p>
-              )}
+              {/* Failed receipt */}
+              <div className="confirmation-receipt confirmation-receipt-failed mt-8 w-full">
+                <div className="flex items-center gap-3">
+                  <div className="flex size-9 items-center justify-center rounded-lg bg-red-50">
+                    <AlertTriangle className="size-4 text-[var(--color-error)]" />
+                  </div>
+                  <div>
+                    <p className="text-[13px] font-semibold text-[var(--color-foreground)]">
+                      Transacao Recusada
+                    </p>
+                    <p className="text-[11px] text-[var(--color-muted-foreground)]">
+                      O pagamento nao pode ser processado
+                    </p>
+                  </div>
+                  <div className="ml-auto">
+                    <span className="confirmation-status-badge confirmation-status-failed">
+                      Recusado
+                    </span>
+                  </div>
+                </div>
 
-              <Link href={`/${slug}/pagamento`} className="mt-8">
-                <Button size="lg" className="gap-2">
+                {shortOrderId && (
+                  <div className="mt-4 rounded-lg bg-[var(--color-muted)] px-3 py-2.5">
+                    <p className="text-[10px] font-medium uppercase tracking-wider text-[var(--color-muted-foreground)]">
+                      ID do pedido
+                    </p>
+                    <p className="mt-0.5 font-mono text-[12px] font-medium text-[var(--color-foreground)]">
+                      {shortOrderId}
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              {/* Suggestions */}
+              <div className="mt-6 w-full space-y-2">
+                <p className="text-[12px] font-semibold uppercase tracking-wider text-[var(--color-muted-foreground)]">
+                  O que voce pode fazer
+                </p>
+                <div className="space-y-1.5">
+                  {[
+                    "Verifique se os dados do cartao estao corretos",
+                    "Tente com outro cartao de credito",
+                    "Use o Pix como alternativa",
+                  ].map((tip) => (
+                    <div key={tip} className="flex items-start gap-2 text-[13px] text-[var(--color-muted-foreground)]">
+                      <Sparkles className="mt-0.5 size-3.5 shrink-0 text-[var(--color-primary)]" />
+                      {tip}
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* CTA */}
+              <Link href={`/${slug}/pagamento`} className="mt-8 w-full">
+                <button className="cta-primary w-full" type="button">
                   <RotateCcw className="size-4" />
                   Tentar novamente
-                </Button>
+                </button>
               </Link>
             </div>
           )}
-
         </div>
       </main>
 

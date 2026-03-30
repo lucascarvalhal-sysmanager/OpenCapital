@@ -128,7 +128,12 @@ async def unhandled_exception_handler(request: Request, exc: Exception):
         request_id=request_id,
         status_code=500,
     )
-    return JSONResponse(content=body, status_code=status_code)
+    origin = request.headers.get("Origin", "")
+    headers = {}
+    if origin in allow_origins:
+        headers["Access-Control-Allow-Origin"] = origin
+        headers["Access-Control-Allow-Credentials"] = "true"
+    return JSONResponse(content=body, status_code=status_code, headers=headers)
 
 
 if settings.app_env.lower() != "production":
