@@ -63,9 +63,11 @@ def _mask_email(email: str) -> str:
 async def login_user(data: CheckoutLoginRequest):
     """Validate email+password via Firebase Identity Toolkit (service account OAuth2), then trigger 2FA."""
     import json
+
     import httpx
     from google.auth.transport.requests import Request as GoogleAuthRequest
     from google.oauth2 import service_account
+
     from app.core.config import get_settings
 
     s = get_settings()
@@ -89,7 +91,8 @@ async def login_user(data: CheckoutLoginRequest):
     )
     if resp.status_code != 200:
         error_msg = resp.json().get("error", {}).get("message", "")
-        if "INVALID_PASSWORD" in error_msg or "EMAIL_NOT_FOUND" in error_msg or "INVALID_LOGIN_CREDENTIALS" in error_msg:
+        invalid = ("INVALID_PASSWORD", "EMAIL_NOT_FOUND", "INVALID_LOGIN_CREDENTIALS")
+        if any(k in error_msg for k in invalid):
             raise AppException(code="UNAUTHORIZED", detail="Email ou senha incorretos.", status_code=401)
         raise AppException(code="UNAUTHORIZED", detail="Falha na autenticacao.", status_code=401)
 
@@ -117,6 +120,7 @@ async def checkout_verify_code(body: VerifyCodeRequest):
     if result.get("verified"):
         # Fetch uid from the verification code document
         from firebase_admin import firestore
+
         from app.core.firebase import get_firebase_app
         get_firebase_app()
         db = firestore.client()
@@ -140,14 +144,15 @@ async def checkout_resend_code(body: ResendCodeRequest):
 async def get_user_profile(uid: str):
     """Fetch user profile for checkout. Returns Firestore data + Firebase Auth email."""
     from firebase_admin import auth, firestore
+
     from app.core.firebase import get_firebase_app
     get_firebase_app()
 
     # Get email from Firebase Auth (always available)
     try:
         firebase_user = auth.get_user(uid)
-    except Exception:
-        raise AppException(code="NOT_FOUND", detail="Usuario nao encontrado", status_code=404)
+    except Exception as exc:
+        raise AppException(code="NOT_FOUND", detail="Usuario nao encontrado", status_code=404) from exc
 
     db = firestore.client()
     doc = db.collection("users").document(uid).get()
@@ -223,7 +228,9 @@ async def simulate_payment(order_id: str):
         raise AppException(code="FORBIDDEN", detail="Only available in development", status_code=403)
 
     from firebase_admin import firestore
+
     from app.core.firebase import get_firebase_app
+
     get_firebase_app()
     db = firestore.client()
 

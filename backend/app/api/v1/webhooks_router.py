@@ -22,7 +22,10 @@ async def pagarme_webhook(request: Request):
     raw_body = await request.body()
     signature = request.headers.get("x-hub-signature", "")
 
-    if signature and not PagarmePaymentService.verify_webhook_signature(raw_body, signature, settings.pagarme_api_key or ""):
+    is_valid = PagarmePaymentService.verify_webhook_signature(
+        raw_body, signature, settings.pagarme_api_key or "",
+    )
+    if signature and not is_valid:
         raise AppException(code="UNAUTHORIZED", detail="Invalid webhook signature", status_code=401)
 
     service = PagarmePaymentService()

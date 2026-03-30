@@ -18,11 +18,10 @@ from datetime import UTC, datetime, timedelta
 
 import httpx
 import structlog
-
-from app.core.exceptions import AppException
 from firebase_admin import auth, firestore
 
 from app.core.config import Settings, get_settings
+from app.core.exceptions import AppException
 from app.core.firebase import get_firebase_app
 from app.schemas.checkout import CheckoutUserRegistration, CheckoutUserUpdate
 from app.services.auth_service import (
@@ -250,7 +249,12 @@ class PagarmePaymentService(PaymentProvider):
                     "code": product_slug,
                 }
             ],
-            "payments": [self._build_payment_payload(payment_method, amount_cents, installments, card_hash, billing_address)],
+            "payments": [
+                self._build_payment_payload(
+                    payment_method, amount_cents, installments,
+                    card_hash, billing_address,
+                ),
+            ],
             "metadata": {
                 "user_uid": user_uid,
                 "product_slug": product_slug,
@@ -266,7 +270,13 @@ class PagarmePaymentService(PaymentProvider):
         if response.status_code >= 400:
             error_msg = pagarme_order.get("message", "Erro ao processar pagamento")
             error_details = pagarme_order.get("errors", {})
-            logger.error("pagarme_api_error", status=response.status_code, body=error_msg, errors=error_details, customer=customer)
+            logger.error(
+            "pagarme_api_error",
+            status=response.status_code,
+            body=error_msg,
+            errors=error_details,
+            customer=customer,
+        )
             raise PaymentError(error_msg)
 
         # Handle gateway-level errors (order created but charge failed)
@@ -281,7 +291,12 @@ class PagarmePaymentService(PaymentProvider):
                 logger.error("pagarme_gateway_error", order_id=order_id, errors=gateway_errors)
                 raise PaymentError(error_msg)
 
-        logger.info("pagarme_order_response", order_id=order_id, pagarme_status=pagarme_order.get("status"), charges_count=len(charges))
+        logger.info(
+            "pagarme_order_response",
+            order_id=order_id,
+            pagarme_status=pagarme_order.get("status"),
+            charges_count=len(charges),
+        )
 
         # Extract Pix data if applicable
         pix_data = self._extract_pix_data(pagarme_order) if payment_method == "pix" else {}
@@ -314,7 +329,12 @@ class PagarmePaymentService(PaymentProvider):
         }
 
     def _build_payment_payload(
-        self, payment_method: str, amount_cents: int, installments: int, card_token: str | None, billing_address: dict | None = None
+        self,
+        payment_method: str,
+        amount_cents: int,
+        installments: int,
+        card_token: str | None,
+        billing_address: dict | None = None,
     ) -> dict:
         if payment_method == "pix":
             return {
@@ -456,8 +476,6 @@ class PagarmePaymentService(PaymentProvider):
                 "paid_at": datetime.now(UTC).isoformat(),
                 "updated_at": datetime.now(UTC).isoformat(),
             })
-        else:
-            order_data = {}
 
         if user_uid:
             expires_at = (datetime.now(UTC) + timedelta(days=365)).isoformat()
