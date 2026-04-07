@@ -1,64 +1,33 @@
-# BMAD / Claude / Agents config
-_bmad
-.gemini
-.claude
-.gemini
-.code
-.agents
 
-# Dependencies
-node_modules/
-venv/
-.venv/
-__pycache__/
-*.py[cod]
-*.egg-info/
-dist/
-build/
 
-# Environment
+# Environment & Secrets (AIOX)
 .env
 .env.local
 .env.*.local
-frontend/.env
-backend/.env
+*.key
+*.pem
+
+# Dependencies (AIOX)
+node_modules/
+node_modules
+
+# Build & Logs (AIOX)
+dist/
+build/
+*.log
+logs/
 
 # Next.js
 .next/
 out/
-next-env.d.ts
 
-# IDE
-.vscode/
-.idea/
-*.swp
-*.swo
-
-# OS
+# IDE & OS (AIOX)
 .DS_Store
 Thumbs.db
+.idea/
+*.swp
 
-# Testing
-coverage/
-htmlcov/
-.pytest_cache/
-.coverage
-dev.db
-backend/dev.db
-backend/test.db
-backend/privacy_exports/
-backend/scripts/
-
-# Docker
-*.log
-
-# Misc
-*.bak
-*.tmp
-
-dev.db
-
-# Docs 
-docs/reports/
-docs/trades/
-/docs
+# AIOX Local (AIOX)
+.aiox-core/local/
+.claude/settings.local.json
+.aiox/install-log.txt
