@@ -615,12 +615,12 @@ export default function AplicacoesPage() {
                       </div>
                       <div className="flex gap-3">
                         <div className="flex-1 rounded-lg bg-[#F5F5F0] p-3">
-                          <div className="mb-2 h-16 rounded bg-gradient-to-br from-[#2563EB]/10 to-[#3B82F6]/5" />
+                          <div className="mb-2 h-16 rounded bg-gradient-to-br from-[#2563EB]/10 to-[#227BFD]/5" />
                           <p className="text-[10px] font-semibold text-[#0A0A0A]/80">Brasil no Centro da Nova Guerra Fria dos Minerais</p>
                           <p className="mt-1 text-[8px] text-[#6B7280]/60">O desordem geopolítica global está sendo redesenhada...</p>
                         </div>
                         <div className="flex-1 rounded-lg bg-[#F5F5F0] p-3">
-                          <div className="mb-2 h-16 rounded bg-gradient-to-br from-[#3B82F6]/10 to-[#2563EB]/5" />
+                          <div className="mb-2 h-16 rounded bg-gradient-to-br from-[#227BFD]/10 to-[#2563EB]/5" />
                           <p className="text-[10px] font-semibold text-[#0A0A0A]/80">A Dupla Ameaça da IA: Direitos Autorais em Xeque</p>
                           <p className="mt-1 text-[8px] text-[#6B7280]/60">Dois casos judiciais marcantes ameaçam...</p>
                         </div>
@@ -640,7 +640,7 @@ export default function AplicacoesPage() {
                       <div className="grid grid-cols-2 gap-3">
                         {[
                           { name: "Klarifeed", tagline: "Tire duvidas sobre noticias financeiras", icon: Newspaper, color: "#2563EB" },
-                          { name: "Print & Trade", tagline: "Análise e Recomendação de Operações", icon: BarChart3, color: "#3B82F6" },
+                          { name: "Print & Trade", tagline: "Análise e Recomendação de Operações", icon: BarChart3, color: "#227BFD" },
                         ].map((agent) => (
                           <div key={agent.name} className="rounded-xl border border-black/[0.06] bg-white/80 p-4">
                             <div className="flex items-start justify-between">
@@ -773,7 +773,7 @@ export default function AplicacoesPage() {
                       features: ["Análise de padrões", "Recomendação de Operação", "Interpretação de Imagem"],
                       cta: "Enviar imagem →",
                       icon: BarChart3,
-                      color: "#3B82F6",
+                      color: "#227BFD",
                     },
                   ].map((agent) => (
                     <div key={agent.name} className="rounded-xl border border-black/[0.06] bg-white/80 p-5">

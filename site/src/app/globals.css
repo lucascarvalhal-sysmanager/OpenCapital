@@ -8,7 +8,7 @@
   --color-graphite: #1A1A1A;
   --color-slate: #2A2A2A;
   --color-deep-blue: #1E40AF;
-  --color-sky-glow: #3B82F6;
+  --color-sky-glow: #227BFD;
   --color-signal-purple: #7C3AED;
 
   /* === NEUTROS === */
@@ -23,13 +23,13 @@
   --color-profit: #22C55E;
   --color-loss: #EF4444;
   --color-caution: #F59E0B;
-  --color-info: #3B82F6;
+  --color-info: #227BFD;
 
   /* === GRADIENTES === */
-  --gradient-capital: linear-gradient(135deg, #1E40AF 0%, #2563EB 50%, #3B82F6 100%);
-  --gradient-signal: linear-gradient(135deg, #2563EB 0%, #3B82F6 100%);
+  --gradient-capital: linear-gradient(135deg, #1E40AF 0%, #2563EB 50%, #227BFD 100%);
+  --gradient-signal: linear-gradient(135deg, #2563EB 0%, #227BFD 100%);
   --gradient-depth: linear-gradient(180deg, #0A0A0A 0%, #1A1A1A 100%);
-  --gradient-text: linear-gradient(90deg, #2563EB 0%, #3B82F6 100%);
+  --gradient-text: linear-gradient(90deg, #2563EB 0%, #227BFD 100%);
   --gradient-surface: linear-gradient(180deg, rgba(37,99,235,0.05) 0%, transparent 100%);
   --gradient-accent: linear-gradient(135deg, #2563EB 0%, #7C3AED 100%);
 

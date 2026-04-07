@@ -155,7 +155,7 @@ export default function IdentidadeVisualPage() {
             <Swatch name="Signal Blue" hex="#2563EB" />
             <Swatch name="Capital White" hex="#F5F5F0" textDark />
             <Swatch name="Deep Blue" hex="#1E40AF" />
-            <Swatch name="Sky Glow" hex="#3B82F6" textDark />
+            <Swatch name="Sky Glow" hex="#227BFD" textDark />
             <Swatch name="Signal Purple" hex="#7C3AED" />
           </div>
         </div>
@@ -181,7 +181,7 @@ export default function IdentidadeVisualPage() {
             <Swatch name="Profit Green" hex="#22C55E" />
             <Swatch name="Loss Red" hex="#EF4444" />
             <Swatch name="Caution Amber" hex="#F59E0B" />
-            <Swatch name="Info Blue" hex="#3B82F6" />
+            <Swatch name="Info Blue" hex="#227BFD" />
           </div>
         </div>
       </Section>
@@ -189,16 +189,16 @@ export default function IdentidadeVisualPage() {
       {/* ─── 05 GRADIENTES ─── */}
       <Section id="gradientes" num="05" title="Gradientes" subtitle="Gradientes compostos a partir da paleta primária, usados em destaques, CTAs e superfícies.">
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          <GradientSwatch name="Capital" css="linear-gradient(135deg, #1E40AF 0%, #2563EB 50%, #3B82F6 100%)" />
-          <GradientSwatch name="Signal" css="linear-gradient(135deg, #2563EB 0%, #3B82F6 100%)" />
+          <GradientSwatch name="Capital" css="linear-gradient(135deg, #1E40AF 0%, #2563EB 50%, #227BFD 100%)" />
+          <GradientSwatch name="Signal" css="linear-gradient(135deg, #2563EB 0%, #227BFD 100%)" />
           <GradientSwatch name="Depth" css="linear-gradient(180deg, #0A0A0A 0%, #1A1A1A 100%)" />
-          <GradientSwatch name="Text" css="linear-gradient(90deg, #2563EB 0%, #3B82F6 100%)" />
+          <GradientSwatch name="Text" css="linear-gradient(90deg, #2563EB 0%, #227BFD 100%)" />
           <GradientSwatch name="Accent" css="linear-gradient(135deg, #2563EB 0%, #7C3AED 100%)" />
           <GradientSwatch name="Surface" css="linear-gradient(180deg, rgba(37,99,235,0.12) 0%, transparent 100%)" />
         </div>
 
         <div className="mt-8">
-          <CodeBlock lang="CSS" code={`/* Capital */\nlinear-gradient(135deg, #1E40AF 0%, #2563EB 50%, #3B82F6 100%)\n\n/* Signal */\nlinear-gradient(135deg, #2563EB 0%, #3B82F6 100%)\n\n/* Depth */\nlinear-gradient(180deg, #0A0A0A 0%, #1A1A1A 100%)\n\n/* Text */\nlinear-gradient(90deg, #2563EB 0%, #3B82F6 100%)\n\n/* Accent */\nlinear-gradient(135deg, #2563EB 0%, #7C3AED 100%)\n\n/* Surface */\nlinear-gradient(180deg, rgba(37,99,235,0.12) 0%, transparent 100%)`} />
+          <CodeBlock lang="CSS" code={`/* Capital */\nlinear-gradient(135deg, #1E40AF 0%, #2563EB 50%, #227BFD 100%)\n\n/* Signal */\nlinear-gradient(135deg, #2563EB 0%, #227BFD 100%)\n\n/* Depth */\nlinear-gradient(180deg, #0A0A0A 0%, #1A1A1A 100%)\n\n/* Text */\nlinear-gradient(90deg, #2563EB 0%, #227BFD 100%)\n\n/* Accent */\nlinear-gradient(135deg, #2563EB 0%, #7C3AED 100%)\n\n/* Surface */\nlinear-gradient(180deg, rgba(37,99,235,0.12) 0%, transparent 100%)`} />
         </div>
       </Section>
 
@@ -591,7 +591,7 @@ export default function IdentidadeVisualPage() {
               <div className="absolute inset-0 bg-gradient-to-br from-[#1E40AF]/8 to-transparent" />
               <div className="grid grid-cols-6 gap-1 opacity-50">
                 {Array.from({ length: 24 }).map((_, i) => (
-                  <div key={`light-${i}`} className="h-4 w-8 rounded-sm" style={{ backgroundColor: i % 3 === 0 ? "#2563EB" : i % 5 === 0 ? "#3B82F6" : "#D1D5DB", opacity: 0.3 + (i % 7) * 0.08 }} />
+                  <div key={`light-${i}`} className="h-4 w-8 rounded-sm" style={{ backgroundColor: i % 3 === 0 ? "#2563EB" : i % 5 === 0 ? "#227BFD" : "#D1D5DB", opacity: 0.3 + (i % 7) * 0.08 }} />
                 ))}
               </div>
             </div>

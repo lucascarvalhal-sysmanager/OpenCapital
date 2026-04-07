@@ -43,7 +43,7 @@ export default function DesignSystemPage() {
           <TokenRow name="--color-graphite" value="#1A1A1A" preview={<ColorDot color="#1A1A1A" />} />
           <TokenRow name="--color-slate" value="#2A2A2A" preview={<ColorDot color="#2A2A2A" />} />
           <TokenRow name="--color-deep-blue" value="#1E40AF" preview={<ColorDot color="#1E40AF" />} />
-          <TokenRow name="--color-sky-glow" value="#3B82F6" preview={<ColorDot color="#3B82F6" />} />
+          <TokenRow name="--color-sky-glow" value="#227BFD" preview={<ColorDot color="#227BFD" />} />
         </div>
 
         {/* ── Colors: Neutral ── */}
@@ -65,7 +65,7 @@ export default function DesignSystemPage() {
           <TokenRow name="--color-profit" value="#22C55E" preview={<ColorDot color="#22C55E" />} />
           <TokenRow name="--color-loss" value="#EF4444" preview={<ColorDot color="#EF4444" />} />
           <TokenRow name="--color-caution" value="#F59E0B" preview={<ColorDot color="#F59E0B" />} />
-          <TokenRow name="--color-info" value="#3B82F6" preview={<ColorDot color="#3B82F6" />} />
+          <TokenRow name="--color-info" value="#227BFD" preview={<ColorDot color="#227BFD" />} />
         </div>
 
         {/* ── Colors: Surfaces ── */}
@@ -104,10 +104,10 @@ export default function DesignSystemPage() {
         <SubHeading>Gradientes</SubHeading>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {[
-            { name: "--gradient-capital", css: "linear-gradient(135deg, #1E40AF 0%, #2563EB 50%, #3B82F6 100%)" },
-            { name: "--gradient-signal", css: "linear-gradient(135deg, #2563EB 0%, #3B82F6 100%)" },
+            { name: "--gradient-capital", css: "linear-gradient(135deg, #1E40AF 0%, #2563EB 50%, #227BFD 100%)" },
+            { name: "--gradient-signal", css: "linear-gradient(135deg, #2563EB 0%, #227BFD 100%)" },
             { name: "--gradient-depth", css: "linear-gradient(180deg, #0A0A0A 0%, #1A1A1A 100%)" },
-            { name: "--gradient-text", css: "linear-gradient(90deg, #2563EB 0%, #3B82F6 100%)" },
+            { name: "--gradient-text", css: "linear-gradient(90deg, #2563EB 0%, #227BFD 100%)" },
             { name: "--gradient-surface", css: "linear-gradient(180deg, rgba(37,99,235,0.05) 0%, transparent 100%)" },
           ].map((g) => (
             <div key={g.name} className="overflow-hidden rounded-xl border border-[var(--border-default)]">
