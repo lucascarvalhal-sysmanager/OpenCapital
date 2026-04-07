@@ -15,7 +15,7 @@ type PortfolioSummaryProps = {
 };
 
 const TYPE_META: Record<string, { color: string; ringColor: string; label: string }> = {
-  FIXED_INCOME: { color: "#3B82F6", ringColor: "text-blue-500", label: "Renda Fixa" },
+  FIXED_INCOME: { color: "#227BFD", ringColor: "text-blue-500", label: "Renda Fixa" },
   SECURITY: { color: "#818CF8", ringColor: "text-indigo-400", label: "Titulos" },
   MUTUAL_FUND: { color: "#A78BFA", ringColor: "text-violet-400", label: "Fundos" },
   EQUITY: { color: "#22C55E", ringColor: "text-emerald-500", label: "Acoes" },

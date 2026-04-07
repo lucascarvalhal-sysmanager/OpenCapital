@@ -30,7 +30,7 @@
   --color-profit: #22C55E;
   --color-loss: #EF4444;
   --color-caution: #F59E0B;
-  --color-info: #3B82F6;
+  --color-info: #227BFD;
 
   /* Surfaces (dark-first — brandbook default) */
   --bg-primary: #0A0A0A;
@@ -93,7 +93,7 @@
   --chart-2: #2A9D6E;
   --chart-3: #145A3D;
   --chart-4: #22C55E;
-  --chart-5: #3B82F6;
+  --chart-5: #227BFD;
   --sidebar: #1A1A1A;
   --sidebar-foreground: #F5F5F0;
   --sidebar-primary: #1C7C54;
@@ -147,7 +147,7 @@
   --chart-2: #2A9D6E;
   --chart-3: #145A3D;
   --chart-4: #22C55E;
-  --chart-5: #3B82F6;
+  --chart-5: #227BFD;
   --sidebar: #FFFFFF;
   --sidebar-foreground: #1A1A1A;
   --sidebar-primary: #1C7C54;
@@ -215,7 +215,7 @@
   --color-profit: #22C55E;
   --color-loss: #EF4444;
   --color-caution: #F59E0B;
-  --color-info: #3B82F6;
+  --color-info: #227BFD;
   --color-bg-primary: #0A0A0A;
   --color-bg-secondary: #1A1A1A;
   --color-bg-tertiary: #2A2A2A;

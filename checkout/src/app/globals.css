@@ -422,7 +422,7 @@ input, select, textarea { font-size: 16px; }
   --particle-y: -30px;
 }
 .confirmation-particles span:nth-child(3) {
-  background: #3B82F6;
+  background: #227BFD;
   left: 60%;
   animation: particle 0.8s ease-out 0.55s forwards;
   --particle-x: 20px;

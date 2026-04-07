@@ -14,7 +14,7 @@ export function SecurityBadges() {
 
       <div className="flex flex-col items-center gap-2 text-center">
         <div className="flex size-10 items-center justify-center rounded-xl bg-[#EFF6FF]">
-          <Sparkles className="size-[16px] text-[#3B82F6]" />
+          <Sparkles className="size-[16px] text-[#227BFD]" />
         </div>
         <span className="text-[11px] leading-tight text-[var(--color-muted-foreground)]">
           Conteudo<br /><span className="font-semibold text-[var(--color-foreground)]">Exclusivo</span>
